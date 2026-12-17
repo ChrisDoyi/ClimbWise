@@ -29,12 +29,22 @@
  .grade{font-size:2.4rem;font-weight:700}
  table{border-collapse:collapse;width:100%;font-size:.88rem} td,th{border-bottom:1px solid #eee;padding:6px;text-align:left;vertical-align:top}
  .muted{color:#777;font-size:.85rem}
+ .pick{display:flex;gap:10px;margin:.4em 0}
+ .pickbtn{flex:1;text-align:center;background:#1f6feb;color:#fff;border-radius:8px;padding:12px;font-size:1rem;cursor:pointer;margin:0}
+ .pickbtn+.pickbtn{background:#fff;color:#1f6feb;border:2px solid #1f6feb}
+ .card.dragging{outline:3px dashed #1f6feb}
 </style></head><body>
 <h1>Climb Analyzer <span class="muted">prototype</span></h1>
 
 <div class="card">
  <label>1. Photo of the climb (straight-on works best)</label>
- <input type="file" id="file" accept="image/*" capture="environment">
+ <div class="pick">
+  <label class="pickbtn" for="camera">Take photo</label>
+  <label class="pickbtn" for="file">Upload photo</label>
+ </div>
+ <input type="file" id="camera" accept="image/*" capture="environment" hidden>
+ <input type="file" id="file" accept="image/*" hidden>
+ <p class="muted" id="drop">Or drag a photo onto this box. <span id="fname"></span></p>
  <p class="muted">2. Tap the middle of any hold on your route so the app learns its color.</p>
  <div id="wrap"><img id="photo"><div id="dot"></div></div>
 </div>
@@ -83,10 +93,12 @@ let busy=false, dirty=false, press=null, revision=0, resultVersion=-1;
 const roleDialog=$('roles');
 $('angle').oninput=e=>$('angv').textContent=e.target.value;
 $('tol').oninput=e=>$('tolv').textContent=e.target.value;
-$('file').onchange=e=>{
-  if(!e.target.files[0]) return;
+function pickPhoto(f){
+  if(!f) return;
+  if(f.type && !f.type.startsWith('image/')){alert('That file is not an image.');return;}
+  $('fname').textContent='Selected: '+f.name;
   revision++;
-  file=e.target.files[0];
+  file=f;
   if(photoUrl) URL.revokeObjectURL(photoUrl);
   photoUrl=URL.createObjectURL(file);
   $('photo').src=photoUrl;
@@ -96,7 +108,13 @@ $('file').onchange=e=>{
   edits=[];
   $('dot').style.display='none';
   updateButtons();
-};
+}
+$('camera').onchange=e=>{pickPhoto(e.target.files[0]); e.target.value='';};
+$('file').onchange=e=>{pickPhoto(e.target.files[0]); e.target.value='';};
+const photoCard=$('drop').closest('.card');
+['dragenter','dragover'].forEach(t=>photoCard.addEventListener(t,e=>{e.preventDefault();photoCard.classList.add('dragging');}));
+['dragleave','drop'].forEach(t=>photoCard.addEventListener(t,e=>{e.preventDefault();photoCard.classList.remove('dragging');}));
+photoCard.addEventListener('drop',e=>pickPhoto(e.dataTransfer.files[0]));
 $('photo').onclick=e=>{const r=e.target.getBoundingClientRect();
   tap=[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];
   Object.assign($('dot').style,{left:(tap[0]*100)+'%',top:(tap[1]*100)+'%',display:'block'});

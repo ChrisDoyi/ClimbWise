@@ -121,3 +121,25 @@ def test_two_start_holds_both_come_first():
     holds = [_hold(1, 600, "hand"), _hold(2, 800, "start"), _hold(3, 750, "start"),
              _hold(4, 200, "finish")]
     assert [h.id for h in order_hand_holds(holds)] == [2, 3, 1, 4]
+
+
+def test_heic_library_photo_is_accepted(client, synthetic_wall):
+    """iPhone photo-library uploads are often HEIC, which OpenCV can't decode."""
+    pillow_heif = pytest.importorskip("pillow_heif")
+    import io
+    from PIL import Image
+    pillow_heif.register_heif_opener()
+    buf = io.BytesIO()
+    Image.open(io.BytesIO(synthetic_wall)).save(buf, format="HEIF", quality=95)
+    response = client.post(
+        "/api/analyze", files={"image": ("IMG_0001.HEIC", buf.getvalue(), "image/heic")},
+        data={"tap_x": 450 / 900, "tap_y": 1080 / 1200})
+    assert response.status_code == 200
+    assert len(response.json()["holds"]) == 7
+
+
+def test_unreadable_upload_gets_clear_error(client):
+    response = client.post("/api/analyze", files={"image": ("notes.txt", b"hello", "text/plain")},
+                           data={"tap_x": 0.5, "tap_y": 0.5})
+    assert response.status_code == 400
+    assert "JPEG or PNG" in response.json()["detail"]

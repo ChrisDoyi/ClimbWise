@@ -3,6 +3,8 @@
 Run:  uvicorn server:app --host 0.0.0.0 --port 8000
 Then open http://<your-computer-ip>:8000 on your phone (same Wi-Fi).
 """
+from __future__ import annotations
+
 import base64
 from typing import Annotated, Literal
 
@@ -87,11 +89,32 @@ def validate_wingspan(height_cm: float, ape_cm: float):
 
 
 def read_image(image: UploadFile) -> np.ndarray:
-    data = np.frombuffer(image.file.read(), np.uint8)
+    raw = image.file.read()
+    data = np.frombuffer(raw, np.uint8)
     img = cv2.imdecode(data, cv2.IMREAD_COLOR) if data.size else None
+    if img is None and raw:
+        img = _decode_heic(raw)
     if img is None:
-        raise HTTPException(400, "Could not read image")
+        raise HTTPException(400, "Could not read image. Use a JPEG or PNG photo "
+                                 "(iPhone HEIC needs: pip install pillow-heif).")
     return img
+
+
+def _decode_heic(raw: bytes) -> np.ndarray | None:
+    """iPhone library photos are often HEIC, which OpenCV can't read."""
+    try:
+        import io
+        from PIL import Image, ImageOps
+        from pillow_heif import register_heif_opener
+    except ImportError:
+        return None
+    register_heif_opener()
+    try:
+        with Image.open(io.BytesIO(raw)) as im:
+            rgb = ImageOps.exif_transpose(im).convert("RGB")
+    except Exception:
+        return None
+    return cv2.cvtColor(np.asarray(rgb), cv2.COLOR_RGB2BGR)
 
 
 def response(res: dict) -> dict:

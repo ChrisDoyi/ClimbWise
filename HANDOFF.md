@@ -32,3 +32,8 @@ Each entry records who, date, what changed, how to run, and what's next.
   That wall genuinely has many red holds across several routes; color alone can't split them.
 - Next: split same-color holds into routes by position (pairwise "same route" scoring like the
   UMass Lowell thesis), and let the user tap the start tag to pick which one.
+
+## Claude, 2026-12-17 — Upload from photo library
+- Photo card now has two buttons: Take photo (camera) and Upload photo (library/files), plus drag-and-drop on desktop.
+- Server decodes iPhone HEIC uploads via pillow-heif (added to requirements.txt); unreadable files get a clear 400.
+- Tests: added HEIC upload and bad-file tests (7 pass).
