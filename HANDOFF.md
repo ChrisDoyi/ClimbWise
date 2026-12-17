@@ -21,3 +21,14 @@ Each entry records who, date, what changed, how to run, and what's next.
 ## Codex, 2026-12-17 — Regression tests
 - Added pytest coverage for the seven synthetic green holds, the existing analyze response, and edited roles, polygons, moves and grade without rerunning segmentation.
 - Run `pip install -r requirements-dev.txt` and `python -m pytest -q`. The tests run without detector weights.
+
+## Claude, 2026-12-17 — Move order and route color check
+- `build_moves()` now uses `order_hand_holds()`: holds marked start always come first and finish
+  always last (each group bottom to top), other hand holds in between, feet skipped. This answers
+  NOTES_FOR_CLAUDE.md. Updated the reanalyze test's expected moves to match, and added 2 tests.
+- Tried stricter route color matching (hue angle + chroma + lightness on the most saturated pixels).
+  It did not help: on the painted wall the red selection stayed at ~32 holds, and on the plain wall it
+  dropped real holds (purple 18 -> 10, green 13 -> 10). Reverted; `select_route()` is unchanged.
+  That wall genuinely has many red holds across several routes; color alone can't split them.
+- Next: split same-color holds into routes by position (pairwise "same route" scoring like the
+  UMass Lowell thesis), and let the user tap the start tag to pick which one.

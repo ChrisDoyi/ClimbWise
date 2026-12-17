@@ -175,10 +175,24 @@ def pull_direction(hold: Hold, route_cx: float, wall_angle: float) -> None:
 
 
 # ------------------------------------------------------------ sequence
+def order_hand_holds(holds: list[Hold]) -> list[Hold]:
+    """Hand holds in climbing order.
+
+    Holds marked "start" always come first and holds marked "finish" always come
+    last, even if the user marked them above or below other holds. With two start
+    holds (one per hand) or two finish holds, each group is ordered bottom to top.
+    Remaining hand holds go bottom to top in between. Feet are left out.
+    """
+    by_height = lambda h: -h.y  # noqa: E731  (larger y = lower in the image)
+    starts = sorted((h for h in holds if h.role == "start"), key=by_height)
+    finishes = sorted((h for h in holds if h.role == "finish"), key=by_height)
+    middle = sorted((h for h in holds if h.role == "hand"), key=by_height)
+    return starts + middle + finishes
+
+
 def build_moves(holds: list[Hold], px_per_cm: float, wingspan_cm: float,
                 wall_angle: float) -> list[Move]:
-    hands = [h for h in holds if h.role in ("hand", "start", "finish")]
-    hands.sort(key=lambda h: -h.y)  # bottom to top
+    hands = order_hand_holds(holds)
     moves = []
     for a, b in zip(hands, hands[1:]):
         dx, dy = (b.x - a.x) / px_per_cm, (a.y - b.y) / px_per_cm

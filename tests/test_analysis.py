@@ -84,8 +84,40 @@ def test_reanalyze_respects_roles_and_skips_segmentation(client, synthetic_wall,
     assert holds[6]["role"] == "finish"
     assert holds[5]["polygon"] == candidates[5]["polygon"]
     assert all(hold["pull_label"] for hold in holds.values())
+    # Hold 1 keeps its automatic start role and 7 its finish role, so the route
+    # has two starts (1, 5) and two finishes (6, 7). Starts come first and
+    # finishes last, each pair bottom to top.
     assert [(move["frm"], move["to"]) for move in data["moves"]] == [
-        (1, 4), (4, 5), (5, 6), (6, 7),
+        (1, 5), (5, 4), (4, 6), (6, 7),
     ]
     assert data["grade"]["score"] != original["grade"]["score"]
     assert next(hold for hold in data["candidates"] if hold["id"] == 3)["included"] is False
+
+
+def _hold(i, y, role):
+    from analyze import Hold
+    return Hold(id=i, x=100.0, y=y, area=100.0, width_cm=10, elongation=1, angle_deg=0,
+                kind="jug", role=role)
+
+
+def test_marked_start_and_finish_are_sequence_endpoints():
+    from analyze import build_moves, order_hand_holds
+    holds = [
+        _hold(1, 900, "hand"),     # lowest hold, but not the start
+        _hold(2, 700, "start"),
+        _hold(3, 500, "hand"),
+        _hold(4, 100, "hand"),     # highest hold, but not the finish
+        _hold(5, 300, "finish"),
+        _hold(6, 950, "foot"),
+    ]
+    assert [h.id for h in order_hand_holds(holds)] == [2, 1, 3, 4, 5]
+    moves = build_moves(holds, 1.0, 175.0, 0.0)
+    assert moves[0].frm == 2 and moves[-1].to == 5
+    assert all(6 not in (m.frm, m.to) for m in moves)
+
+
+def test_two_start_holds_both_come_first():
+    from analyze import order_hand_holds
+    holds = [_hold(1, 600, "hand"), _hold(2, 800, "start"), _hold(3, 750, "start"),
+             _hold(4, 200, "finish")]
+    assert [h.id for h in order_hand_holds(holds)] == [2, 3, 1, 4]
