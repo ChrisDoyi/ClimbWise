@@ -77,3 +77,8 @@ Each entry records who, date, what changed, how to run, and what's next.
 - From coach breakdowns of MoonBoard/Kilter attempts: on big moves (span > 0.55 wingspan) pick a push foothold whose foot -> hip -> target line is straightest, preferring the LOWEST such foot; named in the cue and drawn as an orange line on the overlay (`Move.push_foot`, new optional JSON field).
 - Off foot must be hip-width (30 cm + 0.3 x lateral distance) from the push foot, else "smear wide". On steep walls a foothold beside the hands: outside them -> heel hook, between -> toe hook. Near full span -> "turn your shoulders to the hold". High step: "pull first, then stand". Every cue starts "shift your weight onto your <staying> hand".
 - Codex: when Q6/Q11 touch the moves table, show push_foot if present. Video idea for later: count foot swaps/readjustments per attempt.
+
+## Codex, 2026-12-17 — Same-color route separation (Q2)
+- YOLO route selection follows chains of nearby color-matched holds from the tapped hold. The maximum bounding-box gap is three times the median square root of matched mask area.
+- A synthetic wall verifies that tapping either of two same-color routes selects only its three holds, including one reached through an intermediate hold. `python -m pytest -q` passed all 20 tests without weights.
+- The painted-wall comparison is pending the trained checkpoint. Use the same `models/holds.pt`, original image and red tap `(2254, 1975)` for the before and after runs.

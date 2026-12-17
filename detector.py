@@ -53,7 +53,7 @@ def detect_masks(image: np.ndarray) -> list[np.ndarray] | None:
 
 def select_route(image: np.ndarray, contours: list[np.ndarray],
                  tap: tuple[int, int], tolerance: float) -> list[np.ndarray]:
-    """Compare median Lab color inside each instance mask to the tapped instance."""
+    """Select the tapped hold’s connected group of color-matched instances."""
     point = (float(tap[0]), float(tap[1]))
     containing = [i for i, contour in enumerate(contours)
                   if cv2.pointPolygonTest(contour, point, False) >= 0]
@@ -76,4 +76,26 @@ def select_route(image: np.ndarray, contours: list[np.ndarray],
     L, A, B = colors[:, 0], colors[:, 1] - 128, colors[:, 2] - 128
     matches = color_matches(L, A, B, L[seed], A[seed], B[seed], tolerance)
     matches[seed] = True
-    return [contour for contour, match in zip(contours, matches) if match]
+    matched_indices = np.flatnonzero(matches)
+    matched_contours = [contours[index] for index in matched_indices]
+    boxes = np.array([cv2.boundingRect(contour) for contour in matched_contours])
+    corners = boxes[:, :2]
+    opposite_corners = corners + boxes[:, 2:] - 1
+    hold_sizes = [np.sqrt(cv2.contourArea(contour)) for contour in matched_contours]
+    max_gap = 3 * np.median(hold_sizes)
+
+    # Follow chains of nearby boxes from the tapped hold. Opposing box edges
+    # approximate the gap without comparing every pair of polygon vertices.
+    start = int(np.searchsorted(matched_indices, seed))
+    connected = np.zeros(len(matched_contours), dtype=bool)
+    connected[start] = True
+    frontier = [start]
+    while frontier:
+        current = frontier.pop()
+        gaps = np.maximum(corners - opposite_corners[current], corners[current] - opposite_corners)
+        gaps = np.maximum(gaps, 0)
+        neighbors = (np.hypot(gaps[:, 0], gaps[:, 1]) <= max_gap) & ~connected
+        connected |= neighbors
+        frontier.extend(np.flatnonzero(neighbors))
+
+    return [contour for contour, reached in zip(matched_contours, connected) if reached]
