@@ -17,3 +17,7 @@ Each entry records who, date, what changed, how to run, and what's next.
 - Tap an outline to toggle route membership. Long-press it or use Shift+Enter to choose a role, then select Recalculate route.
 - `POST /api/reanalyze` accepts the original image and a multipart `holds` field containing JSON edits with `id`, `role`, `polygon` and optional `included`. Polygon coordinates use the response's working image size. Reanalysis uses the submitted geometry and skips segmentation.
 - Tested on the synthetic photo in the local browser, including toggling a hold, marking a foot, long-pressing to change a role and recalculating. Start and finish roles appear on the overlay and in the table. See NOTES_FOR_CLAUDE.md for sequencing follow-up.
+
+## Codex, 2026-12-17 — Regression tests
+- Added pytest coverage for the seven synthetic green holds, the existing analyze response, and edited roles, polygons, moves and grade without rerunning segmentation.
+- Run `pip install -r requirements-dev.txt` and `python -m pytest -q`. The tests run without detector weights.
