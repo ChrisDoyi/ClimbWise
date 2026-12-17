@@ -79,6 +79,29 @@ CC BY-NC-SA dataset) or retrain with `download_detector_data.py` + `train_detect
 
 Tests: `pip install -r requirements-dev.txt && python -m pytest -q`
 
+### Use on your phone
+
+To use **Measure with phone** in iPhone Safari, serve the app over HTTPS. With
+the app's Python environment active and OpenSSL available, connect the computer
+and iPhone to the same Wi-Fi. Find the computer's IPv4 address in its network
+settings and pass it to the script:
+
+```bash
+./run_https.sh 192.168.1.42  # replace with your computer's IPv4 address
+```
+
+1. AirDrop `.dev-https/ca/root.cer` to your iPhone. Share only `root.cer` and
+   keep the private keys on the computer.
+2. On your iPhone, open **Settings → Profile Downloaded** and install the
+   certificate. Then go to **Settings → General → About → Certificate Trust
+   Settings** and enable full trust for **Climb Analyzer Development CA**.
+   [Apple's certificate trust instructions](https://support.apple.com/en-us/102390)
+3. In Safari, open `https://192.168.1.42:8443` using your computer's IP.
+   Tap **Measure with phone** and allow access to motion and orientation.
+
+The script reuses the local CA on subsequent runs. If the computer's IP changes,
+run the script with its new address. Use this server on your private network.
+
 ## Limits
 - A single photo can't show which side of a hold is incut, so arrows are informed guesses.
 - Footholds aren't detected yet, so foot advice names the side, not the exact hold.

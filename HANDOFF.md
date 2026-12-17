@@ -114,3 +114,8 @@ Each entry records who, date, what changed, how to run, and what's next.
 - `judge()` metrics: topped / highest hold, hand sequence vs beta hand, skipped holds, foot re-placements (same foot back on same hold within 2 s), median elbow angle when both hands are on (straight arms; steep walls), hips outside the feet span with both feet on (vertical/slab). Picks ONE key mistake (highest severity >= 0.3) + drill from `DRILLS`, plus one "went well".
 - mediapipe added to requirements.txt (needs libEGL on headless Linux: `apt install libegl1 libgles2`). Tests use a fake pose function, no model needed. 30 tests pass.
 - Not yet validated on a real clip: need one from Chris. Next: tune thresholds on real attempts (Q14 eval set), foot-swap count from the research thread, timeline UI (Q15).
+
+## Codex, 2026-12-17 — HTTPS for phone tilt (Q4)
+- Run `./run_https.sh <LAN IPv4 address>` in the app's Python environment. OpenSSL generates a local CA and a server certificate, then Uvicorn listens on HTTPS port 8443.
+- README documents installing the public root certificate on iPhone and enabling full trust. Keys and certificates are gitignored.
+- Verified 31 pytest tests and trusted HTTPS responses on the Mac with the built-in LibreSSL. A second launch with a different IPv4 address reused the same CA. The iPhone sensor needs a device check. Next: Q5.

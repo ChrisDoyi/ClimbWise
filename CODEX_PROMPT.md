@@ -96,7 +96,7 @@ Goal: the app should be **consistent and resume-ready**, not perfect. Prefer rel
 - [x] **Q3. Missing-weights mode, clearly shown.** If models/holds.pt is missing, fall back to color mode (already does), and add
       `"detector": "yolo" | "color"` to the /api/analyze JSON. Show a small badge in the UI ("AI hold detector" / "Color mode").
       Add tests for both paths (monkeypatch the weights path).
-- [~] Codex **Q4. HTTPS dev server.** iPhone Safari only allows the tilt sensor ("Measure with phone") over https. Add `run_https.sh`
+- [x] **Q4. HTTPS dev server.** iPhone Safari only allows the tilt sensor ("Measure with phone") over https. Add `run_https.sh`
       (self-signed cert via openssl, or mkcert if installed) that starts uvicorn with --ssl-keyfile/--ssl-certfile on 0.0.0.0:8443.
       Document it in README ("Use on your phone"), including how to accept the certificate on iPhone.
 - [ ] **Q5. Large-photo speed.** Phone photos are 12+ MP. Downscale to a max side of 1600 px before detection and scale results
