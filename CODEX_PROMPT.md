@@ -86,7 +86,7 @@ This replaces the Round 2 list above. Chris wants Codex busy at all times, so Cl
 
 Goal: the app should be **consistent and resume-ready**, not perfect. Prefer reliability, tests and docs over new features.
 
-- [~] Codex **Q1. GitHub Actions CI.** Add `.github/workflows/tests.yml`: Ubuntu, Python 3.11, install requirements.txt + requirements-dev.txt,
+- [x] **Q1. GitHub Actions CI.** Add `.github/workflows/tests.yml`: Ubuntu, Python 3.11, install requirements.txt + requirements-dev.txt,
       run `pytest -q` on push and PR. Tests must pass without models/holds.pt (skip detector-only tests if the weights are missing).
       Add a tests badge to the top of README.md. Done when the workflow is green on GitHub.
 - [ ] **Q2. Same-color route separation.** On painted walls, two routes of the same color get merged (see TESTING.md, painted red).
