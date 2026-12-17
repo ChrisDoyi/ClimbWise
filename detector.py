@@ -82,7 +82,7 @@ def select_route(image: np.ndarray, contours: list[np.ndarray],
     corners = boxes[:, :2]
     opposite_corners = corners + boxes[:, 2:] - 1
     hold_sizes = [np.sqrt(cv2.contourArea(contour)) for contour in matched_contours]
-    max_gap = 3 * np.median(hold_sizes)
+    max_gap = 10 * np.median(hold_sizes)
 
     # Follow chains of nearby boxes from the tapped hold. Opposing box edges
     # approximate the gap without comparing every pair of polygon vertices.

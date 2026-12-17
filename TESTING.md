@@ -85,3 +85,6 @@ Copy the printed best checkpoint to `models/holds.pt` to enable it locally.
 To evaluate it again, run `python train_detector.py --evaluate models/holds.pt`.
 The [dataset terms](https://huggingface.co/datasets/ClimbVision/ClimbInst/blob/7a0b29a83e7db05caedcab68cbbc41bb28c29840/LICENSE)
 specify CC BY-NC-SA 4.0.
+
+## Same-color route separation (Q2, 2026-12-17)
+Connected-group selection with a max gap of 10x the median hold size. Painted wall (test_image2.jpg, red tap): 21 holds before and after (3x gap gave 2, cutting the route). On image (108), 3x made results depend on which hold you tap (3 to 11 of ~18 holds); 10x gives the same counts as before. It separates same-color routes that are far apart; the painted-red over-selection is still open.
