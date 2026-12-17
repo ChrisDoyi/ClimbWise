@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Climb Analyzer</title>
+<style>
+ body{font-family:system-ui,sans-serif;margin:0;padding:16px;max-width:900px;margin:auto;background:#f6f6f4;color:#222}
+ h1{font-size:1.4rem;margin:.2em 0}
+ .card{background:#fff;border-radius:12px;padding:14px;margin:12px 0;box-shadow:0 1px 3px #0001}
+ label{display:block;margin:.5em 0 .2em;font-size:.9rem;color:#555}
+ input[type=number],input[type=range]{width:100%}
+ .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+ #wrap{position:relative;display:inline-block;max-width:100%}
+ #photo,#result{max-width:100%;border-radius:8px;display:block}
+ #dot{position:absolute;width:18px;height:18px;border:3px solid #fff;border-radius:50%;background:#e33;transform:translate(-50%,-50%);display:none;pointer-events:none}
+ button{background:#1f6feb;color:#fff;border:0;border-radius:8px;padding:12px 18px;font-size:1rem;width:100%}
+ button:disabled{background:#999}
+ .grade{font-size:2.4rem;font-weight:700}
+ table{border-collapse:collapse;width:100%;font-size:.88rem} td,th{border-bottom:1px solid #eee;padding:6px;text-align:left;vertical-align:top}
+ .muted{color:#777;font-size:.85rem}
+</style></head><body>
+<h1>Climb Analyzer <span class="muted">prototype</span></h1>
+
+<div class="card">
+ <label>1. Photo of the climb (straight-on works best)</label>
+ <input type="file" id="file" accept="image/*" capture="environment">
+ <p class="muted">2. Tap the middle of any hold on your route so the app learns its color.</p>
+ <div id="wrap"><img id="photo"><div id="dot"></div></div>
+</div>
+
+<div class="card">
+ <div class="row">
+  <div><label>Wall angle: <b id="angv">0</b>° (negative = slab, positive = overhang)</label>
+   <input type="range" id="angle" min="-20" max="60" value="0"></div>
+  <div><label>Route height (m)</label><input type="number" id="rh" value="4" step="0.5"></div>
+  <div><label>Your height (cm)</label><input type="number" id="height" value="175"></div>
+  <div><label>Ape index (cm, wingspan minus height)</label><input type="number" id="ape" value="0"></div>
+  <div><label>Color tolerance: <b id="tolv">1.0</b></label><input type="range" id="tol" min="0.5" max="2" step="0.1" value="1"></div>
+  <div><label>Bottom part that is feet only (%)</label><input type="number" id="foot" value="0" min="0" max="50"></div>
+ </div>
+ <br><button id="go" disabled>Analyze</button>
+</div>
+
+<div class="card" id="out" style="display:none">
+ <div class="grade" id="grade"></div>
+ <div class="muted" id="why"></div>
+ <p id="warn" style="color:#c33"></p>
+ <img id="result">
+ <p class="muted">Magenta arrows show the pull direction. Green outline = start, red = finish, cyan = foot.</p>
+ <h3>Holds</h3><table id="holds"></table>
+ <h3>Moves and body position</h3><table id="moves"></table>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+let file=null, tap=null;
+$('angle').oninput=e=>$('angv').textContent=e.target.value;
+$('tol').oninput=e=>$('tolv').textContent=e.target.value;
+$('file').onchange=e=>{file=e.target.files[0]; if(!file)return;
+  $('photo').src=URL.createObjectURL(file); tap=null; $('dot').style.display='none'; $('go').disabled=true;};
+$('photo').onclick=e=>{const r=e.target.getBoundingClientRect();
+  tap=[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];
+  Object.assign($('dot').style,{left:(tap[0]*100)+'%',top:(tap[1]*100)+'%',display:'block'});
+  $('go').disabled=false;};
+$('go').onclick=async()=>{
+  $('go').disabled=true; $('go').textContent='Analyzing…';
+  const fd=new FormData(); fd.append('image',file);
+  fd.append('tap_x',tap[0]); fd.append('tap_y',tap[1]);
+  fd.append('wall_angle',$('angle').value); fd.append('height_cm',$('height').value);
+  fd.append('ape_cm',$('ape').value); fd.append('route_height_m',$('rh').value);
+  fd.append('tolerance',$('tol').value); fd.append('foot_frac',$('foot').value/100);
+  try{
+    const r=await fetch('/api/analyze',{method:'POST',body:fd}); const d=await r.json();
+    $('out').style.display='block'; $('result').src=d.annotated;
+    const g=d.grade; $('grade').textContent=g.low!=null?`${g.grade}  (V${g.low}–V${g.high})`:g.grade;
+    $('why').textContent=g.why; $('warn').textContent=d.warning||'';
+    $('holds').innerHTML='<tr><th>#</th><th>Role</th><th>Type (guess)</th><th>Size</th><th>How to pull</th></tr>'+
+      d.holds.map(h=>`<tr><td>${h.id}</td><td>${h.role}</td><td>${h.kind}</td><td>${h.width_cm} cm</td><td>${h.pull_label}</td></tr>`).join('');
+    $('moves').innerHTML='<tr><th>Move</th><th>Distance</th><th>Body position</th></tr>'+
+      d.moves.map(m=>`<tr><td>${m.frm} → ${m.to}</td><td>${m.distance_cm} cm (${Math.round(m.reach_ratio*100)}% span)</td><td>${m.hint}</td></tr>`).join('');
+    $('out').scrollIntoView({behavior:'smooth'});
+  }catch(err){alert('Analysis failed: '+err)}
+  $('go').disabled=false; $('go').textContent='Analyze';
+};
+</script></body></html>

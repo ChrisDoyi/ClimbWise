@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+eval/moonboard_rows.json
+*.pt
+runs/
+datasets/
