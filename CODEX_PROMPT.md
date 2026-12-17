@@ -99,7 +99,7 @@ Goal: the app should be **consistent and resume-ready**, not perfect. Prefer rel
 - [x] **Q4. HTTPS dev server.** iPhone Safari only allows the tilt sensor ("Measure with phone") over https. Add `run_https.sh`
       (self-signed cert via openssl, or mkcert if installed) that starts uvicorn with --ssl-keyfile/--ssl-certfile on 0.0.0.0:8443.
       Document it in README ("Use on your phone"), including how to accept the certificate on iPhone.
-- [ ] **Q5. Large-photo speed.** Phone photos are 12+ MP. Downscale to a max side of 1600 px before detection and scale results
+- [~] Codex **Q5. Large-photo speed.** Phone photos are 12+ MP. Downscale to a max side of 1600 px before detection and scale results
       back to the original coordinates. Add timing (ms) to the JSON as `timing_ms`. Add a test that a 4000x3000 image
       gives the same route and grade as its 1600 px version. Record typical times in TESTING.md.
 - [ ] **Q6. Save / share result.** Add a "Save image" button (downloads the annotated JPEG) and "Copy summary" (grade, holds, moves
