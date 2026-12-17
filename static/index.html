@@ -187,7 +187,7 @@ function renderResults(d){
   $('holds').innerHTML='<tr><th>#</th><th>Role</th><th>Type (guess)</th><th>Size</th><th>How to pull</th></tr>'+
     d.holds.map(h=>`<tr><td>${h.id}</td><td>${h.role}</td><td>${h.kind}</td><td>${h.width_cm} cm</td><td>${h.pull_label}</td></tr>`).join('');
   $('moves').innerHTML='<tr><th>Move</th><th>Distance</th><th>Body position</th></tr>'+
-    d.moves.map(m=>`<tr><td>${m.frm} → ${m.to}</td><td>${m.distance_cm} cm (${Math.round(m.reach_ratio*100)}% span)</td><td>${m.hint}</td></tr>`).join('');
+    d.moves.map(m=>`<tr><td>${m.frm} → ${m.to}</td><td>${m.distance_cm} cm (${Math.round(m.reach_ratio*100)}% span)</td><td>${m.technique?`<b>${m.hand} hand · ${m.technique}</b><br>${m.balance}`:m.hint}</td></tr>`).join('');
 }
 
 function renderTargets(){

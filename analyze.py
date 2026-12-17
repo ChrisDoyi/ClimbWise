@@ -44,6 +44,9 @@ class Move:
     distance_cm: float
     reach_ratio: float  # distance / climber wingspan
     hint: str
+    hand: str = ""          # "left" / "right": which hand moves (image left = climber's left)
+    technique: str = ""     # short name: static, flag, drop knee, cross-through, match, deadpoint ...
+    balance: str = ""       # which foot to stand on / what keeps you from barn-dooring
 
 
 # ------------------------------------------------------------ segmentation
@@ -222,43 +225,146 @@ def order_hand_holds(holds: list[Hold]) -> list[Hold]:
     return starts + middle + finishes
 
 
+def _side(dx: float) -> str:
+    return "left" if dx < 0 else "right"
+
+
+def _other(side: str) -> str:
+    return "right" if side == "left" else "left"
+
+
+def _start_hands(hands: list[Hold]) -> tuple[Hold, Hold, int]:
+    """(left-hand hold, right-hand hold, index of first hold still to climb)."""
+    starts = [h for h in hands if h.role == "start"]
+    if len(starts) >= 2:
+        a, b = sorted(starts[:2], key=lambda h: h.x)
+        return a, b, 2
+    return hands[0], hands[0], 1  # matched on a single start hold
+
+
+def _choose_hand(left: Hold, right: Hold, target: Hold, px_per_cm: float, wingspan_cm: float) -> str:
+    """Which hand goes to the target.
+
+    Pick the hand that leaves your two hands closest together after the move (the
+    staying hand's hold is nearest the target), with a penalty for crossing over the
+    other hand. This naturally brings up a lagging low hand instead of leaving it
+    behind, and only crosses through when it's clearly shorter.
+    """
+    if left is right:
+        return _side(target.x - left.x) if abs(target.x - left.x) > 1e-6 else "right"
+
+    def cost(hand: str) -> float:
+        stay = right if hand == "left" else left
+        span = math.hypot(target.x - stay.x, target.y - stay.y) / px_per_cm
+        crossing = (target.x > stay.x) if hand == "left" else (target.x < stay.x)
+        return span + (1.0 * wingspan_cm if crossing else 0.0)
+
+    return min(("left", "right"), key=cost)
+
+
+def _move_advice(move_hand: str, stay: Hold, target: Hold, dx: float, dy: float, span: float,
+                 wingspan_cm: float, style: str, crossing: bool, matching: bool) -> tuple[str, str, list[str]]:
+    """(technique, balance, extra hints) for one hand move.
+
+    Balance rule (from Chris, and standard coaching): during a reach you hold on with the
+    staying hand plus at least one foot. Those two contacts should be on OPPOSITE sides of
+    your body (a diagonal). If they're on the same side, e.g. right hand + right foot while
+    reaching left, your body swings open to the left: a barn door. So when reaching toward
+    a side, stand on the foot on that side and flag the other leg out the opposite way as a
+    counterweight. If the only good foot is on the staying-hand side, back-flag or drop knee.
+    """
+    M, S = move_hand, _other(move_hand)
+    lateral = abs(dx) > 0.25 * wingspan_cm and abs(dx) > 0.6 * abs(dy)
+    hints: list[str] = []
+    if matching:
+        return "match", f"keep weight centred over both feet while you match the {S} hand's hold", hints
+    if crossing:
+        technique = "cross-through"
+        balance = (f"your {M} hand crosses over the {S} hand: turn your hips so the {S} hip faces the "
+                   f"wall and keep both feet on; if you can't, bump the {S} hand first or match")
+        return technique, balance, hints
+    if style == "slab":
+        side = _side(dx)
+        if lateral:
+            return ("weight shift", f"step your {side} foot over first and stand fully on it before the "
+                    f"{M} hand moves; trail the {_other(side)} leg out for balance", hints)
+        return ("high step" if span > 0.55 else "static",
+                "stand up on your feet, hips out over your toes, hands for balance", hints)
+
+    if lateral:
+        reach_side = _side(dx)
+        if style in ("overhang", "roof"):
+            technique = "drop knee"
+            balance = (f"drop your {S} knee (turn your {S} hip into the wall) to get the extra reach to the "
+                       f"{reach_side}; that also stops the barn door")
+        else:
+            technique = "flag"
+            balance = (f"stand on your {reach_side} foot and flag your {_other(reach_side)} leg out to the "
+                       f"{_other(reach_side)} as a counterweight ({S} hand + {reach_side} foot is a stable "
+                       f"diagonal). Don't hang off only your {S} hand and {S} foot: you'll barn-door open "
+                       f"to the {reach_side}. If the only foot is on the {S} side, back-flag your "
+                       f"{reach_side} leg behind it or drop your {S} knee.")
+        if span > 0.75:
+            hints.append("it's far: commit with a small deadpoint at the end of the reach")
+        return technique, balance, hints
+
+    # Mostly vertical move.
+    if span > 0.75:
+        technique = "deadpoint / dyno"
+        balance = "both feet on, sink low, drive through the legs and catch the hold at the top of the motion"
+    elif span > 0.55:
+        technique = "high step" if style != "roof" else "toe hook"
+        balance = (f"bring a foot up high (your {M} foot under the {M} hand works well), rock over it and "
+                   "stand up before reaching" if style != "roof" else
+                   "hook a toe or heel to keep your feet from cutting, then pull in")
+    else:
+        technique = "static"
+        balance = f"keep the {S} hand and the opposite ({M}) foot loaded, hips close to the wall, reach with a straight arm"
+    if style in ("overhang", "roof") and technique != "toe hook":
+        hints.append("steep: keep toe tension (pull with your feet) so they don't cut")
+    return technique, balance, hints
+
+
 def build_moves(holds: list[Hold], px_per_cm: float, wingspan_cm: float,
                 wall_angle: float) -> list[Move]:
+    """Hand-by-hand sequence with a technique and balance cue for each move.
+
+    Tracks which hand is on which hold (image left = climber's left, since the photo
+    faces the wall), so cues can name the left/right hand, foot, flag and knee.
+    """
     hands = order_hand_holds(holds)
+    if len(hands) < 2:
+        return []
+    style = wall_style(wall_angle)
+    left, right, i = _start_hands(hands)
     moves = []
-    for a, b in zip(hands, hands[1:]):
-        dx, dy = (b.x - a.x) / px_per_cm, (a.y - b.y) / px_per_cm
-        dist = math.hypot(dx, dy)
+    prev = hands[i - 1]
+    for target in hands[i:]:
+        hand = _choose_hand(left, right, target, px_per_cm, wingspan_cm)
+        stay = right if hand == "left" else left
+        mover_from = left if hand == "left" else right
+        dx, dy = (target.x - stay.x) / px_per_cm, (stay.y - target.y) / px_per_cm
+        # distance_cm / reach_ratio: hold-to-hold along the route order, the same feature
+        # the grade model was fit on (MoonBoard), so grades don't depend on hand assignment.
+        dist = math.hypot((target.x - prev.x) / px_per_cm, (prev.y - target.y) / px_per_cm)
         ratio = dist / wingspan_cm
-        hints = []
-        style = wall_style(wall_angle)
-        sideways = abs(dx) > abs(dy) * 1.2
-        side = "right" if dx > 0 else "left"
-        if style == "slab":
-            # Slab: progress comes from the feet. Long moves are high-steps and rock-overs,
-            # sideways moves are weight shifts; dynos are rare and risky.
-            if ratio > 0.55:
-                hints.append("long for slab: high-step, rock your hips over that foot and stand up slowly "
-                             "(or a controlled run-and-jump if it's a coordination slab)")
-            elif ratio > 0.4:
-                hints.append("big reach: get your feet higher first, then stand tall on straight legs")
-            if sideways:
-                hints.append(f"moving {side}: shift your full weight onto the {side} foot before you reach")
-            hints.append("eyes on your feet, smear with heels low, keep hips away from the wall")
+        # span: how far apart your hands end up; this drives the technique choice.
+        span = math.hypot(dx, dy) / wingspan_cm
+        crossing = (hand == "left" and target.x > stay.x + 0.05 * wingspan_cm * px_per_cm) or \
+                   (hand == "right" and target.x < stay.x - 0.05 * wingspan_cm * px_per_cm)
+        matching = math.hypot(dx, dy) < 15
+        technique, balance, extra = _move_advice(hand, stay, target, dx, dy, span, wingspan_cm,
+                                                 style, crossing and not matching, matching)
+        hint = f"{hand} hand, {technique}: {balance}"
+        if extra:
+            hint += "; " + "; ".join(extra)
+        moves.append(Move(mover_from.id, target.id, round(dist, 1), round(ratio, 2), hint,
+                          hand=hand, technique=technique, balance=balance))
+        if hand == "left":
+            left = target
         else:
-            if ratio > 0.55:
-                hints.append("long move, likely dynamic: load your legs and generate from the hips")
-            elif ratio > 0.4:
-                hints.append("big reach: straight arms, push with legs before reaching")
-            if sideways:
-                hints.append(f"traversing {side}: flag the opposite leg or turn the {side} hip into the wall")
-            elif dy > 0 and abs(dx) < dy * 0.5 and ratio > 0.3:
-                hints.append("straight-up move: try a drop knee or high step to get hips close")
-            if style in ("overhang", "roof") and wall_angle > 25:
-                hints.append("steep: keep a toe hooked or heel on so feet don't cut")
-            if not hints:
-                hints.append("static move: hips over feet, reach with a straight arm")
-        moves.append(Move(a.id, b.id, round(dist, 1), round(ratio, 2), "; ".join(hints)))
+            right = target
+        prev = target
     return moves
 
 

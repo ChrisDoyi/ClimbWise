@@ -51,3 +51,9 @@ Each entry records who, date, what changed, how to run, and what's next.
 - 11 tests pass. Next for Claude: fold in Chris's climber notes (what makes each style hard, body positioning, push vs pull) into per-style rules.
 
 ## Next for Codex (2026-12-17) — see CODEX_PROMPT.md 'Round 2'
+
+## Claude, 2026-12-17 — Hand-by-hand beta, balance (flag / barn door), README
+- `build_moves` now tracks left/right hands (`_choose_hand`: keep hands closest, penalise crossing) and adds Move.hand/technique/balance. Balance rule from Chris: staying hand + supporting foot on opposite sides; same side = barn door. Lateral reach -> flag (vertical) or drop knee (overhang/roof); long vertical -> high step / deadpoint; crossing -> cross-through; close -> match.
+- reach_ratio stays hold-to-hold along the route so grade calibration is unchanged (MoonBoard MAE still 0.86).
+- README rewritten for a portfolio/resume: screenshots in docs/, results table, pipeline diagram. 14 tests incl. same-photo-same-result.
+- Chris's goal: consistent and polished, not perfect. Keep scope tight; prefer reliability and clear docs over new features.

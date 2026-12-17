@@ -1,49 +1,77 @@
-# Climb Analyzer (prototype)
+# Climb Analyzer
 
-Take a photo of a gym climb, tap one hold on the route, and get:
-- every hold of that color outlined and numbered bottom to top
-- a **pull-direction arrow** on each hold, with a guessed hold type
-- a **body-position hint** for each move
-- a rough **V-grade range**
+Photograph a bouldering route, tap one hold, and get the route's holds outlined, a
+force-direction arrow on every hold, a hand-by-hand move sequence with body-position
+cues (flag, drop knee, cross-through, high step, deadpoint), and a V-grade estimate.
+
+<p>
+<img src="docs/result-top.jpg" width="300" alt="Detected route with pull-direction arrows and grade">
+<img src="docs/moves.jpg" width="300" alt="Hand-by-hand moves with body-position cues">
+</p>
+
+**Stack:** Python, FastAPI, OpenCV, NumPy, Ultralytics YOLOv8 instance segmentation,
+vanilla JS mobile web UI, pytest. Built with two AI coding agents (Claude and Codex)
+coordinating through this repo (`HANDOFF.md`).
+
+## Features
+- **Route detection from one tap.** A YOLOv8-seg model outlines every hold; the app keeps
+  the ones whose color matches the tapped hold (Lab color space, hue-aware so shaded and
+  sunlit holds of the same plastic still match). Falls back to pure color segmentation
+  when no model is installed.
+- **Pull / push directions** per hold from its shape and orientation, adjusted for wall
+  style (slab, vertical, overhang, roof).
+- **Hand-by-hand beta.** Tracks which hand is on which hold and gives a technique and a
+  balance cue per move, e.g. *"stand on your left foot and flag your right leg … don't hang
+  off only your right hand and right foot: you'll barn-door"*.
+- **V-grade estimate** from a linear model fit on 13,526 real graded MoonBoard problems.
+- **Automatic scale** from the wall's bolt-hole (T-nut) grid, so route height and hold
+  sizes are measured instead of typed in. **Wall angle** from the phone's tilt sensor.
+- **Editable:** tap a hold to add/remove it, long-press to mark start / finish / foot,
+  recalculate. Accepts camera shots, library uploads (incl. iPhone HEIC) and drag-and-drop.
+
+## Results (see [TESTING.md](TESTING.md))
+| What | Measured on | Result |
+|---|---|---|
+| Grade estimate | 13,526 MoonBoard problems | mean error 0.86 grades, 82% within one grade (always-median baseline: 1.07) |
+| Hold detector (YOLOv8n-seg) | 50 held-out ClimbInst wall photos, 3,433 holds | 80% precision, 92% recall |
+| Consistency | same photo analyzed twice | identical output (tested) |
+
+## How it works
+```mermaid
+flowchart LR
+  A[Photo + tap] --> B[YOLOv8 hold masks]
+  B --> C[Keep holds matching tapped color]
+  A --> S[Bolt-hole grid -> px per cm]
+  C --> D[Hold type + pull direction]
+  C --> E[Order holds, assign hands]
+  S --> E
+  E --> F[Technique + balance cue per move]
+  D & E --> G[Grade model]
+```
+| Step | Code | Idea |
+|---|---|---|
+| Hold masks | `detector.py` | YOLOv8n-seg fine-tuned on ClimbInst |
+| Route color | `analyze.color_matches` | same route = close in a\*b\*, or same hue and at least as saturated |
+| Scale | `scale.py` | median nearest-neighbour distance between T-nut holes = ~20 cm |
+| Hold type, pull arrow | `analyze.describe`, `pull_direction` | elongated holds pulled across their long axis, toward the body |
+| Moves | `analyze.build_moves` | move the hand that keeps your hands closest, avoid crossing; lateral reach -> flag (vertical) or drop knee (steep); long vertical -> high step / deadpoint |
+| Balance | `_move_advice` | staying hand + supporting foot must be on opposite sides of the body, or you barn-door |
+| Grade | `estimate_grade` | hold difficulty, average and longest reach vs wingspan, hold count |
 
 ## Run it
-```
-pip install -r requirements.txt
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-detector.txt      # or requirements.txt for color-only mode
 uvicorn server:app --host 0.0.0.0 --port 8000
 ```
-Open http://localhost:8000, or http://<your-computer-ip>:8000 on your phone on the same Wi-Fi.
-`python make_sample.py` draws a synthetic test wall in `samples/`.
+Open http://localhost:8000 (or your computer's IP on the same Wi-Fi from a phone).
+Put the trained detector at `models/holds.pt` (not committed: large, and trained on a
+CC BY-NC-SA dataset) or retrain with `download_detector_data.py` + `train_detector.py`.
 
-After analysis, tap an outlined hold to toggle its route membership. Long-press
-it to mark it as a start, finish or foot, then tap **Recalculate route** to
-refresh the arrows, move hints and grade.
+Tests: `pip install -r requirements-dev.txt && python -m pytest -q`
 
-### Enable the trained detector
-
-Install `requirements-detector.txt` and put a trusted YOLOv8 climbing-hold
-segmentation checkpoint at `models/holds.pt` or set `CLIMB_DETECTOR_WEIGHTS`
-to its local path. The standard install uses color segmentation when the
-checkpoint is absent.
-
-To reproduce the ClimbInst run, see the commands and dataset terms in
-[`TESTING.md`](TESTING.md#3-yolov8n-seg-hold-detection).
-
-## How it works (analyze.py)
-1. **Hold detection**: YOLOv8 segments individual holds. The app compares each mask's median Lab color to the tapped hold. When weights are absent, it filters matching pixels and finds blobs. Both paths use brightness to distinguish neutral colors.
-2. **Hold type**: from size, elongation and solidity (jug, crimp/edge, sloper/volume, pinch/pocket, rail).
-3. **Pull direction**: elongated holds are pulled perpendicular to their long axis, pointing down and toward the route's center line (so vertical edges become sidepulls). Round holds are pulled straight down. Wall angle adds overhang/slab advice.
-4. **Moves**: holds sorted bottom to top; distance as a share of your wingspan drives the hints (static, big reach, dynamic, flag, drop knee).
-5. **Grade**: linear model on hold difficulty, average and longest reach, and number of holds, fit on 13.5k real MoonBoard problems (MAE 0.86 grades, see TESTING.md). The wall-angle adjustment is still a guess.
-
-## Known limits
-- Color segmentation struggles with chalky holds, bad lighting, holds touching same-color volumes, and tape-marked routes.
-- A 2D photo can't see which side of a hold is incut, so arrows are a best guess.
-- Moves treat holds as one hand-to-hand chain; real beta alternates hands and uses feet.
-- Painted multicolor walls break color-only detection (needs a trained detector).
-
-## Next steps
-1. Collect your own photos + gym grades to calibrate the grade score.
-2. Board mode: Kilter/MoonBoard/Tension have fixed hold layouts and large graded datasets, so grading there can be a real trained model.
-3. Body positioning v2: stick-figure climber with your limb lengths, search hand/foot sequences, score by reach and center of mass over feet.
-
-See `TESTING.md` for real-world results and `CODEX_PROMPT.md` / `HANDOFF.md` for splitting work with Codex.
+## Limits
+- A single photo can't show which side of a hold is incut, so arrows are informed guesses.
+- Footholds aren't detected yet, so foot advice names the side, not the exact hold.
+- The wall-angle effect on grade isn't calibrated (MoonBoard is always 40 degrees).
+- Same-color routes on the same wall aren't separated yet.

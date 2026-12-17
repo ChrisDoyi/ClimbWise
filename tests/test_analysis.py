@@ -84,12 +84,13 @@ def test_reanalyze_respects_roles_and_skips_segmentation(client, synthetic_wall,
     assert holds[6]["role"] == "finish"
     assert holds[5]["polygon"] == candidates[5]["polygon"]
     assert all(hold["pull_label"] for hold in holds.values())
-    # Hold 1 keeps its automatic start role and 7 its finish role, so the route
-    # has two starts (1, 5) and two finishes (6, 7). Starts come first and
-    # finishes last, each pair bottom to top.
+    # Hold 1 keeps its automatic start role and 5 is marked start, so the climber starts
+    # with one hand on each (1 and 5). Moves are per hand: each move goes from the
+    # moving hand's current hold, and the two finishes (6, 7) come last.
     assert [(move["frm"], move["to"]) for move in data["moves"]] == [
-        (1, 5), (5, 4), (4, 6), (6, 7),
+        (5, 4), (4, 6), (1, 7),
     ]
+    assert all(move["hand"] in ("left", "right") for move in data["moves"])
     assert data["grade"]["score"] != original["grade"]["score"]
     assert next(hold for hold in data["candidates"] if hold["id"] == 3)["included"] is False
 
@@ -184,3 +185,32 @@ def test_scale_from_bolt_hole_grid():
     est = estimate_px_per_cm(img)
     assert est is not None
     assert abs(est["px_per_cm"] - 2.0) < 0.15
+
+
+def test_reaching_left_says_flag_and_warns_about_barn_door():
+    from analyze import build_moves, Hold
+    def h(i, x, y, role):
+        return Hold(id=i, x=x, y=y, area=100.0, width_cm=10, elongation=1, angle_deg=0, kind="jug", role=role)
+    holds = [h(1, 400, 900, "start"), h(2, 500, 900, "start"),   # hands side by side
+             h(3, 200, 850, "finish")]                           # far to the left, same height
+    (move,) = build_moves(holds, 1.0, 175.0, 0.0)
+    assert move.hand == "left" and move.technique == "flag"
+    assert "stand on your left foot" in move.balance and "flag your right leg" in move.balance
+    assert "barn-door" in move.balance
+
+
+def test_overhang_lateral_reach_uses_drop_knee():
+    from analyze import build_moves, Hold
+    def h(i, x, y, role):
+        return Hold(id=i, x=x, y=y, area=100.0, width_cm=10, elongation=1, angle_deg=0, kind="jug", role=role)
+    holds = [h(1, 400, 900, "start"), h(2, 500, 900, "start"), h(3, 750, 860, "finish")]
+    (move,) = build_moves(holds, 1.0, 175.0, 35.0)
+    assert move.hand == "right" and move.technique == "drop knee"
+    assert "drop your left knee" in move.balance
+
+
+def test_same_photo_gives_same_result(client, synthetic_wall):
+    """Consistency: analyzing the same photo twice returns identical output."""
+    a = analyze_photo(client, synthetic_wall).json()
+    b = analyze_photo(client, synthetic_wall).json()
+    assert a == b
