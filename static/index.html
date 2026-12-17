@@ -29,6 +29,7 @@
  .grade{font-size:2.4rem;font-weight:700}
  table{border-collapse:collapse;width:100%;font-size:.88rem} td,th{border-bottom:1px solid #eee;padding:6px;text-align:left;vertical-align:top}
  .muted{color:#777;font-size:.85rem}
+ button.small{width:auto;padding:6px 10px;font-size:.85rem;margin-top:4px}
  .hint{color:#b35900;font-weight:600;margin:.3em 0}
  .pick{display:flex;gap:10px;margin:.4em 0}
  .pickbtn{flex:1;text-align:center;background:#1f6feb;color:#fff;border-radius:8px;padding:12px;font-size:1rem;cursor:pointer;margin:0}
@@ -54,8 +55,10 @@
 <div class="card">
  <div class="row">
   <div><label>Wall angle: <b id="angv">0</b>° (negative = slab, positive = overhang)</label>
-   <input type="range" id="angle" min="-20" max="60" value="0"></div>
-  <div><label>Route height (m)</label><input type="number" id="rh" value="4" step="0.5"></div>
+   <input type="range" id="angle" min="-20" max="90" value="0">
+   <button type="button" id="measure" class="small">Measure with phone</button>
+   <span class="muted" id="measure-status"></span></div>
+  <div><label>Route height (m), leave blank to measure from the bolt holes</label><input type="number" id="rh" placeholder="auto" step="0.5" min="0"></div>
   <div><label>Your height (cm)</label><input type="number" id="height" value="175"></div>
   <div><label>Ape index (cm, wingspan minus height)</label><input type="number" id="ape" value="0"></div>
   <div><label>Color tolerance: <b id="tolv">1.0</b></label><input type="range" id="tol" min="0.5" max="2" step="0.1" value="1"></div>
@@ -67,6 +70,7 @@
 <div class="card" id="out" style="display:none">
  <div class="grade" id="grade"></div>
  <div class="muted" id="why"></div>
+ <div class="muted" id="scale-info"></div>
  <p id="warn" style="color:#c33"></p>
  <p class="muted" id="edit-help">Tap a hold to include or exclude it. Press and hold, or use Shift+Enter on a focused hold, to change its role.</p>
  <div id="editor">
@@ -94,6 +98,28 @@ let file=null, tap=null, edits=[], photoUrl=null, roleId=null;
 let busy=false, dirty=false, press=null, revision=0, resultVersion=-1;
 const roleDialog=$('roles');
 $('angle').oninput=e=>$('angv').textContent=e.target.value;
+// Wall angle from the phone's tilt sensor: hold the phone flat against the wall, screen
+// facing you, top edge up. beta = 90 on a vertical wall, < 90 on slab, > 90 overhanging.
+$('measure').onclick=async()=>{
+  const st=$('measure-status');
+  if(!('DeviceOrientationEvent' in window)){st.textContent='No tilt sensor here. Use the slider.';return;}
+  try{
+    if(typeof DeviceOrientationEvent.requestPermission==='function'){
+      if(await DeviceOrientationEvent.requestPermission()!=='granted') throw Error('permission denied');
+    }
+  }catch(err){st.textContent='Tilt sensor blocked ('+err.message+'). iPhones need https; use the slider.';return;}
+  st.textContent='Hold the phone flat on the wall, top edge up… measuring in 3 s';
+  const samples=[]; const h=e=>{if(e.beta!=null) samples.push(e.beta);};
+  window.addEventListener('deviceorientation',h);
+  setTimeout(()=>{
+    window.removeEventListener('deviceorientation',h);
+    if(samples.length<5){st.textContent='No sensor readings. On iPhone this needs https; use the slider.';return;}
+    samples.sort((a,b)=>a-b);
+    const angle=Math.round(samples[samples.length>>1]-90);
+    $('angle').value=angle; $('angv').textContent=angle;
+    st.textContent=`Measured ${angle}° (${angle<-3?'slab':angle<=15?'vertical':angle<=50?'overhang':'roof'}).`;
+  },3000);
+};
 $('tol').oninput=e=>$('tolv').textContent=e.target.value;
 function pickPhoto(f){
   if(!f) return;
@@ -154,6 +180,7 @@ function renderResults(d){
   edits=d.candidates;
   renderTargets();
   const g=d.grade;
+  const sc=d.scale; $('scale-info').textContent=sc?`Scale: ${sc.source}, route about ${sc.route_height_m} m tall.`:'';
   $('grade').textContent=g.low!=null?`${g.grade}  (V${g.low}–V${g.high})`:g.grade;
   $('why').textContent=g.why;
   $('warn').textContent=d.warning||'';
@@ -268,7 +295,7 @@ async function requestAnalysis(isEdit){
   fd.append('wall_angle',$('angle').value);
   fd.append('height_cm',$('height').value);
   fd.append('ape_cm',$('ape').value);
-  fd.append('route_height_m',$('rh').value);
+  fd.append('route_height_m',$('rh').value||0);
   if(isEdit){
     fd.append('holds',JSON.stringify(edits));
   }else{

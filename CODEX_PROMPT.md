@@ -51,3 +51,22 @@ other, **you own the tasks below and should not change the files listed under "D
 - Keep the JSON response backward compatible.
 - When you finish a task, append a short entry to `HANDOFF.md`: what changed, how to run it,
   what's left. Claude reads that file before starting its next task.
+
+## Round 2 (2026-12-17): make it general across climbing styles
+
+Goal from Chris: the app should work for every style (slab, vertical, overhang, roof, compression, dynos).
+Pull first: `git pull`. Read HANDOFF.md (newest entries at the bottom). Claude owns analyze.py's
+`color_matches`, `wall_style`, `pull_direction`, `build_moves`, `estimate_grade`, and scale.py.
+
+Your tasks, one branch + PR-sized commit each, push to GitHub when tests pass:
+1. **Route test set + evaluator.** Create `eval/routes/` format: one folder per climb with `photo.jpg` and
+   `route.json` {tap:[x,y] in 0..1, wall_angle, style, true_grade (gym V grade), true_holds: optional list of
+   polygons}. Write `eval/eval_routes.py` that runs the app on every folder and reports hold recall/precision
+   (when true_holds exist), grade error by style, and saves annotated outputs. Add a short README so Chris can
+   drop in photos from his gym. This is how we'll calibrate slab/overhang/roof grades.
+2. **Foothold role inference.** Feet matter most on slab. Detect likely footholds (small holds low on the route
+   or below the current hand sequence, plus "foot-only" chips) and set role="foot" with a confidence, so
+   `build_moves` sees hands vs feet. Keep the user's manual role edits authoritative.
+3. **HTTPS dev server.** iPhone Safari blocks the tilt sensor ("Measure with phone") on plain http. Add an
+   optional `--https` run path (e.g. a script using mkcert or a self-signed cert) and document it in README.
+4. Keep `python -m pytest -q` green and add tests for each task. Log what you did in HANDOFF.md.

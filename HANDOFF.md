@@ -42,3 +42,12 @@ Each entry records who, date, what changed, how to run, and what's next.
 - Analyze stays disabled until a hold is tapped (by design); the button now says what's missing and a status line prompts the tap.
 - Added POST /api/preview: browsers that can't show HEIC (Chrome/Firefox) get a server-made JPEG preview, so the photo appears and can be tapped.
 - Verified in headless Chrome: JPEG and HEIC uploads -> tap -> Analyze -> result. 8 tests pass.
+
+## Claude, 2026-12-17 — Missed holds, slab, auto scale, angle
+- Route color matching (`color_matches()` in analyze.py, now shared by detector.select_route) also accepts the same hue when it is MORE saturated. Chris's orange slab missed 4 big vivid holds on the blue panel; that test now finds 8 vs 4. Plain-wall counts unchanged; painted-wall red got a little greedier (detector path 31 -> 33).
+- `wall_style()`: slab / vertical / overhang / roof. Slab gets press/balance labels and feet-first move hints (high-step, weight shift) instead of dyno/flag advice. Grade treats slab like vertical (angle effect not fit below 0).
+- `scale.py`: px/cm from the bolt-hole (T-nut) grid, assumed 20 cm spacing, sanity-checked by route hold sizes (5-40 cm). Route height input is now optional (blank = auto). Response has a `scale` object.
+- UI: 'Measure with phone' sets wall angle from the tilt sensor (phone flat on the wall). iPhone Safari only allows this over https.
+- 11 tests pass. Next for Claude: fold in Chris's climber notes (what makes each style hard, body positioning, push vs pull) into per-style rules.
+
+## Next for Codex (2026-12-17) — see CODEX_PROMPT.md 'Round 2'

@@ -157,3 +157,30 @@ def test_preview_turns_heic_into_jpeg(client, synthetic_wall):
     assert response.status_code == 200
     assert response.headers["content-type"] == "image/jpeg"
     assert response.content[:2] == b"\xff\xd8"
+
+
+def test_wall_style_buckets():
+    from analyze import wall_style
+    assert [wall_style(a) for a in (-10, 0, 30, 70)] == ["slab", "vertical", "overhang", "roof"]
+
+
+def test_slab_advice_is_about_feet_not_pulling():
+    from analyze import build_moves, pull_direction
+    holds = [_hold(1, 900, "start"), _hold(2, 500, "finish")]
+    holds[1].x = 200.0
+    moves = build_moves(holds, 1.0, 175.0, -10.0)
+    assert "feet" in moves[0].hint and "dynamic" not in moves[0].hint
+    pull_direction(holds[0], 100.0, -10.0)
+    assert "slab" in holds[0].pull_label and "press" in holds[0].pull_label
+
+
+def test_scale_from_bolt_hole_grid():
+    """A wall with T-nuts every 40 px (= 20 cm) should give 2 px/cm."""
+    from scale import estimate_px_per_cm
+    img = np.full((800, 600, 3), 215, np.uint8)
+    for y in range(20, 800, 40):
+        for x in range(20 + (20 if (y // 40) % 2 else 0), 600, 40):
+            cv2.circle(img, (x, y), 4, (40, 40, 40), -1)
+    est = estimate_px_per_cm(img)
+    assert est is not None
+    assert abs(est["px_per_cm"] - 2.0) < 0.15

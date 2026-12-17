@@ -70,14 +70,10 @@ def select_route(image: np.ndarray, contours: list[np.ndarray],
         colors = lab[y:y + height, x:x + width][mask != 0]
         medians.append(np.median(colors, axis=0))
 
-    colors = np.asarray(medians)
-    lightness = colors[:, 0]
-    ab = colors[:, 1:] - 128
-    chroma = np.linalg.norm(ab, axis=1)
-    distance = np.linalg.norm(ab - ab[seed], axis=1)
-    if chroma[seed] < 12:
-        matches = (chroma < 12) & (np.abs(lightness - lightness[seed]) < 30 * tolerance)
-    else:
-        matches = distance < max(10.0, 0.45 * chroma[seed]) * tolerance
+    from analyze import color_matches  # shared with the color-only path
+
+    colors = np.asarray(medians, dtype=np.float32)
+    L, A, B = colors[:, 0], colors[:, 1] - 128, colors[:, 2] - 128
+    matches = color_matches(L, A, B, L[seed], A[seed], B[seed], tolerance)
     matches[seed] = True
     return [contour for contour, match in zip(contours, matches) if match]

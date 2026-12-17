@@ -53,6 +53,29 @@ def sample_color(hsv: np.ndarray, x: int, y: int, r: int = 6) -> np.ndarray:
     return np.median(patch.reshape(-1, 3), axis=0)
 
 
+def color_matches(L, A, B, L0: float, A0: float, B0: float, tol: float = 1.0):
+    """Which colors (Lab, with a*/b* centred on 0) belong to the same route as (L0, A0, B0).
+
+    Two tests, either is enough:
+    - close in a*b* (the original rule), and
+    - same hue angle and at least as colorful, even if much MORE colorful. The same plastic
+      looks washed out under bright light or chalk and vivid in shade or against a coloured
+      wall section. On a real slab photo the rule-1-only version missed 4 big orange holds on
+      the blue panel because they were twice as saturated as the tapped one.
+    """
+    chroma0 = math.hypot(A0, B0)
+    chroma = np.hypot(A, B)
+    if chroma0 < 12:
+        # Neutral hold (white / grey / black): low chroma, similar lightness.
+        return (chroma < 12) & (np.abs(L - L0) < 30 * tol)
+    close = (np.hypot(A - A0, B - B0) < max(10.0, 0.45 * chroma0) * tol) & (chroma > 0.45 * chroma0)
+    hue0 = math.degrees(math.atan2(B0, A0))
+    dhue = np.abs((np.degrees(np.arctan2(B, A)) - hue0 + 180) % 360 - 180)
+    same_hue = ((dhue < 12 * tol) & (chroma >= max(15.0, 0.6 * chroma0))
+                & (chroma <= 3.0 * chroma0))
+    return (close | same_hue) & (L > 15)  # ignore near-black shadows
+
+
 def segment_route(img_bgr: np.ndarray, tap: tuple[int, int], tol: float = 1.0) -> np.ndarray:
     """Binary mask of pixels that match the tapped hold's color.
 
@@ -64,17 +87,7 @@ def segment_route(img_bgr: np.ndarray, tap: tuple[int, int], tol: float = 1.0) -
     lab = cv2.cvtColor(blur, cv2.COLOR_BGR2LAB).astype(np.float32)
     L, A, B = lab[..., 0], lab[..., 1] - 128, lab[..., 2] - 128
     L0, A0, B0 = sample_color(lab, *tap)
-    A0, B0 = A0 - 128, B0 - 128
-    chroma0 = math.hypot(A0, B0)
-
-    if chroma0 < 12:
-        # Neutral hold (white / grey / black): low chroma, similar lightness.
-        mask = (np.hypot(A, B) < 12) & (np.abs(L - L0) < 30 * tol)
-    else:
-        dist_ab = np.hypot(A - A0, B - B0)
-        chroma = np.hypot(A, B)
-        mask = (dist_ab < max(10.0, 0.45 * chroma0) * tol) & (chroma > 0.45 * chroma0)
-        mask &= (L > 15)  # ignore near-black shadows
+    mask = color_matches(L, A, B, L0, A0 - 128, B0 - 128, tol)
 
     mask = mask.astype(np.uint8) * 255
     k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
@@ -138,6 +151,18 @@ def describe(contour: np.ndarray, px_per_cm: float, idx: int) -> Hold:
                 contour=contour.reshape(-1, 2).tolist())
 
 
+# ------------------------------------------------------------ wall style
+def wall_style(wall_angle: float) -> str:
+    """slab (< -3 deg), vertical (-3..15), overhang (15..50), roof (> 50). Positive = overhanging."""
+    if wall_angle < -3:
+        return "slab"
+    if wall_angle <= 15:
+        return "vertical"
+    if wall_angle <= 50:
+        return "overhang"
+    return "roof"
+
+
 # ------------------------------------------------------------ force direction
 def pull_direction(hold: Hold, route_cx: float, wall_angle: float) -> None:
     """Best guess at the direction to pull (image coords, +y down).
@@ -165,10 +190,17 @@ def pull_direction(hold: Hold, route_cx: float, wall_angle: float) -> None:
         if hold.kind.startswith("sloper"):
             label = "sloper: pull down, keep hips low and arm straight"
 
-    if wall_angle > 15:
-        label += "; overhang, pull in toward the wall and keep toe tension"
-    elif wall_angle < -5:
-        label += "; slab, push weight over feet, hands mostly for balance"
+    style = wall_style(wall_angle)
+    if style == "slab":
+        # On slab the feet carry almost all the weight. Hands balance and press;
+        # big pulls peel you off the wall.
+        if hold.kind.startswith(("sloper", "jug")):
+            label = "slab: press down on it (palm or mantle) once it's below your chest"
+        label += "; slab: light hands, weight on your feet, hips out over your toes"
+    elif style == "overhang":
+        label += "; overhang: pull in toward the wall and keep toe tension"
+    elif style == "roof":
+        label += "; roof: pull toward your body and keep a toe or heel hooked"
     n = math.hypot(nx, ny) or 1.0
     hold.pull = (round(nx / n, 3), round(ny / n, 3))
     hold.pull_label = label
@@ -199,19 +231,33 @@ def build_moves(holds: list[Hold], px_per_cm: float, wingspan_cm: float,
         dist = math.hypot(dx, dy)
         ratio = dist / wingspan_cm
         hints = []
-        if ratio > 0.55:
-            hints.append("long move, likely dynamic: load your legs and generate from the hips")
-        elif ratio > 0.4:
-            hints.append("big reach: straight arms, push with legs before reaching")
-        if abs(dx) > abs(dy) * 1.2:
-            side = "right" if dx > 0 else "left"
-            hints.append(f"traversing {side}: flag the opposite leg or turn the {side} hip into the wall")
-        elif dy > 0 and abs(dx) < dy * 0.5 and ratio > 0.3:
-            hints.append("straight-up move: try a drop knee or high step to get hips close")
-        if wall_angle > 25:
-            hints.append("steep: keep a toe hooked or heel on so feet don't cut")
-        if not hints:
-            hints.append("static move: hips over feet, reach with a straight arm")
+        style = wall_style(wall_angle)
+        sideways = abs(dx) > abs(dy) * 1.2
+        side = "right" if dx > 0 else "left"
+        if style == "slab":
+            # Slab: progress comes from the feet. Long moves are high-steps and rock-overs,
+            # sideways moves are weight shifts; dynos are rare and risky.
+            if ratio > 0.55:
+                hints.append("long for slab: high-step, rock your hips over that foot and stand up slowly "
+                             "(or a controlled run-and-jump if it's a coordination slab)")
+            elif ratio > 0.4:
+                hints.append("big reach: get your feet higher first, then stand tall on straight legs")
+            if sideways:
+                hints.append(f"moving {side}: shift your full weight onto the {side} foot before you reach")
+            hints.append("eyes on your feet, smear with heels low, keep hips away from the wall")
+        else:
+            if ratio > 0.55:
+                hints.append("long move, likely dynamic: load your legs and generate from the hips")
+            elif ratio > 0.4:
+                hints.append("big reach: straight arms, push with legs before reaching")
+            if sideways:
+                hints.append(f"traversing {side}: flag the opposite leg or turn the {side} hip into the wall")
+            elif dy > 0 and abs(dx) < dy * 0.5 and ratio > 0.3:
+                hints.append("straight-up move: try a drop knee or high step to get hips close")
+            if style in ("overhang", "roof") and wall_angle > 25:
+                hints.append("steep: keep a toe hooked or heel on so feet don't cut")
+            if not hints:
+                hints.append("static move: hips over feet, reach with a straight arm")
         moves.append(Move(a.id, b.id, round(dist, 1), round(ratio, 2), "; ".join(hints)))
     return moves
 
@@ -241,7 +287,10 @@ def estimate_grade(holds: list[Hold], moves: list[Move], wall_angle: float) -> d
     n = len(holds)
 
     at_40 = 1.494 + 3.469 * hold_diff + 3.4 * avg_reach + 1.257 * max_reach - 0.189 * n
-    angle_adj = (wall_angle - 40) / 12.0
+    # Not fit: MoonBoard is always 40 deg. ~1 grade per 12 deg, and slabs are treated like
+    # vertical walls, because slab difficulty comes from small feet and balance, which this
+    # model can't see yet, not from the angle itself.
+    angle_adj = (max(wall_angle, 0.0) - 40) / 12.0
     score = at_40 + angle_adj
     v = int(round(min(max(score, 0), 14)))
     why = (f"hold difficulty {hold_diff:.1f}/2.2, wall {wall_angle:.0f}\u00b0, "
@@ -287,7 +336,7 @@ def working_image(img_bgr: np.ndarray) -> np.ndarray:
 
 def analyze(img_bgr: np.ndarray, tap: tuple[int, int], wall_angle: float = 0.0,
             climber_height_cm: float = 175.0, ape_index_cm: float = 0.0,
-            route_height_m: float = 4.0, tolerance: float = 1.0,
+            route_height_m: float = 0.0, tolerance: float = 1.0,
             foot_rows_frac: float = 0.0) -> dict:
     # Downscale big phone photos for speed; report coords in the working image.
     original_h, original_w = img_bgr.shape[:2]
@@ -323,10 +372,35 @@ def _centroid_y(contour: np.ndarray) -> float:
 
 def reanalyze(img_bgr: np.ndarray, edits: list[dict], wall_angle: float = 0.0,
               climber_height_cm: float = 175.0, ape_index_cm: float = 0.0,
-              route_height_m: float = 4.0) -> dict:
+              route_height_m: float = 0.0) -> dict:
     """Analyze submitted polygons in the coordinate space returned by analyze."""
     return _analyze_edits(working_image(img_bgr), edits, wall_angle,
                           climber_height_cm + ape_index_cm, route_height_m)
+
+
+def choose_scale(img: np.ndarray, contours: list, span_px: float,
+                 route_height_m: float | None) -> tuple[float, dict]:
+    """Pixels per cm, and where that number came from.
+
+    1. If the user typed a route height (> 0), trust it.
+    2. Otherwise use the bolt-hole grid (scale.py), but only if the route's holds then
+       come out a plausible size (median long side 5-40 cm).
+    3. Otherwise assume the route spans 4 m.
+    """
+    if route_height_m and route_height_m > 0:
+        return span_px / (route_height_m * 100), {
+            "source": "route height you entered", "route_height_m": round(route_height_m, 2)}
+    from scale import estimate_px_per_cm
+    grid = estimate_px_per_cm(img)
+    if grid:
+        sizes = sorted(max(cv2.boundingRect(c)[2:]) / grid["px_per_cm"] for c in contours)
+        median_hold_cm = sizes[len(sizes) // 2]
+        if 5 <= median_hold_cm <= 40:
+            return grid["px_per_cm"], {
+                "source": "bolt-hole grid", "route_height_m": round(span_px / grid["px_per_cm"] / 100, 2),
+                "median_hold_cm": round(median_hold_cm, 1), **grid}
+    return span_px / 400.0, {"source": "default 4 m route (no clear bolt-hole grid)",
+                             "route_height_m": 4.0}
 
 
 def _analyze_edits(img: np.ndarray, edits: list[dict], wall_angle: float, wingspan: float,
@@ -345,10 +419,11 @@ def _analyze_edits(img: np.ndarray, edits: list[dict], wall_angle: float, wingsp
     holds = []
     moves = []
     px_per_cm = None
+    scale = None
     warning = None
     if contours:
         span_px = max(y + h for _, _, y, h in contours) - min(y for _, _, y, _ in contours)
-        px_per_cm = span_px / (route_height_m * 100)
+        px_per_cm, scale = choose_scale(img, [c for _, c, _, _ in contours], span_px, route_height_m)
         for edit, contour, _, _ in contours:
             hold = describe(contour, px_per_cm, edit["id"])
             hold.role = edit["role"]
@@ -377,7 +452,7 @@ def _analyze_edits(img: np.ndarray, edits: list[dict], wall_angle: float, wingsp
     grade = estimate_grade(holds, moves, wall_angle)
     return {"holds": holds, "moves": moves, "grade": grade,
             "image": annotate(img, holds, moves), "px_per_cm": px_per_cm,
-            "candidates": candidates, "warning": warning}
+            "scale": scale, "candidates": candidates, "warning": warning}
 
 
 def to_json(result: dict) -> dict:
@@ -389,4 +464,4 @@ def to_json(result: dict) -> dict:
         holds.append(d)
     return {"holds": holds, "moves": [asdict(m) for m in result["moves"]],
             "grade": result["grade"], "warning": result.get("warning"),
-            "candidates": result.get("candidates", [])}
+            "candidates": result.get("candidates", []), "scale": result.get("scale")}

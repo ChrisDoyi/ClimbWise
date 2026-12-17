@@ -33,7 +33,7 @@ def api_analyze(
     wall_angle: float = Form(0, allow_inf_nan=False),
     height_cm: float = Form(175, gt=0, allow_inf_nan=False),
     ape_cm: float = Form(0, allow_inf_nan=False),
-    route_height_m: float = Form(4.0, gt=0, allow_inf_nan=False),
+    route_height_m: float = Form(0.0, ge=0, allow_inf_nan=False),
     tolerance: float = Form(1.0, gt=0, allow_inf_nan=False),
     foot_frac: float = Form(0.0, ge=0, le=1),
 ):
@@ -72,7 +72,7 @@ def api_reanalyze(
     wall_angle: float = Form(0, allow_inf_nan=False),
     height_cm: float = Form(175, gt=0, allow_inf_nan=False),
     ape_cm: float = Form(0, allow_inf_nan=False),
-    route_height_m: float = Form(4.0, gt=0, allow_inf_nan=False),
+    route_height_m: float = Form(0.0, ge=0, allow_inf_nan=False),
 ):
     validate_wingspan(height_cm, ape_cm)
     try:
