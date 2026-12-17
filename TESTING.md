@@ -35,3 +35,53 @@ Photos from public GitHub repos (`tonylay7/bouldering_route_classification`,
   and pick up 25–35 "holds". Color alone can't tell a hold from paint. This needs a trained hold
   detector (YOLO/Mask R-CNN) and then color filtering only inside detected holds.
 - Hold numbering is plain bottom-to-top, so sequences zig-zag when feet and hands are mixed.
+
+## 3. YOLOv8n-seg hold detection
+
+Fine-tuned Ultralytics YOLOv8n-seg on the
+[ClimbInst dataset](https://huggingface.co/datasets/ClimbVision/ClimbInst).
+One class covers both climbing holds and volumes. The pinned download script
+samples 192 training and 48 validation photos from the original splits using
+seed 42. Evaluation uses all 50 photos in the publisher's independent test
+split. The release does not provide wall IDs for an independent audit of
+physical-wall overlap.
+
+```sh
+pip install -r requirements-detector.txt
+python download_detector_data.py --train-limit 192 --val-limit 48
+python train_detector.py --epochs 10 --imgsz 640 --batch 4
+```
+
+This run used Ultralytics 8.4.244 and PyTorch 2.11 CUDA 12.8 on an RTX 3080.
+Training uses the validation split to pick the best checkpoint. The test
+script applies the app's inference settings (960 px model input, confidence
+0.25, maximum 500 masks per image). It matches detections to test polygons
+one-to-one in confidence order at mask IoU ≥ 0.50 and reports micro-averaged
+precision and recall across all photos. This measures hold detection before
+the Lab route-color filter.
+
+| Test photos | Labeled instances | True positives | False positives | False negatives | Mask precision | Mask recall |
+|---:|---:|---:|---:|---:|---:|---:|
+| 50 | 3,433 | 3,151 | 788 | 282 | 80.0% | 91.8% |
+
+### Painted-wall smoke test
+
+I ran both paths on the original
+[painted-wall photo](https://github.com/Csanicoder/climbing_route_detection/blob/master/dataset/val/test_image2.jpg)
+behind the failure examples. Both paths used the same source-pixel taps and
+default color tolerance.
+
+| Tap (x, y) | Color-only selections | Detector + Lab selections |
+|---|---:|---:|
+| Red (2254, 1975) | 36 | 21 |
+| Yellow (1276, 1822) | 62 | 4 |
+
+The detector removed large paint blobs in this photo. The yellow selection
+still missed visible yellow rails, and the red selection still included
+similarly colored holds. These counts describe the selected instances.
+Route membership was not independently labeled for these taps.
+
+Copy the printed best checkpoint to `models/holds.pt` to enable it locally.
+To evaluate it again, run `python train_detector.py --evaluate models/holds.pt`.
+The [dataset terms](https://huggingface.co/datasets/ClimbVision/ClimbInst/blob/7a0b29a83e7db05caedcab68cbbc41bb28c29840/LICENSE)
+specify CC BY-NC-SA 4.0.

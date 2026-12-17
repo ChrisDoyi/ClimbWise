@@ -1,14 +1,13 @@
 """Core image analysis for the climb analyzer prototype.
 
 Pipeline:
-  1. Sample the route color where the user tapped, segment every hold of that color.
+  1. Detect hold masks and select the tapped color, with a color-only fallback.
   2. Describe each hold (size, shape, orientation) and guess its type.
   3. Estimate the best pull direction for each hold (2D heuristic).
   4. Order holds bottom-to-top, build moves, give body-position hints.
   5. Estimate a V-grade range from move lengths, hold types and wall angle.
 
-Everything here is heuristic and uncalibrated. It is built so each step can be
-swapped for a trained model later (e.g. YOLO hold detection, learned grader).
+Hold typing, pull direction and move hints use image-based heuristics.
 """
 from __future__ import annotations
 
@@ -17,6 +16,8 @@ from dataclasses import dataclass, asdict, field
 
 import cv2
 import numpy as np
+
+from detector import detect_masks, select_route
 
 
 # ---------------------------------------------------------------- data types
@@ -272,8 +273,11 @@ def analyze(img_bgr: np.ndarray, tap: tuple[int, int], wall_angle: float = 0.0,
         img_bgr = cv2.resize(img_bgr, None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
         tap = (int(tap[0] * s), int(tap[1] * s))
 
-    mask = segment_route(img_bgr, tap, tolerance)
-    contours = find_holds(mask)
+    detected = detect_masks(img_bgr)
+    if detected is None:
+        contours = find_holds(segment_route(img_bgr, tap, tolerance))
+    else:
+        contours = select_route(img_bgr, detected, tap, tolerance)
     if not contours:
         return {"holds": [], "moves": [], "grade": estimate_grade([], [], wall_angle),
                 "image": img_bgr, "warning": "No holds of that color found. Tap the center of a hold."}

@@ -6,3 +6,4 @@ eval/moonboard_rows.json
 *.pt
 runs/
 datasets/
+models/
