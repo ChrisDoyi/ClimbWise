@@ -64,9 +64,8 @@ Your tasks, one branch + PR-sized commit each, push to GitHub when tests pass:
    polygons}. Write `eval/eval_routes.py` that runs the app on every folder and reports hold recall/precision
    (when true_holds exist), grade error by style, and saves annotated outputs. Add a short README so Chris can
    drop in photos from his gym. This is how we'll calibrate slab/overhang/roof grades.
-2. **Foothold role inference.** Feet matter most on slab. Detect likely footholds (small holds low on the route
-   or below the current hand sequence, plus "foot-only" chips) and set role="foot" with a confidence, so
-   `build_moves` sees hands vs feet. Keep the user's manual role edits authoritative.
+2. ~~Foothold role inference~~ DONE by Claude (2026-12-17, `infer_footholds` in analyze.py). Skip this one;
+   use the route test set (task 1) to report foot vs hand precision instead.
 3. **HTTPS dev server.** iPhone Safari blocks the tilt sensor ("Measure with phone") on plain http. Add an
    optional `--https` run path (e.g. a script using mkcert or a self-signed cert) and document it in README.
 4. Keep `python -m pytest -q` green and add tests for each task. Log what you did in HANDOFF.md.

@@ -214,3 +214,39 @@ def test_same_photo_gives_same_result(client, synthetic_wall):
     a = analyze_photo(client, synthetic_wall).json()
     b = analyze_photo(client, synthetic_wall).json()
     assert a == b
+
+
+def _h(i, x, y, width_cm, role="hand"):
+    from analyze import Hold
+    return Hold(id=i, x=x, y=y, area=100.0, width_cm=width_cm, elongation=1, angle_deg=0,
+                kind="jug", role=role)
+
+
+def test_small_low_holds_become_footholds():
+    from analyze import infer_footholds
+    holds = [_h(1, 300, 980, 5),    # tiny, low: foot
+             _h(2, 420, 950, 6),    # tiny, low: foot
+             _h(3, 350, 800, 18),   # big: hand
+             _h(4, 380, 600, 4),    # tiny but high: foot (chip mid-route)
+             _h(5, 400, 400, 15),   # hand
+             _h(6, 380, 200, 20)]   # top: always a hand
+    infer_footholds(holds, px_per_cm=1.0)
+    assert [h.role for h in holds] == ["foot", "foot", "hand", "foot", "hand", "hand"]
+
+
+def test_never_leaves_fewer_than_two_hand_holds():
+    from analyze import infer_footholds
+    holds = [_h(i, 300, 1000 - 100 * i, 4) for i in range(5)]
+    infer_footholds(holds, px_per_cm=1.0)
+    assert sum(h.role != "foot" for h in holds) >= 2
+    assert min(holds, key=lambda h: h.y).role != "foot"
+
+
+def test_flag_advice_names_the_foothold_on_the_reach_side():
+    from analyze import build_moves
+    holds = [_h(1, 400, 900, 15, "start"), _h(2, 500, 900, 15, "start"),
+             _h(3, 200, 850, 15, "finish"),
+             _h(4, 330, 1000, 5, "foot"),      # left of body, below: the one to stand on
+             _h(5, 520, 1000, 5, "foot")]
+    (move,) = build_moves(holds, 1.0, 175.0, 0.0)
+    assert move.technique == "flag" and "foothold 4" in move.balance

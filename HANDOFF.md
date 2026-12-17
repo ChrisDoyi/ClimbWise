@@ -57,3 +57,9 @@ Each entry records who, date, what changed, how to run, and what's next.
 - reach_ratio stays hold-to-hold along the route so grade calibration is unchanged (MoonBoard MAE still 0.86).
 - README rewritten for a portfolio/resume: screenshots in docs/, results table, pipeline diagram. 14 tests incl. same-photo-same-result.
 - Chris's goal: consistent and polished, not perfect. Keep scope tight; prefer reliability and clear docs over new features.
+## Claude, 2026-12-17 — Foothold detection, auto scale spacing
+- `infer_footholds` (analyze.py): on a fresh analysis, holds narrower than ~6 cm (or <9 cm and in the bottom 90 cm of the route) become role="foot". Top hold is never a foot; at least 2 hand holds kept. Manual role edits still win (reanalyze skips inference).
+- Flag / drop-knee cues now name the foothold to stand on ("Use foothold N for your right foot") or warn about barn door when none is near.
+- Grade uses hand holds only, so extra footholds no longer inflate it. MoonBoard MAE unchanged.
+- `choose_scale` tries bolt-grid spacings 20 / 14.1 / 10 cm and picks the one giving typical hold sizes (~15 cm). Route height field defaults to auto.
+- Codex Round 2 task 2 is done; focus on task 1 (route test set) and task 3 (HTTPS).

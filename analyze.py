@@ -209,6 +209,43 @@ def pull_direction(hold: Hold, route_cx: float, wall_angle: float) -> None:
     hold.pull_label = label
 
 
+# ------------------------------------------------------------ hands vs feet
+FOOT_MAX_CM = 9.0        # screw-ons, chips and small edges: typical footholds
+LOW_ZONE_CM = 90.0       # holds this close to the lowest route hold are below any start
+
+
+def foot_score(hold: Hold, lowest_y: float, px_per_cm: float) -> int:
+    """How foot-like a hold is: 0 (hand) .. 4 (clearly a foot)."""
+    score = 0
+    if hold.width_cm < FOOT_MAX_CM * 0.7:
+        score += 2                                    # tiny chip / screw-on
+    elif hold.width_cm < FOOT_MAX_CM:
+        score += 1
+    if (lowest_y - hold.y) / px_per_cm < LOW_ZONE_CM:
+        score += 1                                    # low on the wall
+    return score
+
+
+def infer_footholds(holds: list[Hold], px_per_cm: float) -> None:
+    """Mark likely footholds (role="foot") on a fresh analysis.
+
+    Footholds on set routes are the small holds (chips, screw-ons, small edges) and
+    anything below the start. Rules: score >= 2 is a foot. The top hold is never a foot,
+    and at least two hand holds always remain. User edits skip this (roles they set win).
+    """
+    if len(holds) < 3:
+        return
+    lowest_y = max(h.y for h in holds)
+    top = min(holds, key=lambda h: h.y)
+    scored = sorted(((foot_score(h, lowest_y, px_per_cm), h) for h in holds if h is not top
+                     and h.role == "hand"), key=lambda t: -t[0])
+    hands_left = sum(1 for h in holds if h.role != "foot")
+    for score, hold in scored:
+        if score >= 2 and hands_left > 2:
+            hold.role = "foot"
+            hands_left -= 1
+
+
 # ------------------------------------------------------------ sequence
 def order_hand_holds(holds: list[Hold]) -> list[Hold]:
     """Hand holds in climbing order.
@@ -262,8 +299,24 @@ def _choose_hand(left: Hold, right: Hold, target: Hold, px_per_cm: float, wingsp
     return min(("left", "right"), key=cost)
 
 
+def _footholds_near(feet: list[Hold], stay: Hold, target: Hold, side: str,
+                    px_per_cm: float, wingspan_cm: float) -> list[Hold]:
+    """Footholds on `side` of the body that you could stand on for this move: below
+    both hands and within about one wingspan below the staying hand."""
+    body_x = (stay.x + target.x) / 2
+    low_hand_y = max(stay.y, target.y)
+    out = []
+    for f in feet:
+        below_cm = (f.y - low_hand_y) / px_per_cm
+        on_side = f.x < body_x if side == "left" else f.x > body_x
+        if 0 < below_cm < 1.1 * wingspan_cm and on_side:
+            out.append(f)
+    return sorted(out, key=lambda f: abs(f.y - low_hand_y - 0.6 * wingspan_cm * px_per_cm))
+
+
 def _move_advice(move_hand: str, stay: Hold, target: Hold, dx: float, dy: float, span: float,
-                 wingspan_cm: float, style: str, crossing: bool, matching: bool) -> tuple[str, str, list[str]]:
+                 wingspan_cm: float, style: str, crossing: bool, matching: bool,
+                 feet: list[Hold] | None = None, px_per_cm: float = 1.0) -> tuple[str, str, list[str]]:
     """(technique, balance, extra hints) for one hand move.
 
     Balance rule (from Chris, and standard coaching): during a reach you hold on with the
@@ -293,17 +346,26 @@ def _move_advice(move_hand: str, stay: Hold, target: Hold, dx: float, dy: float,
 
     if lateral:
         reach_side = _side(dx)
+        foot_note = ""
+        if feet is not None:
+            good = _footholds_near(feet, stay, target, reach_side, px_per_cm, wingspan_cm)
+            bad = _footholds_near(feet, stay, target, _other(reach_side), px_per_cm, wingspan_cm)
+            if good:
+                foot_note = f" Use foothold {good[0].id} for your {reach_side} foot."
+            elif bad:
+                foot_note = (f" The only nearby foothold ({bad[0].id}) is on your {_other(reach_side)} side: "
+                             f"barn-door risk, so back-flag or drop knee on it.")
         if style in ("overhang", "roof"):
             technique = "drop knee"
             balance = (f"drop your {S} knee (turn your {S} hip into the wall) to get the extra reach to the "
-                       f"{reach_side}; that also stops the barn door")
+                       f"{reach_side}; that also stops the barn door") + foot_note
         else:
             technique = "flag"
             balance = (f"stand on your {reach_side} foot and flag your {_other(reach_side)} leg out to the "
                        f"{_other(reach_side)} as a counterweight ({S} hand + {reach_side} foot is a stable "
                        f"diagonal). Don't hang off only your {S} hand and {S} foot: you'll barn-door open "
                        f"to the {reach_side}. If the only foot is on the {S} side, back-flag your "
-                       f"{reach_side} leg behind it or drop your {S} knee.")
+                       f"{reach_side} leg behind it or drop your {S} knee.") + foot_note
         if span > 0.75:
             hints.append("it's far: commit with a small deadpoint at the end of the reach")
         return technique, balance, hints
@@ -354,7 +416,9 @@ def build_moves(holds: list[Hold], px_per_cm: float, wingspan_cm: float,
                    (hand == "right" and target.x < stay.x - 0.05 * wingspan_cm * px_per_cm)
         matching = math.hypot(dx, dy) < 15
         technique, balance, extra = _move_advice(hand, stay, target, dx, dy, span, wingspan_cm,
-                                                 style, crossing and not matching, matching)
+                                                 style, crossing and not matching, matching,
+                                                 feet=[h for h in holds if h.role == "foot"],
+                                                 px_per_cm=px_per_cm)
         hint = f"{hand} hand, {technique}: {balance}"
         if extra:
             hint += "; " + "; ".join(extra)
@@ -389,6 +453,8 @@ def estimate_grade(holds: list[Hold], moves: list[Move], wall_angle: float) -> d
                 "why": "Need at least two holds to estimate a grade."}
     reach = [m.reach_ratio for m in moves]
     avg_reach, max_reach = sum(reach) / len(reach), max(reach)
+    # MoonBoard problems (the fit data) list hand holds only, so grade from hand holds.
+    holds = [h for h in holds if h.role != "foot"] or holds
     hold_diff = sum(KIND_DIFFICULTY.get(h.kind, 1.0) for h in holds) / len(holds)
     n = len(holds)
 
@@ -499,12 +565,23 @@ def choose_scale(img: np.ndarray, contours: list, span_px: float,
     from scale import estimate_px_per_cm
     grid = estimate_px_per_cm(img)
     if grid:
-        sizes = sorted(max(cv2.boundingRect(c)[2:]) / grid["px_per_cm"] for c in contours)
-        median_hold_cm = sizes[len(sizes) // 2]
-        if 5 <= median_hold_cm <= 40:
-            return grid["px_per_cm"], {
-                "source": "bolt-hole grid", "route_height_m": round(span_px / grid["px_per_cm"] / 100, 2),
-                "median_hold_cm": round(median_hold_cm, 1), **grid}
+        # Walls use different grids: square ~20 cm, or staggered/diamond where the nearest
+        # hole is a diagonal (~14 cm) or a half step (~10 cm). Pick the spacing that makes
+        # the route's median hold closest to a typical hold size (~15 cm), within 7-25 cm.
+        longest = sorted(max(cv2.boundingRect(c)[2:]) for c in contours)
+        median_px = longest[len(longest) // 2]
+        best = None
+        for spacing_cm in (20.0, 14.1, 10.0):
+            ppc = grid["spacing_px"] / spacing_cm
+            median_cm = median_px / ppc
+            if 7 <= median_cm <= 25 and (best is None or abs(median_cm - 15) < abs(best[2] - 15)):
+                best = (spacing_cm, ppc, median_cm)
+        if best:
+            spacing_cm, ppc, median_cm = best
+            return ppc, {"source": f"bolt-hole grid (~{spacing_cm:g} cm spacing)",
+                         "route_height_m": round(span_px / ppc / 100, 2),
+                         "median_hold_cm": round(median_cm, 1), **grid, "px_per_cm": ppc,
+                         "assumed_spacing_cm": spacing_cm}
     return span_px / 400.0, {"source": "default 4 m route (no clear bolt-hole grid)",
                              "route_height_m": 4.0}
 
@@ -541,6 +618,7 @@ def _analyze_edits(img: np.ndarray, edits: list[dict], wall_angle: float, wingsp
                 for hold in holds:
                     if hold.y > cutoff:
                         hold.role = "foot"
+            infer_footholds(holds, px_per_cm)
             hands = [hold for hold in holds if hold.role != "foot"] or holds
             hands[0].role = "start"
             hands[-1].role = "finish"
