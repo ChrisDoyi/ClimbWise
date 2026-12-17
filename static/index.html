@@ -85,6 +85,24 @@
  <h3>Holds</h3><table id="holds"></table>
  <h3>Moves and body position</h3><table id="moves"></table>
 </div>
+<div class="card" id="attempt-card">
+ <h3 style="margin-top:0">Check my attempt (video)</h3>
+ <p class="muted">Prop your phone behind you so the whole route and your whole body are in view, film one attempt,
+  then upload it. Uses the wall angle and your height from above.</p>
+ <div class="pick"><label class="pickbtn" for="vfile">Upload video</label></div>
+ <input type="file" id="vfile" accept="video/*" hidden>
+ <p id="v-status" class="hint" role="status"></p>
+ <div style="position:relative;display:inline-block;max-width:100%"><img id="vframe" style="max-width:100%;border-radius:8px;display:block"><div id="vdot" style="position:absolute;width:18px;height:18px;border:3px solid #fff;border-radius:50%;background:#e33;transform:translate(-50%,-50%);display:none;pointer-events:none"></div></div>
+ <br><button id="vgo" disabled>Upload a video first</button>
+ <div id="vout" style="display:none">
+  <div id="vkey" style="background:#fff4e5;border-radius:10px;padding:10px;margin:10px 0"></div>
+  <p id="vgood" style="background:#eaf7ec;border-radius:10px;padding:10px"></p>
+  <p class="muted" id="vstats"></p>
+  <img id="vresult" style="max-width:100%;border-radius:8px" alt="Route with the holds you used">
+  <p class="muted">Dots show what you used: blue = left hand, orange = right hand, cyan = left foot, yellow = right foot.</p>
+  <table id="vseq"></table>
+ </div>
+</div>
 <dialog id="roles" aria-labelledby="role-title">
  <h3 id="role-title">Hold role</h3>
  <form method="dialog" class="role-actions">
@@ -332,4 +350,56 @@ async function requestAnalysis(isEdit){
 }
 $('go').onclick=()=>requestAnalysis(false);
 $('apply').onclick=()=>requestAnalysis(true);
+
+// ---------- attempt check (video)
+let vfile=null, vtap=null, vbusy=false;
+const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function vbuttons(){
+  $('vgo').disabled=vbusy||!vfile||!vtap;
+  if(!vbusy) $('vgo').textContent=!vfile?'Upload a video first':!vtap?'Tap a hold on your route first':'Check attempt';
+}
+$('vfile').onchange=async e=>{
+  const f=e.target.files[0]; e.target.value='';
+  if(!f) return;
+  vfile=f; vtap=null; $('vdot').style.display='none'; $('vout').style.display='none';
+  $('v-status').textContent='Loading the first frame…'; vbuttons();
+  try{
+    const fd=new FormData(); fd.append('video',f);
+    const r=await fetch('/api/attempt/frame',{method:'POST',body:fd});
+    if(!r.ok) throw Error((await r.json()).detail||'unreadable video');
+    $('vframe').src=URL.createObjectURL(await r.blob());
+    $('v-status').textContent='Tap a hold on your route.';
+  }catch(err){vfile=null;$('v-status').textContent="This video couldn't be opened: "+err.message;}
+  vbuttons();
+};
+$('vframe').onclick=e=>{const r=e.target.getBoundingClientRect();
+  vtap=[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];
+  Object.assign($('vdot').style,{left:(vtap[0]*100)+'%',top:(vtap[1]*100)+'%',display:'block'});
+  $('v-status').textContent='Hold picked. Press Check attempt.'; vbuttons();
+};
+$('vgo').onclick=async()=>{
+  if(vbusy||!vfile||!vtap) return;
+  vbusy=true; vbuttons(); $('vgo').textContent='Watching your attempt… (can take a minute)';
+  const fd=new FormData();
+  fd.append('video',vfile); fd.append('tap_x',vtap[0]); fd.append('tap_y',vtap[1]);
+  fd.append('wall_angle',$('angle').value); fd.append('height_cm',$('height').value);
+  fd.append('ape_cm',$('ape').value); fd.append('route_height_m',$('rh').value||0);
+  try{
+    const r=await fetch('/api/attempt',{method:'POST',body:fd});
+    const d=await r.json();
+    if(!r.ok) throw Error(typeof d.detail==='string'?d.detail:'Check the video and settings.');
+    const v=d.verdict, k=v.key_mistake;
+    $('vkey').innerHTML=k?`<b>Key thing to fix: ${esc(k.title)}</b>${k.t!=null?` <span class="muted">(around ${k.t.toFixed(1)} s)</span>`:''}<br>${esc(k.detail)}<br><br><b>Drill:</b> ${esc(k.drill)}`
+      :'<b>No clear mistake found.</b> Try a harder route, or film from straight behind so your arms and feet are visible.';
+    $('vgood').innerHTML='<b>Went well:</b> '+esc(v.went_well);
+    $('vstats').textContent=`${v.topped?'Topped!':'Reached '+v.reached}. Foot re-placements: ${v.foot_readjustments}.`+
+      (v.median_elbow_deg!=null?` Elbows when set: ~${v.median_elbow_deg}°.`:'')+
+      ` Climber seen in ${d.frames_with_pose} of ${d.frames} frames.`+(d.camera_moved?' Camera moved; frames were lined up.':'');
+    $('vresult').src=d.annotated;
+    $('vseq').innerHTML='<tr><th>Time</th><th>Hold</th><th>Hand</th></tr>'+v.hand_sequence.map(u=>
+      `<tr><td>${u.t.toFixed(1)} s</td><td>${u.hold}</td><td>${u.hand}${v.beta_hand_swaps.includes(u.hold)?' <span class="muted">(beta says other hand)</span>':''}</td></tr>`).join('');
+    $('vout').style.display='block'; $('v-status').textContent='';
+  }catch(err){$('v-status').textContent='Attempt check failed: '+err.message;}
+  finally{vbusy=false; vbuttons();}
+};
 </script></body></html>

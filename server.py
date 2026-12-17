@@ -6,6 +6,7 @@ Then open http://<your-computer-ip>:8000 on your phone (same Wi-Fi).
 from __future__ import annotations
 
 import base64
+from dataclasses import asdict
 from typing import Annotated, Literal
 
 import cv2
@@ -15,6 +16,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
+import attempt
 from analyze import analyze, reanalyze, to_json
 
 app = FastAPI(title="Climb Analyzer")
@@ -88,6 +90,65 @@ def api_reanalyze(
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     return response(res)
+
+
+MAX_VIDEO_BYTES = 200 * 1024 * 1024
+
+
+def _save_video(video: UploadFile, folder: str) -> str:
+    import os
+    path = os.path.join(folder, "clip" + (os.path.splitext(video.filename or "")[1][:5] or ".mp4"))
+    size = 0
+    with open(path, "wb") as out:
+        while chunk := video.file.read(1 << 20):
+            size += len(chunk)
+            if size > MAX_VIDEO_BYTES:
+                raise HTTPException(413, "Video is too big (max 200 MB). Trim it to the attempt.")
+            out.write(chunk)
+    return path
+
+
+@app.post("/api/attempt/frame")
+def api_attempt_frame(video: UploadFile = File(...)):
+    """First frame of a clip as JPEG, so the user can tap the route (works for HEVC .mov too)."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as folder:
+        try:
+            frame = attempt.first_frame(_save_video(video, folder))
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+    ok, jpg = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 85])
+    return Response(jpg.tobytes(), media_type="image/jpeg")
+
+
+@app.post("/api/attempt")
+def api_attempt(
+    video: UploadFile = File(...),
+    tap_x: float = Form(..., ge=0, le=1), tap_y: float = Form(..., ge=0, le=1),
+    wall_angle: float = Form(0, allow_inf_nan=False),
+    height_cm: float = Form(175, gt=0, allow_inf_nan=False),
+    ape_cm: float = Form(0, allow_inf_nan=False),
+    route_height_m: float = Form(0.0, ge=0, allow_inf_nan=False),
+):
+    """Check a video of an attempt against the route: which holds you used, one mistake, one drill."""
+    import tempfile
+    validate_wingspan(height_cm, ape_cm)
+    with tempfile.TemporaryDirectory() as folder:
+        try:
+            res = attempt.check_attempt(_save_video(video, folder), (tap_x, tap_y), wall_angle,
+                                        height_cm, ape_cm, route_height_m, pose_fn=attempt.run_pose)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(503, str(exc)) from exc
+    out = response(res["route"])
+    _, jpg = cv2.imencode(".jpg", res["image"], [cv2.IMWRITE_JPEG_QUALITY, 85])
+    out["annotated"] = "data:image/jpeg;base64," + base64.b64encode(jpg.tobytes()).decode()
+    out["verdict"] = res["verdict"]
+    out["contacts"] = [asdict(c) for c in res["contacts"]]
+    out["frames"], out["frames_with_pose"] = res["frames"], res["frames_with_pose"]
+    out["camera_moved"] = res["camera_moved"]
+    return out
 
 
 def validate_wingspan(height_cm: float, ape_cm: float):

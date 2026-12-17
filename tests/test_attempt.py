@@ -1,0 +1,196 @@
+"""Attempt check: contact detection, fundamentals and the end-to-end video path (no pose model)."""
+from pathlib import Path
+import runpy
+
+import cv2
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+
+import attempt
+from analyze import Hold, build_moves
+from attempt import Frame, find_contacts, foot_readjustments, judge
+
+ROOT = Path(__file__).resolve().parents[1]
+PPC = 2.0  # px per cm
+
+
+def square_hold(i, x, y, r=12, role="hand"):
+    contour = [[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r]]
+    return Hold(i, x, y, (2 * r) ** 2, 2 * r / PPC, 1.0, 0.0, "jug", role=role, contour=contour)
+
+
+def route():
+    holds = [square_hold(1, 200, 800, role="start"), square_hold(2, 260, 640), square_hold(3, 180, 480),
+             square_hold(4, 250, 320, role="finish"),
+             square_hold(5, 170, 980, 6, "foot"), square_hold(6, 260, 960, 6, "foot"),
+             square_hold(7, 210, 820, 6, "foot")]
+    return holds
+
+
+def body(lh, rh, lf, rf, bent=False):
+    """Keypoints for a climber with hands and toes at the given points."""
+    kp = np.zeros((33, 3), np.float32)
+    kp[:, 2] = 1.0
+    lh, rh, lf, rf = map(np.array, (lh, rh, lf, rf))
+    hip = (lf + rf) / 2 + [0, -120]
+    ls, rs = hip + [-25, -110], hip + [25, -110]
+    for idx, p in ((11, ls), (12, rs), (23, hip + [-15, 0]), (24, hip + [15, 0])):
+        kp[idx, :2] = p
+    for s, hnd, (e, w, pk, ix) in ((ls, lh, (13, 15, 17, 19)), (rs, rh, (14, 16, 18, 20))):
+        mid = (s + hnd) / 2 + ([40, 0] if bent else [0, 0])
+        kp[e, :2] = mid
+        for k in (w, pk, ix):
+            kp[k, :2] = hnd
+    for foot, (a, hl, t) in ((lf, (27, 29, 31)), (rf, (28, 30, 32))):
+        for k in (a, hl, t):
+            kp[k, :2] = foot
+    return kp
+
+
+def timeline(poses, fps=10):
+    """poses: list of (seconds, kp) segments -> Frame list at fps."""
+    out, t = [], 0.0
+    for dur, kp in poses:
+        for _ in range(int(round(dur * fps))):
+            out.append(Frame(round(t, 2), kp))
+            t += 1 / fps
+    return out
+
+
+H = {h.id: (h.x, h.y) for h in route()}
+OFF = (500, 500)  # somewhere with no hold
+
+
+def test_contact_needs_half_a_second():
+    holds = route()
+    frames = timeline([(1.0, body(H[1], H[1], H[5], H[6])), (0.3, body(H[2], H[1], H[5], H[6])),
+                       (1.0, body(OFF, H[1], H[5], H[6]))])
+    contacts = find_contacts(frames, holds, PPC)
+    left = [c.hold for c in contacts if c.limb == "left_hand"]
+    assert left == [1]   # the 0.3 s touch of hold 2 doesn't count
+
+
+def test_short_dropout_is_bridged():
+    holds = route()
+    on, gone = body(H[1], H[1], H[5], H[6]), body(H[1], H[1], H[5], H[6])
+    gone[[15, 17, 19], 2] = 0.0   # left hand not visible for one frame
+    frames = timeline([(0.4, on), (0.1, gone), (0.4, on)])
+    contacts = [c for c in find_contacts(frames, holds, PPC) if c.limb == "left_hand"]
+    assert len(contacts) == 1 and contacts[0].t1 - contacts[0].t0 >= 0.7
+
+
+def test_foot_replacement_is_counted():
+    holds = route()
+    frames = timeline([(1.0, body(H[1], H[1], H[5], H[6])), (0.5, body(H[1], H[1], OFF, H[6])),
+                       (1.0, body(H[1], H[1], H[5], H[6]))])
+    assert foot_readjustments(find_contacts(frames, holds, PPC)) == 1
+
+
+def climb(bent=False, fidget=False, top=True):
+    seq = [(1.5, body(H[1], H[1], H[5], H[6], bent)), (1.5, body(H[2], H[1], H[5], H[6], bent)),
+           (1.5, body(H[2], H[3], H[7], H[6], bent))]
+    if fidget:
+        seq += [(0.6, body(H[2], H[3], OFF, H[6])), (0.8, body(H[2], H[3], H[7], H[6])),
+                (0.6, body(H[2], H[3], H[7], OFF)), (0.8, body(H[2], H[3], H[7], H[6]))]
+    if top:
+        seq += [(1.5, body(H[4], H[3], H[7], H[6], bent)), (1.5, body(H[4], H[4], H[7], H[6], bent))]
+    return timeline(seq)
+
+
+def verdict(frames, angle=0.0):
+    holds = route()
+    moves = build_moves(holds, PPC, 175.0, angle)
+    return judge(frames, find_contacts(frames, holds, PPC), holds, moves, angle)
+
+
+def test_clean_send_has_no_key_mistake():
+    v = verdict(climb())
+    assert v["topped"] and v["reached"] == "4 of 4 hand holds"
+    assert v["key_mistake"] is None
+    assert "quiet feet" in v["went_well"]
+
+
+def test_fidgety_feet_is_the_key_mistake():
+    v = verdict(climb(fidget=True))
+    assert v["foot_readjustments"] == 2
+    assert v["key_mistake"]["key"] == "quiet_feet"
+    assert "Silent feet" in v["key_mistake"]["drill"]
+
+
+def test_bent_arms_on_overhang():
+    v = verdict(climb(bent=True), angle=30)
+    assert v["median_elbow_deg"] < 145
+    assert v["key_mistake"]["key"] == "straight_arms"
+
+
+def test_falling_names_the_crux_move():
+    v = verdict(climb(top=False))
+    assert not v["topped"] and v["reached"] == "3 of 4 hand holds"
+    assert v["key_mistake"]["key"] == "crux"
+    assert "hold 4" in v["key_mistake"]["title"]
+
+
+# ---------------------------------------------------------------- end to end, fake pose model
+@pytest.fixture
+def wall_video(tmp_path, monkeypatch):
+    monkeypatch.setenv("CLIMB_DETECTOR_WEIGHTS", str(tmp_path / "missing.pt"))
+    (tmp_path / "samples").mkdir()
+    with monkeypatch.context() as m:
+        m.chdir(tmp_path)
+        runpy.run_path(str(ROOT / "make_sample.py"))
+    wall = cv2.imread(str(tmp_path / "samples" / "synthetic_wall.jpg"))
+    path = tmp_path / "attempt.mp4"
+    writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), 20, (wall.shape[1], wall.shape[0]))
+    for i in range(80):   # a grey "climber" moving up the wall; the median frame removes it
+        f = wall.copy()
+        y = 1000 - i * 10
+        cv2.rectangle(f, (600, y), (700, y + 180), (90, 90, 90), -1)
+        writer.write(f)
+    writer.release()
+    return path
+
+
+def fake_pose(frames, times, homs):
+    """Climber goes hold 1 -> 2 -> 3 of the synthetic green route, then lets go."""
+    pts = {"start": (450, 1080), "a": (380, 900), "b": (520, 760), "foot": (300, 1130)}
+    plan = [(1.0, body(pts["start"], pts["start"], pts["foot"], pts["foot"])),
+            (1.0, body(pts["a"], pts["start"], pts["foot"], pts["foot"])),
+            (1.0, body(pts["a"], pts["b"], pts["foot"], pts["foot"])),
+            (2.0, body(OFF, OFF, OFF, OFF))]
+    out = timeline(plan)
+    return out[:len(times)]
+
+
+def test_check_attempt_end_to_end(wall_video):
+    res = attempt.check_attempt(str(wall_video), (450 / 900, 1080 / 1200), pose_fn=fake_pose)
+    assert len(res["route"]["holds"]) == 7   # the moving climber didn't break route reading
+    v = res["verdict"]
+    assert not v["topped"]
+    near = {min(res["route"]["holds"], key=lambda h: (h.x - x) ** 2 + (h.y - y) ** 2).id
+            for x, y in ((450, 1080), (380, 900))}
+    assert {u["hold"] for u in v["hand_sequence"][:2]} == near
+    assert v["key_mistake"]["key"] == "crux"
+
+
+def test_attempt_endpoint(wall_video, monkeypatch):
+    from server import app
+    monkeypatch.setattr(attempt, "run_pose", fake_pose)
+    with TestClient(app) as client:
+        frame = client.post("/api/attempt/frame", files={"video": ("a.mp4", wall_video.read_bytes(), "video/mp4")})
+        assert frame.status_code == 200 and frame.headers["content-type"] == "image/jpeg"
+        r = client.post("/api/attempt", files={"video": ("a.mp4", wall_video.read_bytes(), "video/mp4")},
+                        data={"tap_x": 0.5, "tap_y": 0.9})
+    assert r.status_code == 200, r.text
+    body_ = r.json()
+    assert body_["verdict"]["key_mistake"]["drill"]
+    assert body_["annotated"].startswith("data:image/jpeg;base64,")
+    assert {"left_hand", "right_hand"} <= {c["limb"] for c in body_["contacts"]}
+
+
+def test_attempt_endpoint_rejects_garbage():
+    from server import app
+    with TestClient(app) as client:
+        r = client.post("/api/attempt", files={"video": ("a.mp4", b"not a video", "video/mp4")},
+                        data={"tap_x": 0.5, "tap_y": 0.5})
+    assert r.status_code == 400

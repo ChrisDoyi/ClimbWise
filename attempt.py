@@ -1,0 +1,499 @@
+"""Attempt check: compare a video of a climb with the route read from the wall.
+
+Pipeline:
+  1. Sample the clip at ~10 fps and line every frame up with a reference frame
+     (ORB + homography), so a hand-held phone still works.
+  2. Read the route from a clean background frame (median of the aligned frames removes
+     the climber), using the same analysis as the photo mode.
+  3. Run MediaPipe Pose on each frame. A hand or foot "uses" a hold when its keypoint
+     stays inside (or within a few cm of) the hold polygon for >= 0.5 s
+     (same contact rule as arXiv 2505.12854).
+  4. Measure a few fundamentals: quiet feet (foot re-placements), straight arms while
+     hanging, hips over feet, how high the climber got, and which move they came off.
+  5. Pick ONE key mistake and ONE drill, plus one thing that went well.
+
+Everything after step 3 works on plain keypoint arrays, so it is unit-tested without a
+pose model (tests/test_attempt.py).
+"""
+from __future__ import annotations
+
+import math
+import os
+import urllib.request
+from dataclasses import dataclass, asdict, field
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from analyze import Hold, Move, analyze, order_hand_holds, wall_style, working_image
+
+# MediaPipe Pose landmark indices. "left" is the climber's left, which is image left
+# when the camera faces the wall (same convention as analyze.build_moves).
+L_SHOULDER, R_SHOULDER, L_ELBOW, R_ELBOW, L_WRIST, R_WRIST = 11, 12, 13, 14, 15, 16
+L_PINKY, R_PINKY, L_INDEX, R_INDEX, L_HIP, R_HIP = 17, 18, 19, 20, 23, 24
+L_ANKLE, R_ANKLE, L_HEEL, R_HEEL, L_TOE, R_TOE = 27, 28, 29, 30, 31, 32
+LIMBS = {
+    "left_hand": (L_WRIST, L_PINKY, L_INDEX),
+    "right_hand": (R_WRIST, R_PINKY, R_INDEX),
+    "left_foot": (L_TOE, L_HEEL),
+    "right_foot": (R_TOE, R_HEEL),
+}
+SKELETON = [(11, 12), (11, 13), (13, 15), (12, 14), (14, 16), (11, 23), (12, 24), (23, 24),
+            (23, 25), (25, 27), (24, 26), (26, 28), (27, 31), (28, 32)]
+
+MIN_CONTACT_S = 0.5      # dwell time that counts as using a hold
+GAP_S = 0.35             # short pose dropouts inside one contact are bridged
+CONTACT_MARGIN_CM = 6.0  # keypoints sit on the wrist/toe, a little off the hold itself
+MIN_VIS = 0.5
+
+POSE_MODEL_URL = ("https://storage.googleapis.com/mediapipe-models/pose_landmarker/"
+                  "pose_landmarker_full/float16/latest/pose_landmarker_full.task")
+POSE_MODEL = Path(os.environ.get("POSE_MODEL", Path(__file__).parent / "models" / "pose_landmarker_full.task"))
+
+
+@dataclass
+class Frame:
+    t: float               # seconds from the start of the clip
+    kp: np.ndarray         # (33, 3): x px, y px (route image coords), visibility
+
+
+@dataclass
+class Contact:
+    limb: str
+    hold: int
+    t0: float
+    t1: float
+
+
+@dataclass
+class Finding:
+    key: str
+    title: str
+    detail: str
+    drill: str
+    severity: float        # 0..1, used only to pick the one key mistake
+    t: float | None = None  # a moment in the clip that shows it
+
+
+DRILLS = {
+    "quiet_feet": "Silent feet: climb three easy routes placing every foot without a sound, eyes on the "
+                  "foothold until your toe is set. If you re-place a foot or it makes noise, restart the route.",
+    "straight_arms": "Straight-arm traverse: traverse an easy wall for two minutes with both arms straight. "
+                     "Move by bending your legs and turning your hips, and bend an arm only at the very end of a reach.",
+    "hips_over_feet": "Hover hands: on an easy route, before every hand move lift that hand a few cm off the hold "
+                      "and hold it there for two seconds. If you can't, move your hips over your feet until you can.",
+    "flag": "Flag ladder: on an easy vertical route, do every move with the leg on the reaching side flagged "
+            "out to the other side, so you feel how the flag stops the swing.",
+    "drop knee": "Drop-knee repeats: on an easy overhang, do each move twice, once square and once dropping the "
+                 "knee of the foot on the side you reach toward. Notice how much closer the hold gets.",
+    "high step": "High-step stand-ups: put a foot at hip height on an easy wall, pull your hips over it and stand "
+                 "up on that leg without pushing off the other foot. Five per leg.",
+    "deadpoint": "Deadpoint ladder: on big holds, practise moves where you catch the next hold at the top of your "
+                 "reach, the moment you stop rising. Start small and make the gap bigger each round.",
+    "cross-through": "Cross-through drill: on an easy traverse, cross one hand over the other on every move and "
+                     "turn your hips so the crossing arm stays close to the wall.",
+    "match": "Match practice: on an easy route, match both hands on every hold, making room on the hold before "
+             "the second hand arrives.",
+    "static": "Lock-off and reach: on an easy route, pause for two seconds with the next hand just above its hold "
+              "before grabbing it. Slow, controlled reaches build static strength.",
+    "weight shift": "Hips side to side: on an easy slab or vertical wall, before each move shift your hips fully "
+                    "over the foot you will stand on, then move. Exaggerate it.",
+    "toe hook": "Toe-hook hangs: on a steep wall, set a toe hook beside your hands and practise pulling with the "
+                "top of your foot while you move one hand.",
+}
+
+
+# ------------------------------------------------------------ video and pose
+def read_frames(path: str, fps: float = 10.0, max_s: float = 90.0) -> tuple[list[np.ndarray], list[float]]:
+    """Sample frames at about `fps`, scaled like analyze.working_image."""
+    cap = cv2.VideoCapture(path)
+    if not cap.isOpened():
+        raise ValueError("Could not read that video. Try an MP4 or MOV clip.")
+    src_fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    if not 1 <= src_fps <= 480:
+        src_fps = 30.0
+    step = max(1, round(src_fps / fps))
+    frames, times, i = [], [], 0
+    while True:
+        ok = cap.grab()
+        if not ok or i / src_fps > max_s:
+            break
+        if i % step == 0:
+            ok, frame = cap.retrieve()
+            if ok:
+                frames.append(working_image(frame))
+                times.append(i / src_fps)
+        i += 1
+    cap.release()
+    if len(frames) < 3:
+        raise ValueError("That video is too short or could not be decoded.")
+    return frames, times
+
+
+def align_frames(frames: list[np.ndarray], ref_index: int = 0) -> list[np.ndarray | None]:
+    """Homography from each frame to the reference frame (None = identity / not found)."""
+    orb = cv2.ORB_create(1500)
+    ref = cv2.cvtColor(frames[ref_index], cv2.COLOR_BGR2GRAY)
+    kr, dr = orb.detectAndCompute(ref, None)
+    matcher = cv2.BFMatcher(cv2.NORM_HAMMING, crossCheck=True)
+    out: list[np.ndarray | None] = []
+    for i, f in enumerate(frames):
+        if i == ref_index or dr is None:
+            out.append(None)
+            continue
+        kf, df = orb.detectAndCompute(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), None)
+        if df is None or len(kf) < 20:
+            out.append(None)
+            continue
+        matches = sorted(matcher.match(df, dr), key=lambda m: m.distance)[:300]
+        if len(matches) < 20:
+            out.append(None)
+            continue
+        src = np.float32([kf[m.queryIdx].pt for m in matches])
+        dst = np.float32([kr[m.trainIdx].pt for m in matches])
+        H, inliers = cv2.findHomography(src, dst, cv2.RANSAC, 4.0)
+        if H is None or inliers.sum() < 15:
+            out.append(None)
+            continue
+        # Ignore sub-pixel jitter: treat a near-identity homography as a fixed camera.
+        corners = np.float32([[0, 0], [f.shape[1], 0], [0, f.shape[0]], [f.shape[1], f.shape[0]]])
+        moved = cv2.perspectiveTransform(corners[None], H)[0]
+        out.append(None if np.abs(moved - corners).max() < 2 else H)
+    return out
+
+
+def background_frame(frames: list[np.ndarray], homs: list[np.ndarray | None]) -> np.ndarray:
+    """Median of aligned frames: the moving climber disappears, the wall stays."""
+    h, w = frames[0].shape[:2]
+    idx = np.linspace(0, len(frames) - 1, min(len(frames), 25)).astype(int)
+    stack = [frames[i] if homs[i] is None else cv2.warpPerspective(frames[i], homs[i], (w, h),
+                                                                     borderMode=cv2.BORDER_REPLICATE)
+             for i in idx]
+    med = np.median(np.stack(stack), axis=0).astype(np.uint8)
+
+    def sharp(im):
+        return cv2.Laplacian(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var()
+    # A badly aligned median comes out blurry; fall back to the first frame then.
+    return med if sharp(med) > 0.5 * sharp(frames[0]) else frames[0]
+
+
+def ensure_pose_model() -> Path:
+    if not POSE_MODEL.exists():
+        POSE_MODEL.parent.mkdir(parents=True, exist_ok=True)
+        tmp = POSE_MODEL.with_suffix(".part")
+        urllib.request.urlretrieve(POSE_MODEL_URL, tmp)   # Google-hosted, Apache 2.0
+        tmp.replace(POSE_MODEL)
+    return POSE_MODEL
+
+
+def run_pose(frames: list[np.ndarray], times: list[float],
+             homs: list[np.ndarray | None]) -> list[Frame]:
+    """MediaPipe PoseLandmarker on each frame; keypoints mapped into the reference frame."""
+    try:
+        import mediapipe as mp
+        from mediapipe.tasks.python import BaseOptions, vision
+    except ImportError as exc:
+        raise RuntimeError("Video mode needs MediaPipe: pip install mediapipe") from exc
+    opts = vision.PoseLandmarkerOptions(
+        base_options=BaseOptions(model_asset_path=str(ensure_pose_model())),
+        running_mode=vision.RunningMode.VIDEO, num_poses=1,
+        min_pose_detection_confidence=0.4, min_tracking_confidence=0.4)
+    out = []
+    with vision.PoseLandmarker.create_from_options(opts) as lm:
+        for f, t, H in zip(frames, times, homs):
+            rgb = cv2.cvtColor(f, cv2.COLOR_BGR2RGB)
+            res = lm.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), int(t * 1000))
+            if not res.pose_landmarks:
+                continue
+            h, w = f.shape[:2]
+            kp = np.array([[p.x * w, p.y * h, p.visibility] for p in res.pose_landmarks[0]], np.float32)
+            if H is not None:
+                kp[:, :2] = cv2.perspectiveTransform(kp[None, :, :2], H)[0]
+            out.append(Frame(t, kp))
+    return out
+
+
+# ------------------------------------------------------------ contacts
+def limb_point(kp: np.ndarray, limb: str) -> tuple[float, float] | None:
+    idx = [i for i in LIMBS[limb] if kp[i, 2] >= MIN_VIS]
+    if not idx:
+        return None
+    return float(kp[idx, 0].mean()), float(kp[idx, 1].mean())
+
+
+def _hold_at(pt, holds: list[Hold], margin_px: float) -> int | None:
+    best, best_d = None, -margin_px
+    for h in holds:
+        poly = np.asarray(h.contour, np.float32).reshape(-1, 1, 2)
+        d = cv2.pointPolygonTest(poly, pt, True)   # > 0 inside, < 0 outside (distance)
+        if d >= best_d:
+            best, best_d = h.id, d
+    return best
+
+
+def find_contacts(frames: list[Frame], holds: list[Hold], px_per_cm: float) -> list[Contact]:
+    """Runs of frames where a limb stays on one hold for >= MIN_CONTACT_S."""
+    margin = CONTACT_MARGIN_CM * px_per_cm
+    contacts = []
+    for limb in LIMBS:
+        run: list = []   # [hold, t0, t_last]
+
+        def close():
+            if run and run[2] - run[1] >= MIN_CONTACT_S - 1e-6:
+                contacts.append(Contact(limb, run[0], round(run[1], 2), round(run[2], 2)))
+        for f in frames:
+            pt = limb_point(f.kp, limb)
+            hold = _hold_at(pt, holds, margin) if pt else None
+            if hold is not None and run and hold == run[0] and f.t - run[2] <= GAP_S:
+                run[2] = f.t
+                continue
+            if hold is None and run and f.t - run[2] <= GAP_S:
+                continue
+            close()
+            run = [hold, f.t, f.t] if hold is not None else []
+        close()
+    contacts.sort(key=lambda c: (c.t0, c.limb))
+    return contacts
+
+
+# ------------------------------------------------------------ fundamentals
+def _angle(a, b, c) -> float:
+    v1, v2 = a - b, c - b
+    cos = float(np.dot(v1, v2) / (np.linalg.norm(v1) * np.linalg.norm(v2) + 1e-9))
+    return math.degrees(math.acos(max(-1.0, min(1.0, cos))))
+
+
+def _on(contacts: list[Contact], limb: str, t: float) -> int | None:
+    for c in contacts:
+        if c.limb == limb and c.t0 <= t <= c.t1:
+            return c.hold
+    return None
+
+
+def foot_readjustments(contacts: list[Contact]) -> int:
+    """A foot that leaves a hold and comes back to it within 2 s was re-placed (not quiet)."""
+    n = 0
+    for limb in ("left_foot", "right_foot"):
+        seq = [c for c in contacts if c.limb == limb]
+        for a, b in zip(seq, seq[1:]):
+            if b.hold == a.hold and b.t0 - a.t1 <= 2.0:
+                n += 1
+    return n
+
+
+def static_frames(frames: list[Frame], contacts: list[Contact], need_feet: int) -> list[Frame]:
+    """Frames where both hands (and `need_feet` feet) are on holds: the climber is set, not moving."""
+    out = []
+    for f in frames:
+        if _on(contacts, "left_hand", f.t) is None or _on(contacts, "right_hand", f.t) is None:
+            continue
+        feet = sum(_on(contacts, l, f.t) is not None for l in ("left_foot", "right_foot"))
+        if feet >= need_feet:
+            out.append(f)
+    return out
+
+
+def elbow_angles(frames: list[Frame]) -> list[float]:
+    """Mean of both elbow angles per frame (180 = straight)."""
+    out = []
+    for f in frames:
+        kp = f.kp
+        if min(kp[[L_SHOULDER, L_ELBOW, L_WRIST, R_SHOULDER, R_ELBOW, R_WRIST], 2]) < MIN_VIS:
+            continue
+        left = _angle(kp[L_SHOULDER, :2], kp[L_ELBOW, :2], kp[L_WRIST, :2])
+        right = _angle(kp[R_SHOULDER, :2], kp[R_ELBOW, :2], kp[R_WRIST, :2])
+        out.append((left + right) / 2)
+    return out
+
+
+def hips_outside_feet(frames: list[Frame]) -> list[float]:
+    """How far the hip centre sits outside the span between the feet, in shoulder widths."""
+    out = []
+    for f in frames:
+        kp = f.kp
+        if min(kp[[L_HIP, R_HIP, L_SHOULDER, R_SHOULDER], 2]) < MIN_VIS:
+            continue
+        feet = [p for p in (limb_point(kp, "left_foot"), limb_point(kp, "right_foot")) if p]
+        if len(feet) < 2:
+            continue
+        hip_x = (kp[L_HIP, 0] + kp[R_HIP, 0]) / 2
+        shoulder = max(abs(kp[L_SHOULDER, 0] - kp[R_SHOULDER, 0]), 1.0)
+        lo, hi = min(p[0] for p in feet), max(p[0] for p in feet)
+        out.append(max(0.0, lo - hip_x, hip_x - hi) / shoulder)
+    return out
+
+
+# ------------------------------------------------------------ judging
+def judge(frames: list[Frame], contacts: list[Contact], holds: list[Hold], moves: list[Move],
+          wall_angle: float) -> dict:
+    style = wall_style(wall_angle)
+    hands = order_hand_holds(holds)
+    rank = {h.id: i for i, h in enumerate(hands)}
+    hand_contacts = [c for c in contacts if c.limb.endswith("hand") and c.hold in rank]
+    used = []
+    for c in hand_contacts:
+        if c.hold not in [u["hold"] for u in used]:
+            used.append({"hold": c.hold, "hand": c.limb.split("_")[0], "t": c.t0})
+    best = max((rank[u["hold"]] for u in used), default=-1)
+    finish = hands[-1].id if hands else None
+    topped = finish is not None and any(c.hold == finish for c in hand_contacts)
+    hand_moves = max(1, len(used) - 2)
+
+    # Compare with the suggested beta: which hand went to each hold, and which holds were skipped.
+    beta_hand = {m.to: m.hand for m in moves}
+    swapped = [u["hold"] for u in used if beta_hand.get(u["hold"]) not in (None, u["hand"])]
+    skipped = [h.id for h in hands[:best + 1] if h.id not in {u["hold"] for u in used}
+               and h.role not in ("start",)]
+    readjust = foot_readjustments(contacts)
+    foot_moves = sum(c.limb.endswith("foot") for c in contacts)
+
+    set_frames = static_frames(frames, contacts, need_feet=1)
+    elbows = elbow_angles(set_frames)
+    elbow_med = float(np.median(elbows)) if len(elbows) >= 5 else None
+    hips = hips_outside_feet(static_frames(frames, contacts, need_feet=2))
+    hips_off = float(np.mean([d > 0.35 for d in hips])) if len(hips) >= 5 else None
+
+    findings: list[Finding] = []
+    if readjust:
+        rate = readjust / hand_moves
+        findings.append(Finding(
+            "quiet_feet", "Quiet feet",
+            f"You re-placed a foot {readjust} time{'s' if readjust > 1 else ''} in {len(used)} hand holds. "
+            "Look at each foothold until your toe is on it, then leave it there.",
+            DRILLS["quiet_feet"], min(1.0, rate / 1.2),
+            _readjust_time(contacts)))
+    if elbow_med is not None and style in ("vertical", "overhang", "roof") and elbow_med < 145:
+        sev = min(1.0, (145 - elbow_med) / 40) * (1.0 if style != "vertical" else 0.7)
+        findings.append(Finding(
+            "straight_arms", "Hang on straight arms",
+            f"When you were set on holds your elbows averaged about {elbow_med:.0f}\u00b0 "
+            "(180 is straight). Bent arms burn out fast; hang from your skeleton and let your legs do the moving.",
+            DRILLS["straight_arms"], sev, _worst_time(set_frames, elbows, low=True)))
+    if hips_off is not None and style in ("slab", "vertical") and hips_off > 0.3:
+        findings.append(Finding(
+            "hips_over_feet", "Hips over your feet",
+            f"With both feet on, your hips were outside your feet {hips_off:.0%} of the time. "
+            "On a vertical wall that puts your weight on your arms; shift your hips over the foot you stand on.",
+            DRILLS["hips_over_feet"], min(1.0, hips_off * 1.2)))
+    if not topped and hands and best + 1 < len(hands):
+        nxt = hands[best + 1]
+        mv = next((m for m in moves if m.to == nxt.id), None)
+        tech = mv.technique if mv else ""
+        drill = DRILLS.get(tech.split(" /")[0], DRILLS["static"])
+        findings.append(Finding(
+            "crux", f"Came off going to hold {nxt.id}",
+            (f"Your highest hold was {hands[best].id}. " if best >= 0 else "") +
+            (f"Suggested beta for the next move: {mv.hint}." if mv else ""),
+            drill, 0.5, used[-1]["t"] if used else None))
+
+    key = max(findings, key=lambda f: f.severity) if findings else None
+    if key and key.severity < 0.3:
+        key = None
+    good = _went_well(topped, readjust, elbow_med, hips_off, used, hands, style)
+    return {
+        "topped": topped,
+        "reached": f"{best + 1} of {len(hands)} hand holds" if hands else "no holds",
+        "hand_sequence": used,
+        "beta_hand_swaps": swapped,
+        "skipped_holds": skipped,
+        "foot_placements": foot_moves,
+        "foot_readjustments": readjust,
+        "median_elbow_deg": None if elbow_med is None else round(elbow_med),
+        "hips_outside_feet_frac": None if hips_off is None else round(hips_off, 2),
+        "key_mistake": asdict(key) if key else None,
+        "went_well": good,
+        "all_findings": [asdict(f) for f in sorted(findings, key=lambda f: -f.severity)],
+    }
+
+
+def _readjust_time(contacts: list[Contact]) -> float | None:
+    for limb in ("left_foot", "right_foot"):
+        seq = [c for c in contacts if c.limb == limb]
+        for a, b in zip(seq, seq[1:]):
+            if b.hold == a.hold and b.t0 - a.t1 <= 2.0:
+                return b.t0
+    return None
+
+
+def _worst_time(frames: list[Frame], values: list[float], low: bool) -> float | None:
+    if not values or len(values) != len(frames):
+        return None
+    i = int(np.argmin(values) if low else np.argmax(values))
+    return frames[i].t
+
+
+def _went_well(topped, readjust, elbow_med, hips_off, used, hands, style) -> str:
+    if topped and readjust == 0:
+        return "You sent it with quiet feet: no foot re-placements."
+    if topped:
+        return "You reached the finish hold."
+    if readjust == 0 and len(used) >= 2:
+        return "Quiet feet: you never re-placed a foot."
+    if elbow_med is not None and elbow_med >= 150 and style != "slab":
+        return "You hung on straight arms when you were set."
+    if hips_off is not None and hips_off <= 0.15:
+        return "Your hips stayed over your feet."
+    if used:
+        return f"You got established and used {len(used)} hand holds."
+    return "Keep filming: the next clip will be easier to read if your whole body is in view."
+
+
+# ------------------------------------------------------------ drawing
+def draw_overlay(base: np.ndarray, frame: Frame | None, contacts: list[Contact], holds: list[Hold]) -> np.ndarray:
+    out = base.copy()
+    s = max(out.shape[:2]) / 1000
+    by_id = {h.id: h for h in holds}
+    colors = {"left_hand": (255, 160, 0), "right_hand": (0, 140, 255),
+              "left_foot": (255, 255, 0), "right_foot": (0, 220, 255)}
+    for c in contacts:   # one dot per contact, numbered in order for hands
+        h = by_id.get(c.hold)
+        if h is None:
+            continue
+        off = {"left_hand": (-1, -1), "right_hand": (1, -1), "left_foot": (-1, 1), "right_foot": (1, 1)}[c.limb]
+        p = (int(h.x + off[0] * 8 * s), int(h.y + off[1] * 8 * s))
+        cv2.circle(out, p, max(3, int(6 * s)), colors[c.limb], -1, cv2.LINE_AA)
+    if frame is not None:
+        kp = frame.kp
+        for a, b in SKELETON:
+            if kp[a, 2] >= MIN_VIS and kp[b, 2] >= MIN_VIS:
+                cv2.line(out, (int(kp[a, 0]), int(kp[a, 1])), (int(kp[b, 0]), int(kp[b, 1])),
+                         (60, 255, 60), max(2, int(3 * s)), cv2.LINE_AA)
+    return out
+
+
+# ------------------------------------------------------------ entry point
+def check_attempt(video_path: str, tap: tuple[float, float], wall_angle: float = 0.0,
+                  climber_height_cm: float = 175.0, ape_index_cm: float = 0.0,
+                  route_height_m: float = 0.0, pose_fn=run_pose) -> dict:
+    """tap is (x, y) in 0..1 on the clip's first frame."""
+    frames, times = read_frames(video_path)
+    homs = align_frames(frames)
+    bg = background_frame(frames, homs)
+    h, w = bg.shape[:2]
+    route = analyze(bg, (int(tap[0] * w), int(tap[1] * h)), wall_angle, climber_height_cm,
+                    ape_index_cm, route_height_m)
+    holds, moves, ppc = route["holds"], route["moves"], route["px_per_cm"]
+    if not holds:
+        raise ValueError(route.get("warning") or "No route found at that tap.")
+    poses = pose_fn(frames, times, homs)
+    if len(poses) < 5:
+        raise ValueError("Couldn't see the climber in this clip. Film from behind with your whole body in view.")
+    contacts = find_contacts(poses, holds, ppc)
+    verdict = judge(poses, contacts, holds, moves, wall_angle)
+    t = (verdict["key_mistake"] or {}).get("t")
+    shown = min(poses, key=lambda f: abs(f.t - t)) if t is not None else None
+    return {"route": route, "contacts": contacts, "verdict": verdict,
+            "frames_with_pose": len(poses), "frames": len(frames),
+            "camera_moved": any(H is not None for H in homs),
+            "image": draw_overlay(route["image"], shown, contacts, holds),
+            "background": bg}
+
+
+def first_frame(video_path: str) -> np.ndarray:
+    cap = cv2.VideoCapture(video_path)
+    ok, frame = cap.read()
+    cap.release()
+    if not ok:
+        raise ValueError("Could not read that video. Try an MP4 or MOV clip.")
+    return working_image(frame)

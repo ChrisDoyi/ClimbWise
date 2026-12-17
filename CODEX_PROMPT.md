@@ -123,6 +123,18 @@ Goal: the app should be **consistent and resume-ready**, not perfect. Prefer rel
 - [ ] **Q13. Project log.** A "My projects" panel in the UI using localStorage: save the analyzed photo thumbnail, grade, date,
       attempt count (+1 button), notes, and a "Sent!" date. No server change.
 
+- [ ] **Q14. Attempt eval set.** Claude added video attempt checks (`attempt.py`, `/api/attempt`). Create `eval/attempts/README.md` and
+      `eval/eval_attempts.py`: each folder `eval/attempts/<name>/` has `clip.mp4` (gitignored if over 20 MB) and `attempt.json`
+      {tap:[x,y] in 0..1 on the first frame, wall_angle, topped: bool, hand_sequence: [hold ids in order], notes}. The script runs
+      `attempt.check_attempt` and reports topped accuracy and hand-sequence match (edit distance) per clip, and saves the overlay.
+      Test it with a fake pose function like tests/test_attempt.py. Done when `python eval/eval_attempts.py` runs on an empty and a one-clip folder.
+- [ ] **Q15. Attempt timeline UI.** In the "Check my attempt" card, show the uploaded video (`<video controls>` from an object URL) above
+      the results, and under it a timeline bar with one colored tick per contact (`contacts` in the JSON: limb, hold, t0, t1).
+      Tapping the key mistake's time or a row of the hand-sequence table seeks the video there. UI only, vanilla JS.
+- [ ] **Q16. Pose model download + Docker deps.** Add `download_pose_model.py` (calls `attempt.ensure_pose_model()`), mention it in README
+      "Run it", and in the Dockerfile (Q8) install `libegl1 libgles2 libgl1` so MediaPipe loads. Add a test that `ensure_pose_model` doesn't
+      download when the file exists (monkeypatch urlretrieve).
+
 **Backlog (when the queue is empty, take these in order and add them to the queue first):**
 error page / friendly messages for every 4xx in the UI; an "About / how it works" panel in the UI; a sample-photo button that loads
 samples/ so a recruiter can try the app without a climbing photo;

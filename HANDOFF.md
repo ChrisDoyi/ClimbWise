@@ -108,3 +108,9 @@ Each entry records who, date, what changed, how to run, and what's next.
 - `POST /api/analyze` returns `detector: "yolo"` when the model ran, including empty detections, and `detector: "color"` when weights are missing.
 - The result shows “AI hold detector” or “Color mode” and keeps the original label when route edits are recalculated.
 - Verified both API paths with `python -m pytest -q` (21 passed). The YOLO test uses a stub model so CI can run without weights. Next: Q4, HTTPS for phone tilt.
+## Claude, 2026-12-17 — Attempt check (video)
+- New `attempt.py` + `POST /api/attempt` (video + tap on first frame + wall angle/height/ape) and `POST /api/attempt/frame` (first frame as JPEG, works for iPhone .mov). UI: "Check my attempt (video)" card at the bottom of index.html.
+- Pipeline: sample ~10 fps -> ORB homography to frame 0 (hand-held OK) -> route read from the median frame (climber removed) with the normal `analyze()` -> MediaPipe PoseLandmarker (full model, auto-downloads to models/, gitignored) -> contacts (wrist/hand or toe/heel keypoint within 6 cm of a hold polygon for >= 0.5 s, 0.35 s dropouts bridged) -> `judge()`.
+- `judge()` metrics: topped / highest hold, hand sequence vs beta hand, skipped holds, foot re-placements (same foot back on same hold within 2 s), median elbow angle when both hands are on (straight arms; steep walls), hips outside the feet span with both feet on (vertical/slab). Picks ONE key mistake (highest severity >= 0.3) + drill from `DRILLS`, plus one "went well".
+- mediapipe added to requirements.txt (needs libEGL on headless Linux: `apt install libegl1 libgles2`). Tests use a fake pose function, no model needed. 30 tests pass.
+- Not yet validated on a real clip: need one from Chris. Next: tune thresholds on real attempts (Q14 eval set), foot-swap count from the research thread, timeline UI (Q15).

@@ -30,6 +30,13 @@ coordinating through this repo (`HANDOFF.md`).
   sizes are measured instead of typed in. **Wall angle** from the phone's tilt sensor.
 - **Editable:** tap a hold to add/remove it, long-press to mark start / finish / foot,
   recalculate. Accepts camera shots, library uploads (incl. iPhone HEIC) and drag-and-drop.
+- **Attempt check (video).** Upload a clip of your attempt and tap your route on the first
+  frame. The app lines up the frames (so a hand-held phone works), reads the route from a
+  climber-free median frame, runs MediaPipe Pose, and counts a hand or foot as *on* a hold
+  after 0.5 s inside its outline. It then reports how high you got, which hand went where
+  vs the suggested beta, foot re-placements (quiet feet), elbow angle while set (straight
+  arms) and hips vs feet, and gives **one key mistake and one drill**, plus one thing you
+  did well. Logic in `attempt.py`, unit-tested on synthetic keypoints.
 
 ## Results (see [TESTING.md](TESTING.md))
 | What | Measured on | Result |
@@ -77,3 +84,6 @@ Tests: `pip install -r requirements-dev.txt && python -m pytest -q`
 - Footholds aren't detected yet, so foot advice names the side, not the exact hold.
 - The wall-angle effect on grade isn't calibrated (MoonBoard is always 40 degrees).
 - Same-color routes on the same wall aren't separated yet.
+- Attempt check works in 2D: it can't see hips-to-wall distance, and it needs your whole
+  body in view, filmed from behind. The pose model (`models/pose_landmarker_full.task`,
+  Apache 2.0) downloads on first use.
