@@ -4,14 +4,16 @@ Run:  uvicorn server:app --host 0.0.0.0 --port 8000
 Then open http://<your-computer-ip>:8000 on your phone (same Wi-Fi).
 """
 import base64
+from typing import Annotated, Literal
 
 import cv2
 import numpy as np
 from fastapi import FastAPI, File, Form, UploadFile, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
-from analyze import analyze, to_json
+from analyze import analyze, reanalyze, to_json
 
 app = FastAPI(title="Climb Analyzer")
 app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -23,21 +25,78 @@ def index():
 
 
 @app.post("/api/analyze")
-async def api_analyze(
+def api_analyze(
     image: UploadFile = File(...),
-    tap_x: float = Form(...), tap_y: float = Form(...),   # 0..1, relative to image
-    wall_angle: float = Form(0), height_cm: float = Form(175),
-    ape_cm: float = Form(0), route_height_m: float = Form(4.0),
-    tolerance: float = Form(1.0), foot_frac: float = Form(0.0),
+    tap_x: float = Form(..., ge=0, le=1), tap_y: float = Form(..., ge=0, le=1),
+    wall_angle: float = Form(0, allow_inf_nan=False),
+    height_cm: float = Form(175, gt=0, allow_inf_nan=False),
+    ape_cm: float = Form(0, allow_inf_nan=False),
+    route_height_m: float = Form(4.0, gt=0, allow_inf_nan=False),
+    tolerance: float = Form(1.0, gt=0, allow_inf_nan=False),
+    foot_frac: float = Form(0.0, ge=0, le=1),
 ):
-    data = np.frombuffer(await image.read(), np.uint8)
-    img = cv2.imdecode(data, cv2.IMREAD_COLOR)
-    if img is None:
-        raise HTTPException(400, "Could not read image")
+    img = read_image(image)
+    validate_wingspan(height_cm, ape_cm)
     h, w = img.shape[:2]
     res = analyze(img, (int(tap_x * w), int(tap_y * h)), wall_angle, height_cm, ape_cm,
                   route_height_m, tolerance, foot_frac)
-    ok, png = cv2.imencode(".jpg", res["image"], [cv2.IMWRITE_JPEG_QUALITY, 85])
+    return response(res)
+
+
+Pixel = Annotated[int, Field(strict=True, ge=0, lt=1400)]
+
+
+class HoldEdit(BaseModel):
+    id: Annotated[int, Field(strict=True, gt=0)]
+    role: Literal["hand", "start", "finish", "foot"] = "hand"
+    polygon: Annotated[list[tuple[Pixel, Pixel]], Field(min_length=3, max_length=20_000)]
+    included: bool = True
+
+
+hold_edits = TypeAdapter(Annotated[list[HoldEdit], Field(max_length=1000)])
+
+
+@app.post("/api/reanalyze")
+def api_reanalyze(
+    image: UploadFile = File(...),
+    holds: str = Form(..., description="JSON array of hold IDs, roles and pixel polygons"),
+    wall_angle: float = Form(0, allow_inf_nan=False),
+    height_cm: float = Form(175, gt=0, allow_inf_nan=False),
+    ape_cm: float = Form(0, allow_inf_nan=False),
+    route_height_m: float = Form(4.0, gt=0, allow_inf_nan=False),
+):
+    validate_wingspan(height_cm, ape_cm)
+    try:
+        edits = hold_edits.validate_json(holds)
+    except ValidationError as exc:
+        raise HTTPException(422, "Invalid hold edit list") from exc
+    if len({edit.id for edit in edits}) != len(edits):
+        raise HTTPException(422, "Hold IDs must be unique")
+    img = read_image(image)
+    try:
+        res = reanalyze(img, [edit.model_dump() for edit in edits],
+                        wall_angle, height_cm, ape_cm, route_height_m)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return response(res)
+
+
+def validate_wingspan(height_cm: float, ape_cm: float):
+    if not 0 < height_cm + ape_cm < float("inf"):
+        raise HTTPException(422, "Wingspan must be positive and finite")
+
+
+def read_image(image: UploadFile) -> np.ndarray:
+    data = np.frombuffer(image.file.read(), np.uint8)
+    img = cv2.imdecode(data, cv2.IMREAD_COLOR) if data.size else None
+    if img is None:
+        raise HTTPException(400, "Could not read image")
+    return img
+
+
+def response(res: dict) -> dict:
+    _, jpg = cv2.imencode(".jpg", res["image"], [cv2.IMWRITE_JPEG_QUALITY, 85])
     out = to_json(res)
-    out["annotated"] = "data:image/jpeg;base64," + base64.b64encode(png.tobytes()).decode()
+    out["annotated"] = "data:image/jpeg;base64," + base64.b64encode(jpg.tobytes()).decode()
+    out["image_width"], out["image_height"] = res["image"].shape[1], res["image"].shape[0]
     return out

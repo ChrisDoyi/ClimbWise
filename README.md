@@ -14,6 +14,10 @@ uvicorn server:app --host 0.0.0.0 --port 8000
 Open http://localhost:8000, or http://<your-computer-ip>:8000 on your phone on the same Wi-Fi.
 `python make_sample.py` draws a synthetic test wall in `samples/`.
 
+After analysis, tap an outlined hold to toggle its route membership. Long-press
+it to mark it as a start, finish or foot, then tap **Recalculate route** to
+refresh the arrows, move hints and grade.
+
 ### Enable the trained detector
 
 Install `requirements-detector.txt` and put a trusted YOLOv8 climbing-hold
@@ -38,9 +42,8 @@ To reproduce the ClimbInst run, see the commands and dataset terms in
 - Painted multicolor walls break color-only detection (needs a trained detector).
 
 ## Next steps
-1. Let the user tap to add/remove holds and mark start/finish/feet.
-2. Collect your own photos + gym grades to calibrate the grade score.
-3. Board mode: Kilter/MoonBoard/Tension have fixed hold layouts and large graded datasets, so grading there can be a real trained model.
-4. Body positioning v2: stick-figure climber with your limb lengths, search hand/foot sequences, score by reach and center of mass over feet.
+1. Collect your own photos + gym grades to calibrate the grade score.
+2. Board mode: Kilter/MoonBoard/Tension have fixed hold layouts and large graded datasets, so grading there can be a real trained model.
+3. Body positioning v2: stick-figure climber with your limb lengths, search hand/foot sequences, score by reach and center of mass over feet.
 
 See `TESTING.md` for real-world results and `CODEX_PROMPT.md` / `HANDOFF.md` for splitting work with Codex.

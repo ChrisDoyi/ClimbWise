@@ -262,61 +262,117 @@ def annotate(img: np.ndarray, holds: list[Hold], moves: list[Move]) -> np.ndarra
 
 
 # ------------------------------------------------------------ entry point
+def working_image(img_bgr: np.ndarray) -> np.ndarray:
+    height, width = img_bgr.shape[:2]
+    scale = min(1.0, 1400 / max(height, width))
+    if scale == 1.0:
+        return img_bgr
+    return cv2.resize(img_bgr, (max(1, round(width * scale)), max(1, round(height * scale))),
+                      interpolation=cv2.INTER_AREA)
+
+
 def analyze(img_bgr: np.ndarray, tap: tuple[int, int], wall_angle: float = 0.0,
             climber_height_cm: float = 175.0, ape_index_cm: float = 0.0,
             route_height_m: float = 4.0, tolerance: float = 1.0,
             foot_rows_frac: float = 0.0) -> dict:
     # Downscale big phone photos for speed; report coords in the working image.
-    max_side = 1400
-    s = max_side / max(img_bgr.shape[:2])
-    if s < 1:
-        img_bgr = cv2.resize(img_bgr, None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
-        tap = (int(tap[0] * s), int(tap[1] * s))
+    original_h, original_w = img_bgr.shape[:2]
+    img_bgr = working_image(img_bgr)
+    height, width = img_bgr.shape[:2]
+    tap = (min(width - 1, max(0, tap[0] * width // original_w)),
+           min(height - 1, max(0, tap[1] * height // original_h)))
 
     detected = detect_masks(img_bgr)
     if detected is None:
         contours = find_holds(segment_route(img_bgr, tap, tolerance))
     else:
         contours = select_route(img_bgr, detected, tap, tolerance)
-    if not contours:
-        return {"holds": [], "moves": [], "grade": estimate_grade([], [], wall_angle),
-                "image": img_bgr, "warning": "No holds of that color found. Tap the center of a hold."}
+    # Route IDs keep their legacy numbering. Other detected instances follow them.
+    selected = {id(contour) for contour in contours}
+    candidates = sorted(contours, key=_centroid_y, reverse=True)
+    candidates.extend(c for c in (detected or []) if id(c) not in selected)
+    edits = [
+        {"id": idx, "polygon": contour.reshape(-1, 2).tolist(),
+         "role": "hand", "included": id(contour) in selected}
+        for idx, contour in enumerate(candidates, 1)
+    ]
+    return _analyze_edits(
+        img_bgr, edits, wall_angle, climber_height_cm + ape_index_cm, route_height_m,
+        auto_foot_frac=foot_rows_frac,
+    )
 
-    ys = [cv2.boundingRect(c)[1] for c in contours] + \
-         [cv2.boundingRect(c)[1] + cv2.boundingRect(c)[3] for c in contours]
-    span_px = max(max(ys) - min(ys), 1)
-    px_per_cm = span_px / (route_height_m * 100)
-    wingspan = climber_height_cm + ape_index_cm
 
-    holds = [describe(c, px_per_cm, i) for i, c in enumerate(contours)]
-    # Renumber bottom-to-top so ids read like a sequence.
-    holds.sort(key=lambda h: -h.y)
-    for i, h in enumerate(holds, 1):
-        h.id = i
-    if foot_rows_frac > 0:
-        cutoff = max(h.y for h in holds) - foot_rows_frac * span_px
-        for h in holds:
-            if h.y > cutoff:
-                h.role = "foot"
-    hand_holds = [h for h in holds if h.role != "foot"] or holds
-    hand_holds[0].role = "start"
-    hand_holds[-1].role = "finish"
+def _centroid_y(contour: np.ndarray) -> float:
+    moments = cv2.moments(contour)
+    return moments["m01"] / moments["m00"]
 
-    route_cx = float(np.median([h.x for h in holds]))
-    for h in holds:
-        pull_direction(h, route_cx, wall_angle)
-    moves = build_moves(holds, px_per_cm, wingspan, wall_angle)
+
+def reanalyze(img_bgr: np.ndarray, edits: list[dict], wall_angle: float = 0.0,
+              climber_height_cm: float = 175.0, ape_index_cm: float = 0.0,
+              route_height_m: float = 4.0) -> dict:
+    """Analyze submitted polygons in the coordinate space returned by analyze."""
+    return _analyze_edits(working_image(img_bgr), edits, wall_angle,
+                          climber_height_cm + ape_index_cm, route_height_m)
+
+
+def _analyze_edits(img: np.ndarray, edits: list[dict], wall_angle: float, wingspan: float,
+                   route_height_m: float, auto_foot_frac: float | None = None) -> dict:
+    height, width = img.shape[:2]
+    contours = []
+    for edit in edits:
+        pts = np.asarray(edit["polygon"], dtype=np.int32)
+        contour = pts.reshape(-1, 1, 2)
+        x, y, w, h = cv2.boundingRect(contour)
+        if x < 0 or y < 0 or x + w > width or y + h > height or cv2.contourArea(contour) == 0:
+            raise ValueError(f"Hold {edit['id']} must have a nonzero polygon inside the image")
+        if edit["included"]:
+            contours.append((edit, contour, y, h))
+
+    holds = []
+    moves = []
+    px_per_cm = None
+    warning = None
+    if contours:
+        span_px = max(y + h for _, _, y, h in contours) - min(y for _, _, y, _ in contours)
+        px_per_cm = span_px / (route_height_m * 100)
+        for edit, contour, _, _ in contours:
+            hold = describe(contour, px_per_cm, edit["id"])
+            hold.role = edit["role"]
+            holds.append(hold)
+        holds.sort(key=lambda h: -h.y)
+        if auto_foot_frac is not None:
+            if auto_foot_frac > 0:
+                cutoff = holds[0].y - auto_foot_frac * span_px
+                for hold in holds:
+                    if hold.y > cutoff:
+                        hold.role = "foot"
+            hands = [hold for hold in holds if hold.role != "foot"] or holds
+            hands[0].role = "start"
+            hands[-1].role = "finish"
+        route_cx = float(np.median([h.x for h in holds]))
+        for hold in holds:
+            pull_direction(hold, route_cx, wall_angle)
+        moves = build_moves(holds, px_per_cm, wingspan, wall_angle)
+    elif auto_foot_frac is not None:
+        warning = "No holds of that color found. Tap the center of a hold."
+    else:
+        warning = "No holds selected."
+
+    roles = {hold.id: hold.role for hold in holds}
+    candidates = [dict(edit, role=roles.get(edit["id"], edit["role"])) for edit in edits]
     grade = estimate_grade(holds, moves, wall_angle)
     return {"holds": holds, "moves": moves, "grade": grade,
-            "image": annotate(img_bgr, holds, moves), "px_per_cm": px_per_cm}
+            "image": annotate(img, holds, moves), "px_per_cm": px_per_cm,
+            "candidates": candidates, "warning": warning}
 
 
 def to_json(result: dict) -> dict:
     holds = []
     for h in result["holds"]:
         d = asdict(h)
-        d.pop("contour")
+        d["polygon"] = d.pop("contour")
         d["x"], d["y"] = round(d["x"], 1), round(d["y"], 1)
         holds.append(d)
     return {"holds": holds, "moves": [asdict(m) for m in result["moves"]],
-            "grade": result["grade"], "warning": result.get("warning")}
+            "grade": result["grade"], "warning": result.get("warning"),
+            "candidates": result.get("candidates", [])}

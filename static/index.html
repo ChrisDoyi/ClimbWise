@@ -11,6 +11,18 @@
  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
  #wrap{position:relative;display:inline-block;max-width:100%}
  #photo,#result{max-width:100%;border-radius:8px;display:block}
+ #editor{position:relative}
+ #result{width:100%}
+ #hit-areas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
+ .hold-target{fill:#fff2;stroke:var(--outline,#ffc928);stroke-width:2;vector-effect:non-scaling-stroke;cursor:pointer}
+ .hold-target[data-role=start]{--outline:#42e069}
+ .hold-target[data-role=finish]{--outline:#ff5151}
+ .hold-target[data-role=foot]{--outline:#4ee7fa}
+ .hold-target.excluded{fill:#0002;stroke:#fff;stroke-dasharray:4 3}
+ .hold-target:focus-visible{stroke:#1f6feb;stroke-width:4;outline:none}
+ .role-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ dialog{max-width:calc(100% - 48px);border:0;border-radius:12px}
+ dialog::backdrop{background:#0008}
  #dot{position:absolute;width:18px;height:18px;border:3px solid #fff;border-radius:50%;background:#e33;transform:translate(-50%,-50%);display:none;pointer-events:none}
  button{background:#1f6feb;color:#fff;border:0;border-radius:8px;padding:12px 18px;font-size:1rem;width:100%}
  button:disabled{background:#999}
@@ -44,41 +56,208 @@
  <div class="grade" id="grade"></div>
  <div class="muted" id="why"></div>
  <p id="warn" style="color:#c33"></p>
- <img id="result">
+ <p class="muted" id="edit-help">Tap a hold to include or exclude it. Press and hold, or use Shift+Enter on a focused hold, to change its role.</p>
+ <div id="editor">
+  <img id="result" alt="Climbing wall with route overlays">
+  <svg id="hit-areas" xmlns="http://www.w3.org/2000/svg" aria-label="Editable holds" aria-describedby="edit-help"></svg>
+ </div>
+ <p id="edit-status" class="muted" role="status"></p>
+ <button id="apply" disabled>Recalculate route</button>
  <p class="muted">Magenta arrows show the pull direction. Green outline = start, red = finish, cyan = foot.</p>
  <h3>Holds</h3><table id="holds"></table>
  <h3>Moves and body position</h3><table id="moves"></table>
 </div>
+<dialog id="roles" aria-labelledby="role-title">
+ <h3 id="role-title">Hold role</h3>
+ <form method="dialog" class="role-actions">
+  <button value="hand">Hand</button><button value="start">Start</button>
+  <button value="finish">Finish</button><button value="foot">Foot</button>
+  <button value="cancel">Cancel</button>
+ </form>
+</dialog>
 
 <script>
 const $=id=>document.getElementById(id);
-let file=null, tap=null;
+let file=null, tap=null, edits=[], photoUrl=null, roleId=null;
+let busy=false, dirty=false, press=null, revision=0, resultVersion=-1;
+const roleDialog=$('roles');
 $('angle').oninput=e=>$('angv').textContent=e.target.value;
 $('tol').oninput=e=>$('tolv').textContent=e.target.value;
-$('file').onchange=e=>{file=e.target.files[0]; if(!file)return;
-  $('photo').src=URL.createObjectURL(file); tap=null; $('dot').style.display='none'; $('go').disabled=true;};
+$('file').onchange=e=>{
+  if(!e.target.files[0]) return;
+  revision++;
+  file=e.target.files[0];
+  if(photoUrl) URL.revokeObjectURL(photoUrl);
+  photoUrl=URL.createObjectURL(file);
+  $('photo').src=photoUrl;
+  $('out').style.display='none';
+  tap=null;
+  dirty=false;
+  edits=[];
+  $('dot').style.display='none';
+  updateButtons();
+};
 $('photo').onclick=e=>{const r=e.target.getBoundingClientRect();
   tap=[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];
   Object.assign($('dot').style,{left:(tap[0]*100)+'%',top:(tap[1]*100)+'%',display:'block'});
-  $('go').disabled=false;};
-$('go').onclick=async()=>{
-  $('go').disabled=true; $('go').textContent='Analyzing…';
-  const fd=new FormData(); fd.append('image',file);
-  fd.append('tap_x',tap[0]); fd.append('tap_y',tap[1]);
-  fd.append('wall_angle',$('angle').value); fd.append('height_cm',$('height').value);
-  fd.append('ape_cm',$('ape').value); fd.append('route_height_m',$('rh').value);
-  fd.append('tolerance',$('tol').value); fd.append('foot_frac',$('foot').value/100);
-  try{
-    const r=await fetch('/api/analyze',{method:'POST',body:fd}); const d=await r.json();
-    $('out').style.display='block'; $('result').src=d.annotated;
-    const g=d.grade; $('grade').textContent=g.low!=null?`${g.grade}  (V${g.low}–V${g.high})`:g.grade;
-    $('why').textContent=g.why; $('warn').textContent=d.warning||'';
-    $('holds').innerHTML='<tr><th>#</th><th>Role</th><th>Type (guess)</th><th>Size</th><th>How to pull</th></tr>'+
-      d.holds.map(h=>`<tr><td>${h.id}</td><td>${h.role}</td><td>${h.kind}</td><td>${h.width_cm} cm</td><td>${h.pull_label}</td></tr>`).join('');
-    $('moves').innerHTML='<tr><th>Move</th><th>Distance</th><th>Body position</th></tr>'+
-      d.moves.map(m=>`<tr><td>${m.frm} → ${m.to}</td><td>${m.distance_cm} cm (${Math.round(m.reach_ratio*100)}% span)</td><td>${m.hint}</td></tr>`).join('');
-    $('out').scrollIntoView({behavior:'smooth'});
-  }catch(err){alert('Analysis failed: '+err)}
-  $('go').disabled=false; $('go').textContent='Analyze';
+  revision++;
+  $('out').style.display='none';
+  updateButtons();
 };
+
+function updateButtons(){
+  $('go').disabled=busy||!tap;
+  $('apply').disabled=busy||!dirty||resultVersion!==revision;
+}
+
+function renderResults(d){
+  $('out').style.display='block';
+  $('result').src=d.annotated;
+  $('hit-areas').setAttribute('viewBox',`0 0 ${d.image_width} ${d.image_height}`);
+  edits=d.candidates;
+  renderTargets();
+  const g=d.grade;
+  $('grade').textContent=g.low!=null?`${g.grade}  (V${g.low}–V${g.high})`:g.grade;
+  $('why').textContent=g.why;
+  $('warn').textContent=d.warning||'';
+  $('holds').innerHTML='<tr><th>#</th><th>Role</th><th>Type (guess)</th><th>Size</th><th>How to pull</th></tr>'+
+    d.holds.map(h=>`<tr><td>${h.id}</td><td>${h.role}</td><td>${h.kind}</td><td>${h.width_cm} cm</td><td>${h.pull_label}</td></tr>`).join('');
+  $('moves').innerHTML='<tr><th>Move</th><th>Distance</th><th>Body position</th></tr>'+
+    d.moves.map(m=>`<tr><td>${m.frm} → ${m.to}</td><td>${m.distance_cm} cm (${Math.round(m.reach_ratio*100)}% span)</td><td>${m.hint}</td></tr>`).join('');
+}
+
+function renderTargets(){
+  const focusedId=document.activeElement?.dataset.holdId;
+  const polygons=edits.map(hold=>{
+    const polygon=document.createElementNS('http://www.w3.org/2000/svg','polygon');
+    polygon.setAttribute('points',hold.polygon.map(point=>point.join(',')).join(' '));
+    polygon.setAttribute('class',hold.included?'hold-target':'hold-target excluded');
+    polygon.setAttribute('tabindex','0');
+    polygon.setAttribute('role','button');
+    polygon.setAttribute('aria-pressed',String(hold.included));
+    polygon.setAttribute('aria-label',`Hold ${hold.id}, ${hold.role}`);
+    polygon.dataset.holdId=hold.id;
+    polygon.dataset.role=hold.role;
+    return polygon;
+  });
+  $('hit-areas').replaceChildren(...polygons);
+  if(focusedId) polygons.find(p=>p.dataset.holdId===focusedId)?.focus({preventScroll:true});
+}
+
+function changeHold(id,role){
+  if(busy||resultVersion!==revision) return;
+  const hold=edits.find(candidate=>candidate.id===id);
+  if(!hold) return;
+  if(role){
+    hold.role=role;
+    hold.included=true;
+  }else{
+    hold.included=!hold.included;
+  }
+  dirty=true;
+  $('result').src=photoUrl;
+  $('edit-status').textContent='Recalculate to update the arrows, moves and grade.';
+  renderTargets();
+  updateButtons();
+}
+
+function chooseRole(id){
+  if(busy||roleDialog.open||resultVersion!==revision) return;
+  roleId=id;
+  $('role-title').textContent=`Role for hold ${id}`;
+  roleDialog.returnValue='';
+  roleDialog.showModal();
+}
+
+roleDialog.onclose=()=>{
+  const role=roleDialog.returnValue;
+  if(role&&role!=='cancel') changeHold(roleId,role);
+};
+
+function targetId(event){
+  return Number(event.target.dataset.holdId);
+}
+
+function clearPress(){
+  if(press) clearTimeout(press.timer);
+  press=null;
+}
+
+const targets=$('hit-areas');
+targets.onpointerdown=e=>{
+  const id=targetId(e);
+  if(!id||busy||!e.isPrimary||e.button!==0) return;
+  clearPress();
+  targets.setPointerCapture(e.pointerId);
+  const timer=setTimeout(()=>{
+    clearPress();
+    chooseRole(id);
+  },500);
+  press={id,timer,pointerId:e.pointerId,x:e.clientX,y:e.clientY};
+};
+targets.onpointermove=e=>{
+  if(press?.pointerId===e.pointerId&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>10) clearPress();
+};
+targets.onpointerup=e=>{
+  if(press?.pointerId!==e.pointerId) return;
+  const id=press.id;
+  clearPress();
+  changeHold(id);
+};
+targets.onpointercancel=clearPress;
+targets.onlostpointercapture=clearPress;
+targets.oncontextmenu=e=>{
+  if(targetId(e)||press) e.preventDefault();
+};
+targets.onkeydown=e=>{
+  const id=targetId(e);
+  if(!id||!['Enter',' '].includes(e.key)) return;
+  e.preventDefault();
+  if(e.repeat) return;
+  if(e.shiftKey) chooseRole(id);
+  else changeHold(id);
+};
+
+async function requestAnalysis(isEdit){
+  if(busy||!file||!tap) return;
+  const version=revision;
+  busy=true;
+  updateButtons();
+  const button=isEdit?$('apply'):$('go');
+  const label=button.textContent;
+  button.textContent=isEdit?'Recalculating…':'Analyzing…';
+  const fd=new FormData();
+  fd.append('image',file);
+  fd.append('wall_angle',$('angle').value);
+  fd.append('height_cm',$('height').value);
+  fd.append('ape_cm',$('ape').value);
+  fd.append('route_height_m',$('rh').value);
+  if(isEdit){
+    fd.append('holds',JSON.stringify(edits));
+  }else{
+    fd.append('tap_x',tap[0]);
+    fd.append('tap_y',tap[1]);
+    fd.append('tolerance',$('tol').value);
+    fd.append('foot_frac',$('foot').value/100);
+  }
+  try{
+    const r=await fetch(isEdit?'/api/reanalyze':'/api/analyze',{method:'POST',body:fd});
+    const d=await r.json();
+    if(!r.ok) throw Error(typeof d.detail==='string'?d.detail:'Check the photo and analysis settings.');
+    if(version!==revision) return;
+    resultVersion=version;
+    dirty=false;
+    renderResults(d);
+    $('edit-status').textContent=isEdit?'Route updated.':'';
+    if(!isEdit) $('out').scrollIntoView({behavior:'smooth'});
+  }catch(err){
+    if(version===revision) alert('Analysis failed: '+err.message);
+  }finally{
+    busy=false;
+    button.textContent=label;
+    updateButtons();
+  }
+}
+$('go').onclick=()=>requestAnalysis(false);
+$('apply').onclick=()=>requestAnalysis(true);
 </script></body></html>
