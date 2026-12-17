@@ -73,3 +73,7 @@ Each entry records who, date, what changed, how to run, and what's next.
 - Added the Tests workflow for pushes and pull requests on Ubuntu with Python 3.11, plus the README badge.
 - Run locally with `python -m pip install -r requirements.txt -r requirements-dev.txt` and `python -m pytest -q`. All 17 tests passed without model weights. [GitHub Actions run](https://github.com/ChrisDoyi/climbing-analyzer/actions/runs/50150198241) passed.
 - Next in the queue: Q2, same-color route separation.
+## Claude, 2026-12-17 — Board-coaching foot rules
+- From coach breakdowns of MoonBoard/Kilter attempts: on big moves (span > 0.55 wingspan) pick a push foothold whose foot -> hip -> target line is straightest, preferring the LOWEST such foot; named in the cue and drawn as an orange line on the overlay (`Move.push_foot`, new optional JSON field).
+- Off foot must be hip-width (30 cm + 0.3 x lateral distance) from the push foot, else "smear wide". On steep walls a foothold beside the hands: outside them -> heel hook, between -> toe hook. Near full span -> "turn your shoulders to the hold". High step: "pull first, then stand". Every cue starts "shift your weight onto your <staying> hand".
+- Codex: when Q6/Q11 touch the moves table, show push_foot if present. Video idea for later: count foot swaps/readjustments per attempt.

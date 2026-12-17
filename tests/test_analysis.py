@@ -250,3 +250,27 @@ def test_flag_advice_names_the_foothold_on_the_reach_side():
              _h(5, 520, 1000, 5, "foot")]
     (move,) = build_moves(holds, 1.0, 175.0, 0.0)
     assert move.technique == "flag" and "foothold 4" in move.balance
+
+
+def test_big_move_pushes_from_lowest_in_line_foothold():
+    """Big vertical move: push foot is in line with hips and target; among aligned feet take the lowest."""
+    from analyze import build_moves
+    holds = [_h(1, 400, 1000, 15, "start"), _h(2, 460, 1000, 15, "start"),
+             _h(3, 440, 850, 15, "finish"),          # 150 cm up: big move
+             _h(4, 450, 1120, 5, "foot"),            # in line, higher
+             _h(5, 455, 1150, 5, "foot"),            # in line, lowest -> chosen
+             _h(6, 150, 1100, 5, "foot")]            # far off-line, hip-width away -> off foot
+    (move,) = build_moves(holds, 1.0, 175.0, 0.0)
+    assert move.push_foot == 5
+    assert "push from foothold 5" in move.hint
+    assert "other foot on foothold 6" in move.hint
+    assert move.balance.startswith("shift your weight onto your")
+
+
+def test_steep_foot_outside_hands_suggests_heel_hook():
+    from analyze import build_moves
+    holds = [_h(1, 400, 900, 15, "start"), _h(2, 460, 900, 15, "start"),
+             _h(3, 450, 780, 15, "finish"),
+             _h(4, 600, 920, 5, "foot")]             # beside the hands, outside them
+    (move,) = build_moves(holds, 1.0, 175.0, 40.0)
+    assert "heel hook" in move.hint and "foothold 4" in move.hint

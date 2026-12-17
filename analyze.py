@@ -47,6 +47,7 @@ class Move:
     hand: str = ""          # "left" / "right": which hand moves (image left = climber's left)
     technique: str = ""     # short name: static, flag, drop knee, cross-through, match, deadpoint ...
     balance: str = ""       # which foot to stand on / what keeps you from barn-dooring
+    push_foot: int | None = None  # foothold to drive from on big moves (foot -> hip -> target line)
 
 
 # ------------------------------------------------------------ segmentation
@@ -314,6 +315,72 @@ def _footholds_near(feet: list[Hold], stay: Hold, target: Hold, side: str,
     return sorted(out, key=lambda f: abs(f.y - low_hand_y - 0.6 * wingspan_cm * px_per_cm))
 
 
+HIP_WIDTH_CM = 30.0
+
+
+def _push_foot(feet: list[Hold], stay: Hold, target: Hold, px_per_cm: float,
+               wingspan_cm: float) -> tuple[Hold | None, float]:
+    """Foothold to push from on a big move, and its alignment angle in degrees.
+
+    Board-climbing coaching: on a big or dynamic move the line foot -> hips -> target should
+    be nearly straight, or the push flings you sideways off the wall. Hips are estimated as
+    the midpoint of the foot and the staying hand. Among footholds you can reach (below the
+    hands, within ~1.1 wingspan of the staying hand) whose line is within 30 degrees of the
+    best, take the LOWEST: a higher foot costs more effort and grip for the same push.
+    """
+    cands = []
+    low_hand_y = max(stay.y, target.y)
+    for f in feet:
+        below_cm = (f.y - low_hand_y) / px_per_cm
+        if not (0 < below_cm and math.hypot(f.x - stay.x, f.y - stay.y) / px_per_cm < 1.1 * wingspan_cm):
+            continue
+        hip = ((f.x + stay.x) / 2, (f.y + stay.y) / 2)
+        a = math.atan2(hip[1] - f.y, hip[0] - f.x)
+        b = math.atan2(target.y - hip[1], target.x - hip[0])
+        ang = abs(math.degrees((b - a + math.pi) % (2 * math.pi) - math.pi))
+        cands.append((ang, f))
+    if not cands:
+        return None, 180.0
+    best = min(a for a, _ in cands)
+    ok = [(a, f) for a, f in cands if a <= best + 30]
+    ang, foot = max(ok, key=lambda af: af[1].y)   # lowest in the image = largest y
+    return foot, ang
+
+
+def _foot_cues(feet: list[Hold], stay: Hold, target: Hold, dx: float, span: float, style: str,
+               px_per_cm: float, wingspan_cm: float) -> tuple[int | None, list[str]]:
+    """Push-foot / off-foot / heel-vs-toe cues shared by every move type."""
+    hints: list[str] = []
+    push = None
+    if span > 0.55 and feet:
+        foot, ang = _push_foot(feet, stay, target, px_per_cm, wingspan_cm)
+        if foot is not None:
+            push = foot.id
+            hints.append(f"push from foothold {foot.id} so foot, hips and the target are in one line"
+                         + ("" if ang < 35 else " (it's off-line: keep the push gentle)"))
+            need = HIP_WIDTH_CM + 0.3 * abs(dx)
+            off = [f for f in feet if f.id != foot.id and abs(f.x - foot.x) / px_per_cm >= need
+                   and f.y > min(stay.y, target.y)]
+            if off:
+                hints.append(f"put your other foot on foothold {off[0].id}, at least hip-width apart")
+            else:
+                hints.append("no second foothold hip-width away: smear the other foot wide on the wall")
+    if style in ("overhang", "roof") and feet:
+        x0, x1 = sorted((stay.x, target.x))
+        top = min(stay.y, target.y) - 20 * px_per_cm
+        bot = max(stay.y, target.y) + 40 * px_per_cm
+        for f in feet:
+            if top <= f.y <= bot:
+                if f.x < x0 or f.x > x1:
+                    hints.append(f"foothold {f.id} is outside your hands: try a heel hook on it")
+                else:
+                    hints.append(f"foothold {f.id} is between your hands: toe hook it to keep your feet on")
+                break
+    if span > 0.85:
+        hints.append("near your full span: turn your shoulders so they point at the hold")
+    return push, hints
+
+
 def _move_advice(move_hand: str, stay: Hold, target: Hold, dx: float, dy: float, span: float,
                  wingspan_cm: float, style: str, crossing: bool, matching: bool,
                  feet: list[Hold] | None = None, px_per_cm: float = 1.0) -> tuple[str, str, list[str]]:
@@ -378,8 +445,9 @@ def _move_advice(move_hand: str, stay: Hold, target: Hold, dx: float, dy: float,
         balance = "hips first: both feet on, sink your hips low, then drive through the legs and catch the hold at the top of the motion"
     elif span > 0.55:
         technique = "high step" if style != "roof" else "toe hook"
-        balance = (f"hips first: bring a foot up high (your {M} foot under the {M} hand works well), rock over it and "
-                   "stand up before reaching" if style != "roof" else
+        balance = (f"hips first: bring a foot up high (your {M} foot under the {M} hand works well), "
+                   "pull with your arms first, then stand up on the foot (doing both at once pushes you off "
+                   "the wall)" if style != "roof" else
                    "hook a toe or heel to keep your feet from cutting, then pull in")
     else:
         technique = "static"
@@ -421,11 +489,16 @@ def build_moves(holds: list[Hold], px_per_cm: float, wingspan_cm: float,
                                                  style, crossing and not matching, matching,
                                                  feet=[h for h in holds if h.role == "foot"],
                                                  px_per_cm=px_per_cm)
+        feet = [h for h in holds if h.role == "foot"]
+        push, foot_hints = _foot_cues(feet, stay, target, dx, span, style, px_per_cm, wingspan_cm)
+        extra = extra + foot_hints
+        if not matching:
+            balance = f"shift your weight onto your {_other(hand)} hand. " + balance[0].upper() + balance[1:]
         hint = f"{hand} hand, {technique}: {balance}"
         if extra:
             hint += "; " + "; ".join(extra)
         moves.append(Move(mover_from.id, target.id, round(dist, 1), round(ratio, 2), hint,
-                          hand=hand, technique=technique, balance=balance))
+                          hand=hand, technique=technique, balance=balance, push_foot=push))
         if hand == "left":
             left = target
         else:
@@ -483,6 +556,10 @@ def annotate(img: np.ndarray, holds: list[Hold], moves: list[Move]) -> np.ndarra
         a, b = by_id[m.frm], by_id[m.to]
         cv2.line(out, (int(a.x), int(a.y)), (int(b.x), int(b.y)), (255, 255, 255),
                  max(1, int(2 * scale)), cv2.LINE_AA)
+        if m.push_foot in by_id:   # foot -> target push line on big moves
+            f = by_id[m.push_foot]
+            cv2.line(out, (int(f.x), int(f.y)), (int(b.x), int(b.y)), (0, 165, 255),
+                     max(1, int(2 * scale)), cv2.LINE_AA)
     for h in holds:
         cnt = np.array(h.contour, dtype=np.int32).reshape(-1, 1, 2)
         color = {"start": (0, 200, 0), "finish": (0, 0, 230), "foot": (200, 200, 0)}.get(h.role, (0, 220, 255))
