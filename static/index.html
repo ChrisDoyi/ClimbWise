@@ -29,6 +29,7 @@
  .grade{font-size:2.4rem;font-weight:700}
  table{border-collapse:collapse;width:100%;font-size:.88rem} td,th{border-bottom:1px solid #eee;padding:6px;text-align:left;vertical-align:top}
  .muted{color:#777;font-size:.85rem}
+ .hint{color:#b35900;font-weight:600;margin:.3em 0}
  .pick{display:flex;gap:10px;margin:.4em 0}
  .pickbtn{flex:1;text-align:center;background:#1f6feb;color:#fff;border-radius:8px;padding:12px;font-size:1rem;cursor:pointer;margin:0}
  .pickbtn+.pickbtn{background:#fff;color:#1f6feb;border:2px solid #1f6feb}
@@ -46,6 +47,7 @@
  <input type="file" id="file" accept="image/*" hidden>
  <p class="muted" id="drop">Or drag a photo onto this box. <span id="fname"></span></p>
  <p class="muted">2. Tap the middle of any hold on your route so the app learns its color.</p>
+ <p id="photo-status" class="hint" role="status"></p>
  <div id="wrap"><img id="photo"><div id="dot"></div></div>
 </div>
 
@@ -59,7 +61,7 @@
   <div><label>Color tolerance: <b id="tolv">1.0</b></label><input type="range" id="tol" min="0.5" max="2" step="0.1" value="1"></div>
   <div><label>Bottom part that is feet only (%)</label><input type="number" id="foot" value="0" min="0" max="50"></div>
  </div>
- <br><button id="go" disabled>Analyze</button>
+ <br><button id="go" disabled>Choose a photo first</button>
 </div>
 
 <div class="card" id="out" style="display:none">
@@ -101,6 +103,9 @@ function pickPhoto(f){
   file=f;
   if(photoUrl) URL.revokeObjectURL(photoUrl);
   photoUrl=URL.createObjectURL(file);
+  $('photo-status').textContent='Loading photo…';
+  $('photo').onerror=()=>previewFallback(f);
+  $('photo').onload=()=>{$('photo-status').textContent='Now tap a hold on your route.';};
   $('photo').src=photoUrl;
   $('out').style.display='none';
   tap=null;
@@ -115,16 +120,30 @@ const photoCard=$('drop').closest('.card');
 ['dragenter','dragover'].forEach(t=>photoCard.addEventListener(t,e=>{e.preventDefault();photoCard.classList.add('dragging');}));
 ['dragleave','drop'].forEach(t=>photoCard.addEventListener(t,e=>{e.preventDefault();photoCard.classList.remove('dragging');}));
 photoCard.addEventListener('drop',e=>pickPhoto(e.dataTransfer.files[0]));
+async function previewFallback(f){
+  // Chrome and Firefox can't show HEIC (iPhone) photos, so ask the server for a JPEG copy.
+  $('photo').onerror=()=>{$('photo-status').textContent="This photo couldn't be opened. Try a JPEG or PNG.";};
+  try{
+    const fd=new FormData(); fd.append('image',f);
+    const r=await fetch('/api/preview',{method:'POST',body:fd});
+    if(!r.ok) throw Error((await r.json()).detail||'unreadable');
+    if(photoUrl) URL.revokeObjectURL(photoUrl);
+    photoUrl=URL.createObjectURL(await r.blob());
+    $('photo').src=photoUrl;
+  }catch(err){$('photo-status').textContent="This photo couldn't be opened: "+err.message;}
+}
 $('photo').onclick=e=>{const r=e.target.getBoundingClientRect();
   tap=[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];
   Object.assign($('dot').style,{left:(tap[0]*100)+'%',top:(tap[1]*100)+'%',display:'block'});
   revision++;
   $('out').style.display='none';
+  $('photo-status').textContent='Hold picked. Press Analyze (tap again to change it).';
   updateButtons();
 };
 
 function updateButtons(){
   $('go').disabled=busy||!tap;
+  if(!busy) $('go').textContent=!file?'Choose a photo first':!tap?'Tap a hold on the photo first':'Analyze';
   $('apply').disabled=busy||!dirty||resultVersion!==revision;
 }
 

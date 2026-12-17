@@ -11,7 +11,7 @@ from typing import Annotated, Literal
 import cv2
 import numpy as np
 from fastapi import FastAPI, File, Form, UploadFile, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
@@ -56,6 +56,13 @@ class HoldEdit(BaseModel):
 
 
 hold_edits = TypeAdapter(Annotated[list[HoldEdit], Field(max_length=1000)])
+
+
+@app.post("/api/preview")
+def api_preview(image: UploadFile = File(...)):
+    """JPEG copy of an upload, for photos the browser can't display itself (e.g. HEIC in Chrome)."""
+    ok, jpg = cv2.imencode(".jpg", read_image(image), [cv2.IMWRITE_JPEG_QUALITY, 85])
+    return Response(jpg.tobytes(), media_type="image/jpeg")
 
 
 @app.post("/api/reanalyze")

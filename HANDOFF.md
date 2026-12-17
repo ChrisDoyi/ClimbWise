@@ -37,3 +37,8 @@ Each entry records who, date, what changed, how to run, and what's next.
 - Photo card now has two buttons: Take photo (camera) and Upload photo (library/files), plus drag-and-drop on desktop.
 - Server decodes iPhone HEIC uploads via pillow-heif (added to requirements.txt); unreadable files get a clear 400.
 - Tests: added HEIC upload and bad-file tests (7 pass).
+
+## Claude, 2026-12-17 — Analyze button guidance
+- Analyze stays disabled until a hold is tapped (by design); the button now says what's missing and a status line prompts the tap.
+- Added POST /api/preview: browsers that can't show HEIC (Chrome/Firefox) get a server-made JPEG preview, so the photo appears and can be tapped.
+- Verified in headless Chrome: JPEG and HEIC uploads -> tap -> Analyze -> result. 8 tests pass.

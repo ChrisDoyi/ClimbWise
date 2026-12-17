@@ -143,3 +143,17 @@ def test_unreadable_upload_gets_clear_error(client):
                            data={"tap_x": 0.5, "tap_y": 0.5})
     assert response.status_code == 400
     assert "JPEG or PNG" in response.json()["detail"]
+
+
+def test_preview_turns_heic_into_jpeg(client, synthetic_wall):
+    pillow_heif = pytest.importorskip("pillow_heif")
+    import io
+    from PIL import Image
+    pillow_heif.register_heif_opener()
+    buf = io.BytesIO()
+    Image.open(io.BytesIO(synthetic_wall)).save(buf, format="HEIF")
+    response = client.post("/api/preview",
+                           files={"image": ("IMG_0001.HEIC", buf.getvalue(), "image/heic")})
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/jpeg"
+    assert response.content[:2] == b"\xff\xd8"
