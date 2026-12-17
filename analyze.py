@@ -576,9 +576,12 @@ def annotate(img: np.ndarray, holds: list[Hold], moves: list[Move]) -> np.ndarra
 
 
 # ------------------------------------------------------------ entry point
-def working_image(img_bgr: np.ndarray) -> np.ndarray:
+MAX_PHOTO_SIDE = 1600
+
+
+def working_image(img_bgr: np.ndarray, max_side: int = 1400) -> np.ndarray:
     height, width = img_bgr.shape[:2]
-    scale = min(1.0, 1400 / max(height, width))
+    scale = min(1.0, max_side / max(height, width))
     if scale == 1.0:
         return img_bgr
     return cv2.resize(img_bgr, (max(1, round(width * scale)), max(1, round(height * scale))),
@@ -591,7 +594,7 @@ def analyze(img_bgr: np.ndarray, tap: tuple[int, int], wall_angle: float = 0.0,
             foot_rows_frac: float = 0.0) -> dict:
     # Downscale big phone photos for speed; report coords in the working image.
     original_h, original_w = img_bgr.shape[:2]
-    img_bgr = working_image(img_bgr)
+    img_bgr = working_image(img_bgr, MAX_PHOTO_SIDE)
     height, width = img_bgr.shape[:2]
     tap = (min(width - 1, max(0, tap[0] * width // original_w)),
            min(height - 1, max(0, tap[1] * height // original_h)))
@@ -627,7 +630,7 @@ def reanalyze(img_bgr: np.ndarray, edits: list[dict], wall_angle: float = 0.0,
               climber_height_cm: float = 175.0, ape_index_cm: float = 0.0,
               route_height_m: float = 0.0) -> dict:
     """Analyze submitted polygons in the coordinate space returned by analyze."""
-    return _analyze_edits(working_image(img_bgr), edits, wall_angle,
+    return _analyze_edits(working_image(img_bgr, MAX_PHOTO_SIDE), edits, wall_angle,
                           climber_height_cm + ape_index_cm, route_height_m)
 
 

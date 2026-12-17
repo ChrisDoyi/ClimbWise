@@ -119,3 +119,8 @@ Each entry records who, date, what changed, how to run, and what's next.
 - Run `./run_https.sh <LAN IPv4 address>` in the app's Python environment. OpenSSL generates a local CA and a server certificate, then Uvicorn listens on HTTPS port 8443.
 - README documents installing the public root certificate on iPhone and enabling full trust. Keys and certificates are gitignored.
 - Verified 31 pytest tests and trusted HTTPS responses on the Mac with the built-in LibreSSL. A second launch with a different IPv4 address reused the same CA. The iPhone sensor needs a device check. Next: Q5.
+
+## Codex, 2026-12-17 — Large photo analysis (Q5)
+- Photo analysis and reanalysis work at up to 1600 px. The API supplies original-photo coordinates alongside the working-size edit polygons so overlays stay aligned and callers can locate holds on the full-size source.
+- `POST /api/analyze` reports `timing_ms`. On the Mac, a 12.4 MP painted-wall JPEG took a median 160 ms in color mode, versus 103 ms for the 1600 px JPEG. TESTING.md has the method and measurements.
+- `python -m pytest -q` passed all 32 tests, including equal route and grade on a 4000 × 3000 fixture and its lossless 1600 × 1200 resize, plus edit round-trip. Next: Q6.

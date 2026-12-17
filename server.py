@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 from dataclasses import asdict
+from time import perf_counter
 from typing import Annotated, Literal
 
 import cv2
@@ -17,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 import attempt
-from analyze import analyze, reanalyze, to_json
+from analyze import MAX_PHOTO_SIDE, analyze, reanalyze, to_json
 
 app = FastAPI(title="Climb Analyzer")
 app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -39,15 +40,18 @@ def api_analyze(
     tolerance: float = Form(1.0, gt=0, allow_inf_nan=False),
     foot_frac: float = Form(0.0, ge=0, le=1),
 ):
+    started_at = perf_counter()
     img = read_image(image)
     validate_wingspan(height_cm, ape_cm)
     h, w = img.shape[:2]
     res = analyze(img, (int(tap_x * w), int(tap_y * h)), wall_angle, height_cm, ape_cm,
                   route_height_m, tolerance, foot_frac)
-    return response(res)
+    out = response(res, original_size=(w, h))
+    out["timing_ms"] = round((perf_counter() - started_at) * 1000, 2)
+    return out
 
 
-Pixel = Annotated[int, Field(strict=True, ge=0, lt=1400)]
+Pixel = Annotated[int, Field(strict=True, ge=0, lt=MAX_PHOTO_SIDE)]
 
 
 class HoldEdit(BaseModel):
@@ -89,7 +93,8 @@ def api_reanalyze(
                         wall_angle, height_cm, ape_cm, route_height_m)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
-    return response(res)
+    h, w = img.shape[:2]
+    return response(res, original_size=(w, h))
 
 
 MAX_VIDEO_BYTES = 200 * 1024 * 1024
@@ -185,9 +190,23 @@ def _decode_heic(raw: bytes) -> np.ndarray | None:
     return cv2.cvtColor(np.asarray(rgb), cv2.COLOR_RGB2BGR)
 
 
-def response(res: dict) -> dict:
+def response(res: dict, *, original_size: tuple[int, int] | None = None) -> dict:
     _, jpg = cv2.imencode(".jpg", res["image"], [cv2.IMWRITE_JPEG_QUALITY, 85])
     out = to_json(res)
     out["annotated"] = "data:image/jpeg;base64," + base64.b64encode(jpg.tobytes()).decode()
     out["image_width"], out["image_height"] = res["image"].shape[1], res["image"].shape[0]
+    if original_size is not None:
+        width, height = original_size
+        out["original_image_width"], out["original_image_height"] = original_size
+        scale_x, scale_y = width / out["image_width"], height / out["image_height"]
+        for hold in out["holds"]:
+            hold["original_x"] = round(hold["x"] * scale_x, 1)
+            hold["original_y"] = round(hold["y"] * scale_y, 1)
+        for key in ("holds", "candidates"):
+            out[key] = [
+                dict(hold, original_polygon=[
+                    [round(x * scale_x), round(y * scale_y)] for x, y in hold["polygon"]
+                ])
+                for hold in out[key]
+            ]
     return out

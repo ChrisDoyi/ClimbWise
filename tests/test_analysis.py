@@ -230,10 +230,44 @@ def test_overhang_lateral_reach_uses_drop_knee():
 
 
 def test_same_photo_gives_same_result(client, synthetic_wall):
-    """Consistency: analyzing the same photo twice returns identical output."""
+    """Consistency: analysis is deterministic apart from elapsed time."""
     a = analyze_photo(client, synthetic_wall).json()
     b = analyze_photo(client, synthetic_wall).json()
+    assert a.pop("timing_ms") >= 0
+    assert b.pop("timing_ms") >= 0
     assert a == b
+
+
+def test_large_photo_matches_its_resized_version(client, synthetic_wall):
+    source = cv2.imdecode(np.frombuffer(synthetic_wall, np.uint8), cv2.IMREAD_COLOR)
+    large = cv2.resize(source, (4000, 3000), interpolation=cv2.INTER_LINEAR)
+    resized = cv2.resize(large, (1600, 1200), interpolation=cv2.INTER_AREA)
+    large_upload = cv2.imencode(".png", large)[1].tobytes()
+    resized_upload = cv2.imencode(".png", resized)[1].tobytes()
+
+    large_response = analyze_photo(client, large_upload)
+    resized_response = analyze_photo(client, resized_upload)
+    assert large_response.status_code == resized_response.status_code == 200
+    large_result, resized_result = large_response.json(), resized_response.json()
+    assert (large_result["image_width"], large_result["image_height"]) == (1600, 1200)
+    assert (large_result["original_image_width"], large_result["original_image_height"]) == (4000, 3000)
+    assert len(large_result["holds"]) == len(resized_result["holds"]) == 7
+    assert large_result["grade"] == resized_result["grade"]
+    assert large_result["moves"] == resized_result["moves"]
+    assert [hold["polygon"] for hold in large_result["holds"]] == [
+        hold["polygon"] for hold in resized_result["holds"]
+    ]
+    for hold in large_result["holds"]:
+        assert hold["original_polygon"] == [
+            [round(x * 2.5), round(y * 2.5)] for x, y in hold["polygon"]
+        ]
+        assert hold["original_x"] == round(hold["x"] * 2.5, 1)
+        assert hold["original_y"] == round(hold["y"] * 2.5, 1)
+
+    edited = client.post("/api/reanalyze", files=upload(large_upload),
+                         data={"holds": json.dumps(large_result["candidates"])})
+    assert edited.status_code == 200
+    assert edited.json()["candidates"] == large_result["candidates"]
 
 
 def _h(i, x, y, width_cm, role="hand"):

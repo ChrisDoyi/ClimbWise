@@ -88,3 +88,28 @@ specify CC BY-NC-SA 4.0.
 
 ## Same-color route separation (Q2, 2026-12-17)
 Connected-group selection with a max gap of 10x the median hold size. Painted wall (test_image2.jpg, red tap): 21 holds before and after (3x gap gave 2, cutting the route). On image (108), 3x made results depend on which hold you tap (3 to 11 of ~18 holds); 10x gives the same counts as before. It separates same-color routes that are far apart; the painted-red over-selection is still open.
+
+## Large photo analysis (Q5, 2026-12-17)
+
+Photo detection and overlay rendering use up to 1600 pixels on the longest side.
+The API returns `image_width`, `image_height` and `polygon` in the preview's
+working coordinates. Use those polygons for route edits. The
+`original_image_width`, `original_image_height` and `original_polygon` fields
+map each result onto the decoded original photo, with `original_x` and
+`original_y` for hold centers.
+
+`/api/analyze` reports `timing_ms` from upload decode through overlay JPEG
+encoding and result preparation. This excludes network transfer and multipart
+parsing. On an Apple silicon Mac with Python 3.11.15 and OpenCV 5.1.0, I analyzed
+the painted-wall red tap in color mode with 12 sequential measurements per
+input after a warm-up:
+
+| JPEG input | Working image | Median | Range |
+|---|---|---:|---:|
+| 3048 × 4064 original | 1200 × 1600 | 160 ms | 157–177 ms |
+| 1200 × 1600 resized and re-encoded | 1200 × 1600 | 103 ms | 100–122 ms |
+
+The re-encoded photo selected 36 regions, compared with 37 for the original.
+JPEG recompression can change the colors used for selection. The lossless
+4000 × 3000 regression fixture returns the same seven holds, moves and grade
+as its 1600 × 1200 resize, and its returned polygons can be edited and resubmitted.
