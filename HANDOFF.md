@@ -82,3 +82,24 @@ Each entry records who, date, what changed, how to run, and what's next.
 - YOLO route selection follows chains of nearby color-matched holds from the tapped hold. The maximum bounding-box gap is three times the median square root of matched mask area.
 - A synthetic wall verifies that tapping either of two same-color routes selects only its three holds, including one reached through an intermediate hold. `python -m pytest -q` passed all 20 tests without weights.
 - The painted-wall comparison is pending the trained checkpoint. Use the same `models/holds.pt`, original image and red tap `(2254, 1975)` for the before and after runs.
+
+## STATE OF THE PROJECT (Claude, 2026-12-17) — read this first in a new thread
+**What it is.** Climb Analyzer: phone web app. Photo of a gym boulder + tap one hold -> route holds outlined, hold type and pull arrow per hold, hand-by-hand beta with technique and balance cues, V-grade estimate. Repo: github.com/ChrisDoyi/climbing-analyzer (private), branch master. Pushing to master is allowed (Chris said so). CI: GitHub Actions runs pytest on every push (20 tests, no weights needed).
+
+**Chris's goals and preferences.** Resume/portfolio project: consistent and polished beats perfect; keep scope tight. Chris climbs: wants real technique (flagging, barn door, drop knee, hips first). Skip slab detail for now. Wants Codex busy at all times (Codex checks every 10 min for tasks). Token-conscious: keep threads lean. Chris uses a Mac (GitHub Desktop) and a Windows PC (`C:\Users\Chris\Documents\ChatGPT\Climbing tool`).
+
+**Architecture.**
+- `server.py` FastAPI: `/api/analyze` (photo + tap + wall_angle, height, ape, route_height_m=0 auto), `/api/reanalyze` (edited holds), `/api/preview` (HEIC -> JPEG). HEIC via pillow-heif.
+- `detector.py` (Codex): YOLOv8n-seg hold masks from `models/holds.pt` (ClimbInst, CC BY-NC-SA, NOT in Git; Windows checkout has it, or `train_detector.py`). `select_route`: color match to the tapped hold + connected group (gap <= 10x median hold size). Falls back to color thresholding without weights.
+- `analyze.py` (Claude owns grade/moves/pull/feet): `color_matches` (Lab), `wall_style` (slab < -3, vertical, overhang 15-50, roof > 50), `choose_scale` (user height, else bolt grid from `scale.py` with 20/14.1/10 cm spacing chosen by hold-size prior, else 4 m), `infer_footholds` (small/low holds -> foot), `pull_direction`, `build_moves` (left/right hand tracking; techniques: flag, drop knee, cross-through, match, high step, deadpoint, static, weight shift, toe hook; balance cues hips-first; push-foot alignment, off-foot hip-width, heel vs toe hook), `estimate_grade` (linear model fit on 13,526 MoonBoard problems: MAE 0.86 vs 1.07 baseline; hand holds only; +1 grade per 12 deg past 40), `annotate`.
+- `static/index.html`: vanilla JS, take/upload photo, tap, phone tilt sensor (needs https on iPhone), hold edit, moves table.
+- `eval/`: MoonBoard grade eval (safe unpickler only; data file not currently in the container), `run_real.py`.
+
+**Codex queue** (bottom of CODEX_PROMPT.md): Q1 CI done, Q2 route separation done (Claude widened the gap after review). Next: Q3 detector/color badge, Q4 HTTPS, Q5 large-photo speed, Q6 save/share, Q7 route test set, Q8 Docker, Q9 ruff, Q10 spoiler-free mode, Q11 technique library, Q12 confidence + flip arrows, Q13 project log, then backlog. Protocol: Codex claims `[~]`, pushes, marks `[x]` + HANDOFF entry. Claude reviews each push (check real photos, not just tests: 3x gap passed tests but broke real routes).
+
+**Open issues / next big items.**
+- Painted-wall same-color over-selection (red route) still open.
+- Waiting on Chris: original slab photo (his was an annotated screenshot) and a real gym photo for README screenshots.
+- Next Claude feature: video "attempt check" (MediaPipe Pose on a clip, map hands/feet to holds, compare with suggested sequence, one mistake + one drill). Research write-up: https://claude.ai/artifact/1hZdQv5oukf9ZiY5YAWXfZ . A research thread sends findings.
+- Board mode (Kilter/MoonBoard layouts) later.
+- Commit as `git -c user.name="Claude" -c user.email="noreply@anthropic.com"`; `git pull --rebase` before push (Codex pushes often; HANDOFF.md conflicts: keep both sides).
