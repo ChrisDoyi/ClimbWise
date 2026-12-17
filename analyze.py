@@ -610,10 +610,12 @@ def analyze(img_bgr: np.ndarray, tap: tuple[int, int], wall_angle: float = 0.0,
          "role": "hand", "included": id(contour) in selected}
         for idx, contour in enumerate(candidates, 1)
     ]
-    return _analyze_edits(
+    result = _analyze_edits(
         img_bgr, edits, wall_angle, climber_height_cm + ape_index_cm, route_height_m,
         auto_foot_frac=foot_rows_frac,
     )
+    result["detector"] = "color" if detected is None else "yolo"
+    return result
 
 
 def _centroid_y(contour: np.ndarray) -> float:
@@ -725,6 +727,9 @@ def to_json(result: dict) -> dict:
         d["polygon"] = d.pop("contour")
         d["x"], d["y"] = round(d["x"], 1), round(d["y"], 1)
         holds.append(d)
-    return {"holds": holds, "moves": [asdict(m) for m in result["moves"]],
+    data = {"holds": holds, "moves": [asdict(m) for m in result["moves"]],
             "grade": result["grade"], "warning": result.get("warning"),
             "candidates": result.get("candidates", []), "scale": result.get("scale")}
+    if "detector" in result:
+        data["detector"] = result["detector"]
+    return data

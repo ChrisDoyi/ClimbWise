@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 import runpy
+from types import SimpleNamespace
 
 import cv2
 from fastapi.testclient import TestClient
@@ -8,6 +9,7 @@ import numpy as np
 import pytest
 
 import analyze as pipeline
+import detector
 from server import app
 
 
@@ -51,6 +53,7 @@ def test_analyze_response_keeps_legacy_keys(client, synthetic_wall):
     assert result.status_code == 200
     data = result.json()
     assert {"holds", "moves", "grade", "warning", "annotated"} <= data.keys()
+    assert data["detector"] == "color"
     assert data["annotated"].startswith("data:image/jpeg;base64,")
     assert {"grade", "low", "high", "score", "why"} <= data["grade"].keys()
     assert len(data["holds"]) == len(data["candidates"]) == 7
@@ -58,6 +61,23 @@ def test_analyze_response_keeps_legacy_keys(client, synthetic_wall):
     assert data["image_width"] == 900
     assert data["image_height"] == 1200
     assert all(len(hold["polygon"]) >= 3 for hold in data["holds"])
+
+
+def test_analyze_reports_yolo_even_when_no_holds_are_detected(client, synthetic_wall, tmp_path,
+                                                         monkeypatch):
+    weights_path = tmp_path / "holds.pt"
+    weights_path.touch()
+    monkeypatch.setenv("CLIMB_DETECTOR_WEIGHTS", str(weights_path))
+
+    def load_model(weights):
+        assert weights == weights_path.resolve()
+        return SimpleNamespace(predict=lambda *args, **kwargs: [SimpleNamespace(masks=None)])
+
+    monkeypatch.setattr(detector, "_load_model", load_model)
+    result = analyze_photo(client, synthetic_wall)
+    assert result.status_code == 200
+    assert result.json()["detector"] == "yolo"
+    assert result.json()["holds"] == []
 
 
 def test_reanalyze_respects_roles_and_skips_segmentation(client, synthetic_wall, monkeypatch):

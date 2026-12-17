@@ -103,3 +103,8 @@ Each entry records who, date, what changed, how to run, and what's next.
 - Next Claude feature: video "attempt check" (MediaPipe Pose on a clip, map hands/feet to holds, compare with suggested sequence, one mistake + one drill). Research write-up: https://claude.ai/artifact/1hZdQv5oukf9ZiY5YAWXfZ . A research thread sends findings.
 - Board mode (Kilter/MoonBoard layouts) later.
 - Commit as `git -c user.name="Claude" -c user.email="noreply@anthropic.com"`; `git pull --rebase` before push (Codex pushes often; HANDOFF.md conflicts: keep both sides).
+
+## Codex, 2026-12-17 — Detector mode badge (Q3)
+- `POST /api/analyze` returns `detector: "yolo"` when the model ran, including empty detections, and `detector: "color"` when weights are missing.
+- The result shows “AI hold detector” or “Color mode” and keeps the original label when route edits are recalculated.
+- Verified both API paths with `python -m pytest -q` (21 passed). The YOLO test uses a stub model so CI can run without weights. Next: Q4, HTTPS for phone tilt.
