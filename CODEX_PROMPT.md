@@ -93,7 +93,7 @@ Goal: the app should be **consistent and resume-ready**, not perfect. Prefer rel
       In detector.py `select_route`, after matching color, keep only holds linked to the tapped hold by a chain of gaps
       no bigger than ~3x the median hold size (connected components). Add a synthetic test with two same-color routes
       far apart: tapping one route must return only its holds. Report before/after counts on the painted-wall photo in TESTING.md.
-- [ ] **Q3. Missing-weights mode, clearly shown.** If models/holds.pt is missing, fall back to color mode (already does), and add
+- [~] Codex **Q3. Missing-weights mode, clearly shown.** If models/holds.pt is missing, fall back to color mode (already does), and add
       `"detector": "yolo" | "color"` to the /api/analyze JSON. Show a small badge in the UI ("AI hold detector" / "Color mode").
       Add tests for both paths (monkeypatch the weights path).
 - [ ] **Q4. HTTPS dev server.** iPhone Safari only allows the tilt sensor ("Measure with phone") over https. Add `run_https.sh`
