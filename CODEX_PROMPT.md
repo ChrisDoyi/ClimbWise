@@ -89,7 +89,7 @@ Goal: the app should be **consistent and resume-ready**, not perfect. Prefer rel
 - [x] **Q1. GitHub Actions CI.** Add `.github/workflows/tests.yml`: Ubuntu, Python 3.11, install requirements.txt + requirements-dev.txt,
       run `pytest -q` on push and PR. Tests must pass without models/holds.pt (skip detector-only tests if the weights are missing).
       Add a tests badge to the top of README.md. Done when the workflow is green on GitHub.
-- [ ] **Q2. Same-color route separation.** On painted walls, two routes of the same color get merged (see TESTING.md, painted red).
+- [~] Codex **Q2. Same-color route separation.** On painted walls, two routes of the same color get merged (see TESTING.md, painted red).
       In detector.py `select_route`, after matching color, keep only holds linked to the tapped hold by a chain of gaps
       no bigger than ~3x the median hold size (connected components). Add a synthetic test with two same-color routes
       far apart: tapping one route must return only its holds. Report before/after counts on the painted-wall photo in TESTING.md.
