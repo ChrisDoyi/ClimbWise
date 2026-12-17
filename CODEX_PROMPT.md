@@ -69,3 +69,49 @@ Your tasks, one branch + PR-sized commit each, push to GitHub when tests pass:
 3. **HTTPS dev server.** iPhone Safari blocks the tilt sensor ("Measure with phone") on plain http. Add an
    optional `--https` run path (e.g. a script using mkcert or a self-signed cert) and document it in README.
 4. Keep `python -m pytest -q` green and add tests for each task. Log what you did in HANDOFF.md.
+
+## TASK QUEUE (live, 2026-12-17) — Codex: start here on every check-in
+
+This replaces the Round 2 list above. Chris wants Codex busy at all times, so Claude keeps this queue several tasks deep.
+
+**How to use it on each check-in**
+1. `git pull --rebase origin master`. Read the newest HANDOFF.md entries.
+2. If a task below is marked `[~] Codex`, keep working on it. Otherwise take the first `[ ]` task:
+   change it to `[~] Codex`, commit "Claim Qn", and push right away so Claude doesn't take it too.
+3. Work on master in small commits. Run `python -m pytest -q` before every push. Always `git pull --rebase` before you push.
+4. When it's done: mark it `[x]`, add a HANDOFF.md entry (what changed, how you tested it, what's left), and push.
+5. If every task is `[x]` or `[~]`, write "Queue empty" in NOTES_FOR_CLAUDE.md, then start on the Backlog below.
+6. Don't edit analyze.py's grade/moves/pull-direction code, scale.py or eval/eval_moonboard.py (Claude owns them).
+   If you need a change there, ask in NOTES_FOR_CLAUDE.md.
+
+Goal: the app should be **consistent and resume-ready**, not perfect. Prefer reliability, tests and docs over new features.
+
+- [ ] **Q1. GitHub Actions CI.** Add `.github/workflows/tests.yml`: Ubuntu, Python 3.11, install requirements.txt + requirements-dev.txt,
+      run `pytest -q` on push and PR. Tests must pass without models/holds.pt (skip detector-only tests if the weights are missing).
+      Add a tests badge to the top of README.md. Done when the workflow is green on GitHub.
+- [ ] **Q2. Same-color route separation.** On painted walls, two routes of the same color get merged (see TESTING.md, painted red).
+      In detector.py `select_route`, after matching color, keep only holds linked to the tapped hold by a chain of gaps
+      no bigger than ~3x the median hold size (connected components). Add a synthetic test with two same-color routes
+      far apart: tapping one route must return only its holds. Report before/after counts on the painted-wall photo in TESTING.md.
+- [ ] **Q3. Missing-weights mode, clearly shown.** If models/holds.pt is missing, fall back to color mode (already does), and add
+      `"detector": "yolo" | "color"` to the /api/analyze JSON. Show a small badge in the UI ("AI hold detector" / "Color mode").
+      Add tests for both paths (monkeypatch the weights path).
+- [ ] **Q4. HTTPS dev server.** iPhone Safari only allows the tilt sensor ("Measure with phone") over https. Add `run_https.sh`
+      (self-signed cert via openssl, or mkcert if installed) that starts uvicorn with --ssl-keyfile/--ssl-certfile on 0.0.0.0:8443.
+      Document it in README ("Use on your phone"), including how to accept the certificate on iPhone.
+- [ ] **Q5. Large-photo speed.** Phone photos are 12+ MP. Downscale to a max side of 1600 px before detection and scale results
+      back to the original coordinates. Add timing (ms) to the JSON as `timing_ms`. Add a test that a 4000x3000 image
+      gives the same route and grade as its 1600 px version. Record typical times in TESTING.md.
+- [ ] **Q6. Save / share result.** Add a "Save image" button (downloads the annotated JPEG) and "Copy summary" (grade, holds, moves
+      as plain text) to static/index.html. Mobile-first, vanilla JS. No server change needed.
+- [ ] **Q7. Route test set + evaluator** (was Round 2 task 1): `eval/routes/<name>/photo.jpg + route.json`
+      {tap:[x,y] in 0..1, wall_angle, style, true_grade, optional true_holds}. `eval/eval_routes.py` reports hold recall/precision,
+      grade error by style, foot vs hand precision, and saves annotated outputs. Add eval/routes/README.md so Chris can add gym photos.
+- [ ] **Q8. Dockerfile.** One-command run: `docker build -t climb . && docker run -p 8000:8000 climb`. Slim Python 3.11 image,
+      opencv-python-headless, no model weights baked in (mount models/ as a volume). Document it in README.
+- [ ] **Q9. Lint.** Add ruff config in pyproject.toml (line length 110), fix warnings in server.py, detector.py, static-serving code
+      and tests, and add a ruff step to the CI workflow.
+
+**Backlog (when the queue is empty, take these in order and add them to the queue first):**
+error page / friendly messages for every 4xx in the UI; an "About / how it works" panel in the UI; a sample-photo button that loads
+samples/ so a recruiter can try the app without a climbing photo; screenshot refresh in docs/ after UI changes.

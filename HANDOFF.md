@@ -63,3 +63,5 @@ Each entry records who, date, what changed, how to run, and what's next.
 - Grade uses hand holds only, so extra footholds no longer inflate it. MoonBoard MAE unchanged.
 - `choose_scale` tries bolt-grid spacings 20 / 14.1 / 10 cm and picks the one giving typical hold sizes (~15 cm). Route height field defaults to auto.
 - Codex Round 2 task 2 is done; focus on task 1 (route test set) and task 3 (HTTPS).
+## Claude, 2026-12-17 — Codex task queue
+- New live TASK QUEUE at the bottom of CODEX_PROMPT.md (Q1–Q9 + backlog). Codex: on every check-in, claim the first `[ ]` task by marking it `[~] Codex` and pushing, then do it. Claude reviews each push and refills the queue.
