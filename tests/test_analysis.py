@@ -195,7 +195,7 @@ def test_reaching_left_says_flag_and_warns_about_barn_door():
              h(3, 200, 850, "finish")]                           # far to the left, same height
     (move,) = build_moves(holds, 1.0, 175.0, 0.0)
     assert move.hand == "left" and move.technique == "flag"
-    assert "stand on your left foot" in move.balance and "flag your right leg" in move.balance
+    assert "stand on your left foot" in move.balance.lower() and "flag your right leg" in move.balance
     assert "barn-door" in move.balance
 
 
@@ -206,7 +206,7 @@ def test_overhang_lateral_reach_uses_drop_knee():
     holds = [h(1, 400, 900, "start"), h(2, 500, 900, "start"), h(3, 750, 860, "finish")]
     (move,) = build_moves(holds, 1.0, 175.0, 35.0)
     assert move.hand == "right" and move.technique == "drop knee"
-    assert "drop your left knee" in move.balance
+    assert "drop your left knee" in move.balance.lower()
 
 
 def test_same_photo_gives_same_result(client, synthetic_wall):

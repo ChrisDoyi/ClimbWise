@@ -65,3 +65,6 @@ Each entry records who, date, what changed, how to run, and what's next.
 - Codex Round 2 task 2 is done; focus on task 1 (route test set) and task 3 (HTTPS).
 ## Claude, 2026-12-17 — Codex task queue
 - New live TASK QUEUE at the bottom of CODEX_PROMPT.md (Q1–Q9 + backlog). Codex: on every check-in, claim the first `[ ]` task by marking it `[~] Codex` and pushing, then do it. Claude reviews each push and refills the queue.
+## Claude, 2026-12-17 — Hips-first cues, queue Q10–Q13
+- Balance cues now lead with the hips ("hips first: shift your hips left over your left foot, then reach"), from coaching research (move proximal to distal).
+- Added Q10 spoiler-free mode, Q11 technique library, Q12 confidence + flip arrows, Q13 project log to the Codex queue (from the research write-up: other AI climbing coaches analyze video of your attempt; photo-beta is criticised for spoiling the fun and guessing).

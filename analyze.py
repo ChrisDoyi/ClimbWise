@@ -357,11 +357,13 @@ def _move_advice(move_hand: str, stay: Hold, target: Hold, dx: float, dy: float,
                              f"barn-door risk, so back-flag or drop knee on it.")
         if style in ("overhang", "roof"):
             technique = "drop knee"
-            balance = (f"drop your {S} knee (turn your {S} hip into the wall) to get the extra reach to the "
+            balance = (f"hips first: turn your {S} hip into the wall, then reach. "
+                       f"Drop your {S} knee (turn your {S} hip into the wall) to get the extra reach to the "
                        f"{reach_side}; that also stops the barn door") + foot_note
         else:
             technique = "flag"
-            balance = (f"stand on your {reach_side} foot and flag your {_other(reach_side)} leg out to the "
+            balance = (f"hips first: shift your hips {reach_side} over your {reach_side} foot, then reach. "
+                       f"Stand on your {reach_side} foot and flag your {_other(reach_side)} leg out to the "
                        f"{_other(reach_side)} as a counterweight ({S} hand + {reach_side} foot is a stable "
                        f"diagonal). Don't hang off only your {S} hand and {S} foot: you'll barn-door open "
                        f"to the {reach_side}. If the only foot is on the {S} side, back-flag your "
@@ -373,15 +375,15 @@ def _move_advice(move_hand: str, stay: Hold, target: Hold, dx: float, dy: float,
     # Mostly vertical move.
     if span > 0.75:
         technique = "deadpoint / dyno"
-        balance = "both feet on, sink low, drive through the legs and catch the hold at the top of the motion"
+        balance = "hips first: both feet on, sink your hips low, then drive through the legs and catch the hold at the top of the motion"
     elif span > 0.55:
         technique = "high step" if style != "roof" else "toe hook"
-        balance = (f"bring a foot up high (your {M} foot under the {M} hand works well), rock over it and "
+        balance = (f"hips first: bring a foot up high (your {M} foot under the {M} hand works well), rock over it and "
                    "stand up before reaching" if style != "roof" else
                    "hook a toe or heel to keep your feet from cutting, then pull in")
     else:
         technique = "static"
-        balance = f"keep the {S} hand and the opposite ({M}) foot loaded, hips close to the wall, reach with a straight arm"
+        balance = f"hips first: hips close to the wall and under the move, then reach. Keep the {S} hand and the opposite ({M}) foot loaded, straight arm on the {S} hand"
     if style in ("overhang", "roof") and technique != "toe hook":
         hints.append("steep: keep toe tension (pull with your feet) so they don't cut")
     return technique, balance, hints

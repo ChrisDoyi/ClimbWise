@@ -112,6 +112,18 @@ Goal: the app should be **consistent and resume-ready**, not perfect. Prefer rel
 - [ ] **Q9. Lint.** Add ruff config in pyproject.toml (line length 110), fix warnings in server.py, detector.py, static-serving code
       and tests, and add a ruff step to the CI workflow.
 
+- [ ] **Q10. Spoiler-free mode.** Many climbers want to solve the beta themselves. Add a toggle (default off) in static/index.html:
+      when on, show holds and grade only, and reveal moves one at a time with a "Hint" button. UI only. Remember the setting in localStorage.
+- [ ] **Q11. Technique library.** Every technique word in the moves table (flag, drop knee, high step, deadpoint / dyno, cross-through,
+      match, static, weight shift, toe hook) becomes tappable and opens a short popup: a 2-line explanation and one drill to practise it.
+      Put the text in static/techniques.json so it's easy to edit. Write it in your own words.
+- [ ] **Q12. Honest confidence + flip arrows.** Label pull arrows and hold types as "guess" in the UI. Let the user tap a hold's arrow to
+      rotate it (up / down / side / under) and re-run /api/reanalyze with the override (add an optional `pull_override` per hold,
+      default none; Claude will use it in pull_direction if you leave a note). Add tests.
+- [ ] **Q13. Project log.** A "My projects" panel in the UI using localStorage: save the analyzed photo thumbnail, grade, date,
+      attempt count (+1 button), notes, and a "Sent!" date. No server change.
+
 **Backlog (when the queue is empty, take these in order and add them to the queue first):**
 error page / friendly messages for every 4xx in the UI; an "About / how it works" panel in the UI; a sample-photo button that loads
-samples/ so a recruiter can try the app without a climbing photo; screenshot refresh in docs/ after UI changes.
+samples/ so a recruiter can try the app without a climbing photo;
+video "attempt check" (MediaPipe Pose on an uploaded clip: which holds each hand/foot used vs the suggested sequence; Claude will spec this); screenshot refresh in docs/ after UI changes.
