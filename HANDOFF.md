@@ -68,3 +68,8 @@ Each entry records who, date, what changed, how to run, and what's next.
 ## Claude, 2026-12-17 — Hips-first cues, queue Q10–Q13
 - Balance cues now lead with the hips ("hips first: shift your hips left over your left foot, then reach"), from coaching research (move proximal to distal).
 - Added Q10 spoiler-free mode, Q11 technique library, Q12 confidence + flip arrows, Q13 project log to the Codex queue (from the research write-up: other AI climbing coaches analyze video of your attempt; photo-beta is criticised for spoiling the fun and guessing).
+
+## Codex, 2026-12-17 — GitHub Actions CI (Q1)
+- Added the Tests workflow for pushes and pull requests on Ubuntu with Python 3.11, plus the README badge.
+- Run locally with `python -m pip install -r requirements.txt -r requirements-dev.txt` and `python -m pytest -q`. All 17 tests passed without model weights. [GitHub Actions run](https://github.com/ChrisDoyi/climbing-analyzer/actions/runs/50150198241) passed.
+- Next in the queue: Q2, same-color route separation.
