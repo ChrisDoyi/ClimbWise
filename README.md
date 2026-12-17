@@ -1,5 +1,7 @@
 # Climb Analyzer
 
+[![Tests](https://github.com/ChrisDoyi/climbing-analyzer/actions/workflows/tests.yml/badge.svg?branch=master)](https://github.com/ChrisDoyi/climbing-analyzer/actions/workflows/tests.yml)
+
 Photograph a bouldering route, tap one hold, and get the route's holds outlined, a
 force-direction arrow on every hold, a hand-by-hand move sequence with body-position
 cues (flag, drop knee, cross-through, high step, deadpoint), and a V-grade estimate.
