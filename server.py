@@ -51,13 +51,14 @@ def api_analyze(
     route_height_m: float = Form(0.0, ge=0, allow_inf_nan=False),
     tolerance: float = Form(1.0, gt=0, allow_inf_nan=False),
     foot_frac: float = Form(0.0, ge=0, le=1),
+    marks: str = Form("", description='JSON [{"x":0..1,"y":0..1,"role":"start"|"finish"}]'),
 ):
     started_at = perf_counter()
     img = read_image(image)
     validate_wingspan(height_cm, ape_cm)
     h, w = img.shape[:2]
     res = analyze(img, (int(tap_x * w), int(tap_y * h)), wall_angle, height_cm, ape_cm,
-                  route_height_m, tolerance, foot_frac)
+                  route_height_m, tolerance, foot_frac, marks=parse_marks(marks, w, h))
     out = response(res, original_size=(w, h))
     out["timing_ms"] = round((perf_counter() - started_at) * 1000, 2)
     return out
@@ -146,6 +147,7 @@ def api_attempt(
     height_cm: float = Form(175, gt=0, allow_inf_nan=False),
     ape_cm: float = Form(0, allow_inf_nan=False),
     route_height_m: float = Form(0.0, ge=0, allow_inf_nan=False),
+    marks: str = Form("", description='JSON [{"x":0..1,"y":0..1,"role":"start"|"finish"}]'),
 ):
     """Check a video of an attempt against the route: which holds you used, one mistake, one drill."""
     import tempfile
@@ -153,7 +155,8 @@ def api_attempt(
     with tempfile.TemporaryDirectory() as folder:
         try:
             res = attempt.check_attempt(_save_video(video, folder), (tap_x, tap_y), wall_angle,
-                                        height_cm, ape_cm, route_height_m, pose_fn=attempt.run_pose)
+                                        height_cm, ape_cm, route_height_m, pose_fn=attempt.run_pose,
+                                        marks=parse_marks(marks, 1, 1, scaled=False))
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
         except RuntimeError as exc:
@@ -166,6 +169,28 @@ def api_attempt(
     out["frames"], out["frames_with_pose"] = res["frames"], res["frames_with_pose"]
     out["camera_moved"] = res["camera_moved"]
     return out
+
+
+class Mark(BaseModel):
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
+    role: Literal["start", "finish"]
+
+
+mark_list = TypeAdapter(Annotated[list[Mark], Field(max_length=4)])
+
+
+def parse_marks(raw: str, w: int, h: int, scaled: bool = True):
+    """Start/finish taps from the UI. Pixels when `scaled`, else left as 0..1 fractions."""
+    if not raw:
+        return None
+    try:
+        marks = mark_list.validate_json(raw)
+    except ValidationError as exc:
+        raise HTTPException(422, "Invalid start/finish taps") from exc
+    if scaled:
+        return [(int(m.x * w), int(m.y * h), m.role) for m in marks]
+    return [(m.x, m.y, m.role) for m in marks]
 
 
 def validate_wingspan(height_cm: float, ape_cm: float):

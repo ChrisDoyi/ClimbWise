@@ -23,7 +23,6 @@
  .role-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
  dialog{max-width:calc(100% - 48px);border:0;border-radius:12px}
  dialog::backdrop{background:#0008}
- #dot{position:absolute;width:18px;height:18px;border:3px solid #fff;border-radius:50%;background:#e33;transform:translate(-50%,-50%);display:none;pointer-events:none}
  button{background:#1f6feb;color:#fff;border:0;border-radius:8px;padding:12px 18px;font-size:1rem;width:100%}
  button:disabled{background:#999}
  .grade{font-size:2.4rem;font-weight:700}
@@ -36,6 +35,10 @@
  .pickbtn{flex:1;text-align:center;background:#1f6feb;color:#fff;border-radius:8px;padding:12px;font-size:1rem;cursor:pointer;margin:0}
  .pickbtn+.pickbtn{background:#fff;color:#1f6feb;border:2px solid #1f6feb}
  .card.dragging{outline:3px dashed #1f6feb}
+ .mark{position:absolute;width:22px;height:22px;border:3px solid #fff;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;color:#fff;font:700 12px/22px system-ui;text-align:center;box-shadow:0 0 3px #000a}
+ .mark.start{background:#1fa64a} .mark.finish{background:#e33}
+ .modes{display:flex;gap:6px;margin:6px 0} .modes button{flex:1;background:#fff;color:#1f6feb;border:2px solid #1f6feb;padding:8px;font-size:.9rem}
+ .modes button.on{background:#1f6feb;color:#fff}
 </style></head><body>
 <h1>Climb Analyzer <span class="muted">prototype</span></h1>
 
@@ -48,9 +51,12 @@
  <input type="file" id="camera" accept="image/*" capture="environment" hidden>
  <input type="file" id="file" accept="image/*" hidden>
  <p class="muted" id="drop">Or drag a photo onto this box. <span id="fname"></span></p>
- <p class="muted">2. Tap the middle of any hold on your route so the app learns its color.</p>
+ <p class="muted">2. Tap your start hold (both if there are two), then the finish hold. The start sets the route's color;
+  the finish keeps other routes of the same color out.</p>
+ <div class="modes" id="modes"><button type="button" data-mode="start">Start hold(s)</button><button type="button" data-mode="finish">Finish hold</button><button type="button">Clear</button></div>
+
  <p id="photo-status" class="hint" role="status"></p>
- <div id="wrap"><img id="photo"><div id="dot"></div></div>
+ <div id="wrap"><img id="photo"></div>
 </div>
 
 <div class="card">
@@ -92,7 +98,9 @@
  <div class="pick"><label class="pickbtn" for="vfile">Upload video</label></div>
  <input type="file" id="vfile" accept="video/*" hidden>
  <p id="v-status" class="hint" role="status"></p>
- <div style="position:relative;display:inline-block;max-width:100%"><img id="vframe" style="max-width:100%;border-radius:8px;display:block"><div id="vdot" style="position:absolute;width:18px;height:18px;border:3px solid #fff;border-radius:50%;background:#e33;transform:translate(-50%,-50%);display:none;pointer-events:none"></div></div>
+ <div class="modes" id="vmodes"><button type="button" data-mode="start">Start hold(s)</button><button type="button" data-mode="finish">Finish hold</button><button type="button">Clear</button></div>
+
+ <div id="vwrap" style="position:relative;display:inline-block;max-width:100%"><img id="vframe" style="max-width:100%;border-radius:8px;display:block"></div>
  <br><button id="vgo" disabled>Upload a video first</button>
  <div id="vout" style="display:none">
   <div id="vkey" style="background:#fff4e5;border-radius:10px;padding:10px;margin:10px 0"></div>
@@ -114,6 +122,40 @@
 
 <script>
 const $=id=>document.getElementById(id);
+// Start / finish taps on a photo or video frame. The first start hold sets the route color;
+// the finish limits the route to holds between them.
+function makeTapper(img, wrap, modeBox, statusEl, onChange){
+  const st={marks:[],mode:'start'};
+  const render=()=>{
+    wrap.querySelectorAll('.mark').forEach(n=>n.remove());
+    for(const m of st.marks){
+      const d=document.createElement('div'); d.className='mark '+m.role; d.textContent=m.role==='start'?'S':'F';
+      d.style.left=(m.x*100)+'%'; d.style.top=(m.y*100)+'%'; wrap.appendChild(d);
+    }
+    modeBox.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===st.mode));
+    const starts=st.marks.filter(m=>m.role==='start').length, fin=st.marks.some(m=>m.role==='finish');
+    if(img.naturalWidth) statusEl.textContent=!starts?'Tap the start hold (both start holds if there are two).'
+      :!fin?(st.mode==='start'?'Tap the second start hold, or press Finish hold and tap the top hold.':'Now tap the finish hold.')
+      :'Ready. Tap again to move a mark, or press Clear.';
+  };
+  img.addEventListener('click',e=>{
+    const r=img.getBoundingClientRect();
+    const p={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height,role:st.mode};
+    if(st.mode==='finish') st.marks=st.marks.filter(m=>m.role!=='finish');
+    else{const s=st.marks.filter(m=>m.role==='start'); if(s.length>=2) st.marks.splice(st.marks.indexOf(s[1]),1);}
+    st.marks.push(p);
+    if(st.mode==='start'&&st.marks.filter(m=>m.role==='start').length>=2) st.mode='finish';
+    render(); onChange();
+  });
+  modeBox.onclick=e=>{const b=e.target.closest('button'); if(!b) return;
+    if(b.dataset.mode) st.mode=b.dataset.mode; else {st.marks=[]; st.mode='start'; onChange();}
+    render();};
+  st.reset=()=>{st.marks=[]; st.mode='start'; render();};
+  st.render=render;
+  st.primary=()=>{const m=st.marks.find(m=>m.role==='start')||st.marks[0]; return m?[m.x,m.y]:null;};
+  render();
+  return st;
+}
 let file=null, tap=null, edits=[], photoUrl=null, roleId=null;
 let busy=false, dirty=false, press=null, revision=0, resultVersion=-1;
 const roleDialog=$('roles');
@@ -151,13 +193,13 @@ function pickPhoto(f){
   photoUrl=URL.createObjectURL(file);
   $('photo-status').textContent='Loading photo…';
   $('photo').onerror=()=>previewFallback(f);
-  $('photo').onload=()=>{$('photo-status').textContent='Now tap a hold on your route.';};
+  $('photo').onload=()=>photoTaps.render();
   $('photo').src=photoUrl;
   $('out').style.display='none';
   tap=null;
   dirty=false;
   edits=[];
-  $('dot').style.display='none';
+  photoTaps.reset();
   updateButtons();
 }
 $('camera').onchange=e=>{pickPhoto(e.target.files[0]); e.target.value='';};
@@ -178,18 +220,16 @@ async function previewFallback(f){
     $('photo').src=photoUrl;
   }catch(err){$('photo-status').textContent="This photo couldn't be opened: "+err.message;}
 }
-$('photo').onclick=e=>{const r=e.target.getBoundingClientRect();
-  tap=[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];
-  Object.assign($('dot').style,{left:(tap[0]*100)+'%',top:(tap[1]*100)+'%',display:'block'});
+const photoTaps=makeTapper($('photo'),$('wrap'),$('modes'),$('photo-status'),()=>{
+  tap=photoTaps.primary();
   revision++;
   $('out').style.display='none';
-  $('photo-status').textContent='Hold picked. Press Analyze (tap again to change it).';
   updateButtons();
-};
+});
 
 function updateButtons(){
   $('go').disabled=busy||!tap;
-  if(!busy) $('go').textContent=!file?'Choose a photo first':!tap?'Tap a hold on the photo first':'Analyze';
+  if(!busy) $('go').textContent=!file?'Choose a photo first':!tap?'Tap your start hold first':'Analyze';
   $('apply').disabled=busy||!dirty||resultVersion!==revision;
 }
 
@@ -323,6 +363,7 @@ async function requestAnalysis(isEdit){
     fd.append('tap_y',tap[1]);
     fd.append('tolerance',$('tol').value);
     fd.append('foot_frac',$('foot').value/100);
+    fd.append('marks',JSON.stringify(photoTaps.marks));
   }
   try{
     const r=await fetch(isEdit?'/api/reanalyze':'/api/analyze',{method:'POST',body:fd});
@@ -356,32 +397,31 @@ let vfile=null, vtap=null, vbusy=false;
 const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function vbuttons(){
   $('vgo').disabled=vbusy||!vfile||!vtap;
-  if(!vbusy) $('vgo').textContent=!vfile?'Upload a video first':!vtap?'Tap a hold on your route first':'Check attempt';
+  if(!vbusy) $('vgo').textContent=!vfile?'Upload a video first':!vtap?'Tap your start hold first':'Check attempt';
 }
 $('vfile').onchange=async e=>{
   const f=e.target.files[0]; e.target.value='';
   if(!f) return;
-  vfile=f; vtap=null; $('vdot').style.display='none'; $('vout').style.display='none';
+  vfile=f; vtap=null; vTaps.reset(); $('vout').style.display='none';
   $('v-status').textContent='Finding a steady view of the wall…'; vbuttons();
   try{
     const fd=new FormData(); fd.append('video',f);
     const r=await fetch('/api/attempt/frame',{method:'POST',body:fd});
     if(!r.ok) throw Error((await r.json()).detail||'unreadable video');
     $('vframe').src=URL.createObjectURL(await r.blob());
-    $('v-status').textContent='Tap a hold on your route.';
+    $('vframe').onload=()=>vTaps.render();
   }catch(err){vfile=null;$('v-status').textContent="This video couldn't be opened: "+err.message;}
   vbuttons();
 };
-$('vframe').onclick=e=>{const r=e.target.getBoundingClientRect();
-  vtap=[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];
-  Object.assign($('vdot').style,{left:(vtap[0]*100)+'%',top:(vtap[1]*100)+'%',display:'block'});
-  $('v-status').textContent='Hold picked. Press Check attempt.'; vbuttons();
-};
+const vTaps=makeTapper($('vframe'),$('vwrap'),$('vmodes'),$('v-status'),()=>{
+  vtap=vTaps.primary(); $('vout').style.display='none'; vbuttons();
+});
 $('vgo').onclick=async()=>{
   if(vbusy||!vfile||!vtap) return;
   vbusy=true; vbuttons(); $('vgo').textContent='Watching your attempt… (can take a minute)';
   const fd=new FormData();
   fd.append('video',vfile); fd.append('tap_x',vtap[0]); fd.append('tap_y',vtap[1]);
+  fd.append('marks',JSON.stringify(vTaps.marks));
   fd.append('wall_angle',$('angle').value); fd.append('height_cm',$('height').value);
   fd.append('ape_cm',$('ape').value); fd.append('route_height_m',$('rh').value||0);
   try{

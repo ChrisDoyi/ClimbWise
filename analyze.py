@@ -591,7 +591,14 @@ def working_image(img_bgr: np.ndarray, max_side: int = 1400) -> np.ndarray:
 def analyze(img_bgr: np.ndarray, tap: tuple[int, int], wall_angle: float = 0.0,
             climber_height_cm: float = 175.0, ape_index_cm: float = 0.0,
             route_height_m: float = 0.0, tolerance: float = 1.0,
-            foot_rows_frac: float = 0.0) -> dict:
+            foot_rows_frac: float = 0.0,
+            marks: list[tuple[int, int, str]] | None = None) -> dict:
+    """`marks`: optional extra taps (x px, y px, "start" | "finish") in the original image.
+
+    Tapped holds get that role and are always kept. With a finish tap, the route is also
+    limited to holds near the line from the start hold(s) to the finish, so another
+    same-color route elsewhere on the wall is left out.
+    """
     # Downscale big phone photos for speed; report coords in the working image.
     original_h, original_w = img_bgr.shape[:2]
     img_bgr = working_image(img_bgr, MAX_PHOTO_SIDE)
@@ -604,13 +611,18 @@ def analyze(img_bgr: np.ndarray, tap: tuple[int, int], wall_angle: float = 0.0,
         contours = find_holds(segment_route(img_bgr, tap, tolerance))
     else:
         contours = select_route(img_bgr, detected, tap, tolerance)
+    roles: dict[int, str] = {}
+    if marks:
+        scaled = [(min(width - 1, max(0, x * width // original_w)),
+                   min(height - 1, max(0, y * height // original_h)), role) for x, y, role in marks]
+        contours, roles = apply_marks(contours, detected or [], scaled)
     # Route IDs keep their legacy numbering. Other detected instances follow them.
     selected = {id(contour) for contour in contours}
     candidates = sorted(contours, key=_centroid_y, reverse=True)
     candidates.extend(c for c in (detected or []) if id(c) not in selected)
     edits = [
         {"id": idx, "polygon": contour.reshape(-1, 2).tolist(),
-         "role": "hand", "included": id(contour) in selected}
+         "role": roles.get(id(contour), "hand"), "included": id(contour) in selected}
         for idx, contour in enumerate(candidates, 1)
     ]
     result = _analyze_edits(
@@ -619,6 +631,62 @@ def analyze(img_bgr: np.ndarray, tap: tuple[int, int], wall_angle: float = 0.0,
     )
     result["detector"] = "color" if detected is None else "yolo"
     return result
+
+
+def _centroid(contour: np.ndarray) -> np.ndarray:
+    m = cv2.moments(contour)
+    if m["m00"] == 0:
+        return contour.reshape(-1, 2).mean(axis=0).astype(float)
+    return np.array([m["m10"] / m["m00"], m["m01"] / m["m00"]])
+
+
+def _hold_under(point, pools: list[list[np.ndarray]]) -> np.ndarray | None:
+    """The hold containing `point` (route holds first), else the nearest one within 25 px."""
+    for pool in pools:
+        inside = [c for c in pool if cv2.pointPolygonTest(c, point, False) >= 0]
+        if inside:
+            return min(inside, key=cv2.contourArea)
+    near = [(-cv2.pointPolygonTest(c, point, True), i, c) for pool in pools for i, c in enumerate(pool)]
+    near = [t for t in near if t[0] <= 25]
+    return min(near, key=lambda t: t[:2])[2] if near else None
+
+
+def apply_marks(contours: list, detected: list, marks: list[tuple[int, int, str]]):
+    """Keep the tapped start/finish holds, and with a finish, only holds along the route.
+
+    Returns (route contours, {id(contour): role}).
+    """
+    route = list(contours)
+    roles: dict[int, str] = {}
+    anchors: dict[str, list[np.ndarray]] = {"start": [], "finish": []}
+    for x, y, role in marks:
+        hold = _hold_under((float(x), float(y)), [route, detected])
+        if hold is None:
+            continue
+        if all(hold is not c for c in route):
+            route.append(hold)
+        roles[id(hold)] = role
+        anchors[role].append(_centroid(hold))
+    if not (anchors["start"] and anchors["finish"]):
+        return route, roles
+    # Corridor around the start -> finish line: wide enough for side holds and feet below
+    # the start, narrow enough to drop a same-color route a few metres away.
+    a, b = np.mean(anchors["start"], axis=0), np.mean(anchors["finish"], axis=0)
+    seg = b - a
+    length = float(np.hypot(*seg)) or 1.0
+    size = float(np.median([np.sqrt(cv2.contourArea(c)) for c in route]))
+    half_width = 0.35 * length + 1.5 * size
+    kept = []
+    for c in route:
+        if id(c) in roles:
+            kept.append(c)
+            continue
+        p = _centroid(c) - a
+        t = float(np.dot(p, seg)) / length ** 2
+        side = abs(float(seg[0] * p[1] - seg[1] * p[0])) / length
+        if -0.6 <= t <= 1.1 and side <= half_width:
+            kept.append(c)
+    return kept, roles
 
 
 def _centroid_y(contour: np.ndarray) -> float:
@@ -704,8 +772,10 @@ def _analyze_edits(img: np.ndarray, edits: list[dict], wall_angle: float, wingsp
                         hold.role = "foot"
             infer_footholds(holds, px_per_cm)
             hands = [hold for hold in holds if hold.role != "foot"] or holds
-            hands[0].role = "start"
-            hands[-1].role = "finish"
+            if not any(h.role == "start" for h in holds):   # tapped start/finish win
+                hands[0].role = "start"
+            if not any(h.role == "finish" for h in holds):
+                hands[-1].role = "finish"
         route_cx = float(np.median([h.x for h in holds]))
         for hold in holds:
             pull_direction(hold, route_cx, wall_angle)

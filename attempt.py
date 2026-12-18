@@ -522,12 +522,14 @@ def reference_view(video_path: str):
 
 def check_attempt(video_path: str, tap: tuple[float, float], wall_angle: float = 0.0,
                   climber_height_cm: float = 175.0, ape_index_cm: float = 0.0,
-                  route_height_m: float = 0.0, pose_fn=run_pose) -> dict:
-    """tap is (x, y) in 0..1 on the image returned by reference_view (/api/attempt/frame)."""
+                  route_height_m: float = 0.0, pose_fn=run_pose,
+                  marks: list[tuple[float, float, str]] | None = None) -> dict:
+    """tap and marks are in 0..1 on the image returned by reference_view (/api/attempt/frame)."""
     frames, times, homs, bg = reference_view(video_path)
     h, w = bg.shape[:2]
+    px_marks = [(int(x * w), int(y * h), role) for x, y, role in marks] if marks else None
     route = analyze(bg, (int(tap[0] * w), int(tap[1] * h)), wall_angle, climber_height_cm,
-                    ape_index_cm, route_height_m)
+                    ape_index_cm, route_height_m, marks=px_marks)
     holds, moves, ppc = route["holds"], route["moves"], route["px_per_cm"]
     if not holds:
         raise ValueError(route.get("warning") or "No route found at that tap.")

@@ -328,3 +328,36 @@ def test_steep_foot_outside_hands_suggests_heel_hook():
              _h(4, 600, 920, 5, "foot")]             # beside the hands, outside them
     (move,) = build_moves(holds, 1.0, 175.0, 40.0)
     assert "heel hook" in move.hint and "foothold 4" in move.hint
+
+
+def two_green_routes():
+    img = np.full((1200, 900, 3), (200, 215, 225), np.uint8)
+    for x in (650, 150):   # same color, two routes side by side
+        for y in (1050, 850, 650, 450, 250):
+            cv2.ellipse(img, (x + (y % 400) // 8, y), (40, 28), 0, 0, 360, (60, 170, 40), -1)
+    return img
+
+
+def test_start_and_finish_taps_pick_one_route(monkeypatch, tmp_path):
+    monkeypatch.setenv("CLIMB_DETECTOR_WEIGHTS", str(tmp_path / "missing.pt"))
+    img = two_green_routes()
+    start, finish = (650 + 1050 % 400 // 8, 1050), (650 + 250 % 400 // 8, 250)
+    plain = pipeline.analyze(img, start)
+    assert len(plain["holds"]) == 10   # color alone takes both routes
+    marked = pipeline.analyze(img, start, marks=[(*start, "start"), (*finish, "finish")])
+    assert len(marked["holds"]) == 5 and all(h.x > 400 for h in marked["holds"])
+    roles = {round(h.y): h.role for h in marked["holds"]}
+    assert roles[1050] == "start" and roles[250] == "finish"
+
+
+def test_marks_reach_the_api(client, monkeypatch, tmp_path):
+    monkeypatch.setenv("CLIMB_DETECTOR_WEIGHTS", str(tmp_path / "missing.pt"))
+    ok, jpg = cv2.imencode(".png", two_green_routes())
+    marks = json.dumps([{"x": 681 / 900, "y": 1050 / 1200, "role": "start"},
+                        {"x": 681 / 900, "y": 250 / 1200, "role": "finish"}])
+    r = client.post("/api/analyze", files={"image": ("w.png", jpg.tobytes(), "image/png")},
+                    data={"tap_x": 681 / 900, "tap_y": 1050 / 1200, "marks": marks})
+    assert r.status_code == 200 and len(r.json()["holds"]) == 5
+    bad = client.post("/api/analyze", files={"image": ("w.png", jpg.tobytes(), "image/png")},
+                      data={"tap_x": 0.5, "tap_y": 0.5, "marks": '[{"x":2,"y":0,"role":"start"}]'})
+    assert bad.status_code == 422

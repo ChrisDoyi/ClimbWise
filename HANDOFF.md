@@ -124,3 +124,8 @@ Each entry records who, date, what changed, how to run, and what's next.
 - Photo analysis and reanalysis work at up to 1600 px. The API supplies original-photo coordinates alongside the working-size edit polygons so overlays stay aligned and callers can locate holds on the full-size source.
 - `POST /api/analyze` reports `timing_ms`. On the Mac, a 12.4 MP painted-wall JPEG took a median 160 ms in color mode, versus 103 ms for the 1600 px JPEG. TESTING.md has the method and measurements.
 - `python -m pytest -q` passed all 32 tests, including equal route and grade on a 4000 × 3000 fixture and its lossless 1600 × 1200 resize, plus edit round-trip. Next: Q6.
+
+## Claude, 2026-12-18 — Start and finish taps (Chris's idea)
+- Chris's attempt clip picked up a second green route on the far left. Now the user taps the start hold(s) and the finish hold (photo and video cards: "Start hold(s) / Finish hold / Clear" buttons, S/F markers).
+- API: optional `marks` form field on /api/analyze and /api/attempt: JSON [{x,y in 0..1, role: start|finish}], max 4. `analyze(..., marks=[(x_px, y_px, role)])` -> `apply_marks()`: tapped holds always kept with that role; with a finish, only holds within a corridor around the start->finish line (half width 0.35 x line length + 1.5 x median hold size, from 0.6 x length below the start to just past the finish). Auto start/finish roles only apply when none were tapped.
+- Also: attempt check reads a steady mid-clip frame (not frame 0), unexpected server errors come back as JSON, pose model download uses certifi (`python download_pose_model.py`). 37 tests pass.
