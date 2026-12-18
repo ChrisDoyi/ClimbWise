@@ -386,7 +386,8 @@ $('vgo').onclick=async()=>{
   fd.append('ape_cm',$('ape').value); fd.append('route_height_m',$('rh').value||0);
   try{
     const r=await fetch('/api/attempt',{method:'POST',body:fd});
-    const d=await r.json();
+    const text=await r.text();
+    let d; try{d=JSON.parse(text);}catch{throw Error(`server error ${r.status}: ${text.slice(0,200)}`);}
     if(!r.ok) throw Error(typeof d.detail==='string'?d.detail:'Check the video and settings.');
     const v=d.verdict, k=v.key_mistake;
     $('vkey').innerHTML=k?`<b>Key thing to fix: ${esc(k.title)}</b>${k.t!=null?` <span class="muted">(around ${k.t.toFixed(1)} s)</span>`:''}<br>${esc(k.detail)}<br><br><b>Drill:</b> ${esc(k.drill)}`

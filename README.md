@@ -77,6 +77,8 @@ Open http://localhost:8000 (or your computer's IP on the same Wi-Fi from a phone
 Put the trained detector at `models/holds.pt` (not committed: large, and trained on a
 CC BY-NC-SA dataset) or retrain with `download_detector_data.py` + `train_detector.py`.
 
+Video attempt check: the pose model downloads on first use, or run `python download_pose_model.py`.
+
 Tests: `pip install -r requirements-dev.txt && python -m pytest -q`
 
 ### Use on your phone

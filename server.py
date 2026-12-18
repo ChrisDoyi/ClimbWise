@@ -6,6 +6,7 @@ Then open http://<your-computer-ip>:8000 on your phone (same Wi-Fi).
 from __future__ import annotations
 
 import base64
+import logging
 from dataclasses import asdict
 from time import perf_counter
 from typing import Annotated, Literal
@@ -13,7 +14,7 @@ from typing import Annotated, Literal
 import cv2
 import numpy as np
 from fastapi import FastAPI, File, Form, UploadFile, HTTPException
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
@@ -21,6 +22,17 @@ import attempt
 from analyze import MAX_PHOTO_SIDE, analyze, reanalyze, to_json
 
 app = FastAPI(title="Climb Analyzer")
+log = logging.getLogger("climb")
+
+
+@app.exception_handler(Exception)
+async def unexpected_error(request, exc):
+    """Unexpected errors come back as JSON with the reason, so the UI can show it."""
+    log.exception("Unhandled error on %s", request.url.path)
+    return JSONResponse(status_code=500, content={
+        "detail": f"Server error: {type(exc).__name__}: {exc}"[:300] + " (full details in the server terminal)"})
+
+
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 

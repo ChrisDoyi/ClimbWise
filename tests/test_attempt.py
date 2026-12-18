@@ -207,3 +207,26 @@ def test_reference_view_skips_setup_frames(wall_video):
     floor = [h for h, t in zip(homs, times) if t < 15 / 20]          # the first 15 of 20 fps
     assert floor and all(h == attempt.FAILED for h in floor)        # floor frames left out
     assert not any(isinstance(h, str) for h, t in zip(homs, times) if t >= 15 / 20)
+
+
+def test_unexpected_errors_come_back_as_json(wall_video, monkeypatch):
+    from server import app
+
+    def boom(*a, **k):
+        raise KeyError("oops")
+    monkeypatch.setattr(attempt, "check_attempt", boom)
+    with TestClient(app, raise_server_exceptions=False) as client:
+        r = client.post("/api/attempt", files={"video": ("a.mp4", wall_video.read_bytes(), "video/mp4")},
+                        data={"tap_x": 0.5, "tap_y": 0.9})
+    assert r.status_code == 500 and "KeyError" in r.json()["detail"]
+
+
+def test_pose_model_download_failure_is_explained(tmp_path, monkeypatch):
+    monkeypatch.setattr(attempt, "POSE_MODEL", tmp_path / "pose.task")
+
+    def offline(*a, **k):
+        raise OSError("certificate verify failed")
+    monkeypatch.setattr(attempt.urllib.request, "urlopen", offline)
+    with pytest.raises(RuntimeError, match="download_pose_model.py"):
+        attempt.ensure_pose_model()
+    assert not (tmp_path / "pose.task").exists()

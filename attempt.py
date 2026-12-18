@@ -216,7 +216,22 @@ def ensure_pose_model() -> Path:
     if not POSE_MODEL.exists():
         POSE_MODEL.parent.mkdir(parents=True, exist_ok=True)
         tmp = POSE_MODEL.with_suffix(".part")
-        urllib.request.urlretrieve(POSE_MODEL_URL, tmp)   # Google-hosted, Apache 2.0
+        # Google-hosted, Apache 2.0. Use certifi's CA list: python.org builds on macOS often
+        # have no system certificates and fail with CERTIFICATE_VERIFY_FAILED.
+        import ssl
+        try:
+            import certifi
+            ctx = ssl.create_default_context(cafile=certifi.where())
+        except ImportError:
+            ctx = ssl.create_default_context()
+        try:
+            with urllib.request.urlopen(POSE_MODEL_URL, context=ctx, timeout=60) as r, open(tmp, "wb") as out:
+                out.write(r.read())
+        except OSError as exc:
+            tmp.unlink(missing_ok=True)
+            raise RuntimeError(
+                f"Couldn't download the pose model ({exc}). Run: python download_pose_model.py, "
+                f"or save {POSE_MODEL_URL} as {POSE_MODEL}") from exc
         tmp.replace(POSE_MODEL)
     return POSE_MODEL
 
@@ -228,7 +243,7 @@ def run_pose(frames: list[np.ndarray], times: list[float],
         import mediapipe as mp
         from mediapipe.tasks.python import BaseOptions, vision
     except ImportError as exc:
-        raise RuntimeError("Video mode needs MediaPipe: pip install mediapipe") from exc
+        raise RuntimeError("Video mode needs MediaPipe: pip install -r requirements.txt") from exc
     opts = vision.PoseLandmarkerOptions(
         base_options=BaseOptions(model_asset_path=str(ensure_pose_model())),
         running_mode=vision.RunningMode.VIDEO, num_poses=1,
