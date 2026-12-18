@@ -256,3 +256,31 @@ def test_tap_on_a_start_tag_picks_the_hold_beside_it(monkeypatch, tmp_path):
     res = pipeline.analyze(img, (521, 996), marks=[(521, 996, "start"), (450, 250, "finish")])
     start = [h for h in res["holds"] if h.role == "start"]
     assert len(start) == 1 and abs(start[0].x - 450) < 5 and abs(start[0].y - 1000) < 5
+
+
+def test_per_move_facts_and_comparison():
+    fall = verdict(climb(fidget=True, top=False))
+    send = verdict(climb())
+    pm = {m["move"]: m for m in fall["per_move"]}
+    assert pm[1]["reached"] and pm[1]["seconds"] == 1.5
+    assert pm[2]["foot_replacements"] == 0 and not pm[3]["reached"]
+    fidget_moves = verdict(climb(fidget=True))["per_move"]
+    assert sum(m["foot_replacements"] for m in fidget_moves if m["reached"]) == 2
+    cmp = attempt.compare_attempts(fall, send)
+    assert cmp["topped"] == [False, True]
+    assert cmp["biggest_difference"].startswith("Move 3: you got it this time")
+
+
+def test_compare_endpoint_tolerates_junk():
+    from server import app
+    with TestClient(app) as client:
+        ok = client.post("/api/compare", json={"before": {"per_move": [{"move": 1, "seconds": "x"}, 5]},
+                                               "after": {"per_move": []}})
+        bad = client.post("/api/compare", json={"before": 3})
+    assert ok.status_code == 200 and bad.status_code == 422
+
+
+def test_move_status_skipped_vs_came_off():
+    v = verdict(climb(top=False))
+    status = [m["status"] for m in v["per_move"]]
+    assert status == ["done", "done", "came off"]

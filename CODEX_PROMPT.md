@@ -84,7 +84,8 @@ This replaces the Round 2 list above. Chris wants Codex busy at all times, so Cl
 6. Don't edit analyze.py's grade/moves/pull-direction code, scale.py or eval/eval_moonboard.py (Claude owns them).
    If you need a change there, ask in NOTES_FOR_CLAUDE.md.
 
-Goal: the app should be **consistent and resume-ready**, not perfect. Prefer reliability, tests and docs over new features.
+Goal: the app should be **consistent and resume-ready**, not perfect. Direction (Chris, 2026-12-18): a **video attempt coach**. The climber
+marks the route (taps), the app measures the attempt and tracks progress. Photo beta is a rough first look, not the main feature. Prefer reliability, tests and docs over new features.
 
 - [x] **Q1. GitHub Actions CI.** Add `.github/workflows/tests.yml`: Ubuntu, Python 3.11, install requirements.txt + requirements-dev.txt,
       run `pytest -q` on push and PR. Tests must pass without models/holds.pt (skip detector-only tests if the weights are missing).
@@ -107,6 +108,21 @@ Goal: the app should be **consistent and resume-ready**, not perfect. Prefer rel
       up-left, up-right; the hold then gets that arrow and label "pull <dir> (your setting)". UI: in the Holds table add a direction
       dropdown per hold ("guess" by default) that sets edits[i].pull_override and enables Recalculate. Label arrows/hold types "guess".
       Done when changing a dropdown + Recalculate redraws that arrow (check in a browser) and a test covers the JSON round trip.
+- [ ] **Q13. Attempt history + progress (new direction, 2026-12-18).** The app is now a video attempt coach: the climber taps the
+      route, the app measures the attempt. /api/attempt returns `verdict.per_move` (move, hold, status, seconds, foot_replacements,
+      hips_outside_frac) and /api/compare compares two verdicts. Add a "My attempts" panel (localStorage, no server change): save each
+      attempt (date, problem name typed by the user, thumbnail of `annotated`, verdict). Group by problem; show a small progress list
+      per problem (reached, climbing time, foot re-placements per attempt, "Sent" when topped) and let the user pick any two attempts
+      to compare via /api/compare (the card already has a "compare with previous" button: replace it). Done when two saved attempts
+      of one problem can be compared from the panel after a page reload (check in a browser).
+- [ ] **Q15. Attempt timeline UI.** In the "Check my attempt" card, show the uploaded video (`<video controls>` from an object URL) above
+      the results, and under it a timeline bar with one colored tick per contact (`contacts` in the JSON: limb, hold, t0, t1).
+      Tapping the key mistake's time or a row of the hand-sequence table seeks the video there. UI only, vanilla JS.
+- [ ] **Q14. Attempt eval set.** Claude added video attempt checks (`attempt.py`, `/api/attempt`). Create `eval/attempts/README.md` and
+      `eval/eval_attempts.py`: each folder `eval/attempts/<name>/` has `clip.mp4` (gitignored if over 20 MB) and `attempt.json`
+      {tap:[x,y] in 0..1 on the first frame, wall_angle, topped: bool, hand_sequence: [hold ids in order], notes}. The script runs
+      `attempt.check_attempt` and reports topped accuracy and hand-sequence match (edit distance) per clip, and saves the overlay.
+      Test it with a fake pose function like tests/test_attempt.py. Done when `python eval/eval_attempts.py` runs on an empty and a one-clip folder.
 - [ ] **Q6. Save / share result.** Add a "Save image" button (downloads the annotated JPEG) and "Copy summary" (grade, holds, moves
       as plain text) to static/index.html. Mobile-first, vanilla JS. No server change needed.
 - [ ] **Q7. Route test set + evaluator** (was Round 2 task 1): `eval/routes/<name>/photo.jpg + route.json`
@@ -122,17 +138,7 @@ Goal: the app should be **consistent and resume-ready**, not perfect. Prefer rel
 - [ ] **Q11. Technique library.** Every technique word in the moves table (flag, drop knee, high step, deadpoint / dyno, cross-through,
       match, static, weight shift, toe hook) becomes tappable and opens a short popup: a 2-line explanation and one drill to practise it.
       Put the text in static/techniques.json so it's easy to edit. Write it in your own words.
-- [ ] **Q13. Project log.** A "My projects" panel in the UI using localStorage: save the analyzed photo thumbnail, grade, date,
-      attempt count (+1 button), notes, and a "Sent!" date. No server change.
 
-- [ ] **Q14. Attempt eval set.** Claude added video attempt checks (`attempt.py`, `/api/attempt`). Create `eval/attempts/README.md` and
-      `eval/eval_attempts.py`: each folder `eval/attempts/<name>/` has `clip.mp4` (gitignored if over 20 MB) and `attempt.json`
-      {tap:[x,y] in 0..1 on the first frame, wall_angle, topped: bool, hand_sequence: [hold ids in order], notes}. The script runs
-      `attempt.check_attempt` and reports topped accuracy and hand-sequence match (edit distance) per clip, and saves the overlay.
-      Test it with a fake pose function like tests/test_attempt.py. Done when `python eval/eval_attempts.py` runs on an empty and a one-clip folder.
-- [ ] **Q15. Attempt timeline UI.** In the "Check my attempt" card, show the uploaded video (`<video controls>` from an object URL) above
-      the results, and under it a timeline bar with one colored tick per contact (`contacts` in the JSON: limb, hold, t0, t1).
-      Tapping the key mistake's time or a row of the hand-sequence table seeks the video there. UI only, vanilla JS.
 - [ ] **Q16. Pose model download + Docker deps.** Add `download_pose_model.py` (calls `attempt.ensure_pose_model()`), mention it in README
       "Run it", and in the Dockerfile (Q8) install `libegl1 libgles2 libgl1` so MediaPipe loads. Add a test that `ensure_pose_model` doesn't
       download when the file exists (monkeypatch urlretrieve).

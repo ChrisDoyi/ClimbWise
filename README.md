@@ -2,9 +2,15 @@
 
 [![Tests](https://github.com/ChrisDoyi/climbing-analyzer/actions/workflows/tests.yml/badge.svg?branch=master)](https://github.com/ChrisDoyi/climbing-analyzer/actions/workflows/tests.yml)
 
-Photograph a bouldering route, tap one hold, and get the route's holds outlined, a
-force-direction arrow on every hold, a hand-by-hand move sequence with body-position
-cues (flag, drop knee, cross-through, high step, deadpoint), and a V-grade estimate.
+A video coach for bouldering attempts. Film your attempt, tap the route's start and
+finish, and the app measures what you did: which holds each hand used, how long each
+move took, foot re-placements (quiet feet), hips over feet, straight arms, and where you
+came off. You get one key thing to fix plus a drill, and you can compare two attempts
+move by move (your fall vs your send).
+
+The climber marks the route and the app does the measuring. A photo of a wall can't show
+hidden incuts or friction, so the photo mode (holds, pull-direction guesses,
+hand-by-hand beta, V-grade estimate) is a rough first look, and every guess can be edited.
 
 <p>
 <img src="docs/result-top.jpg" width="300" alt="Detected route with pull-direction arrows and grade">

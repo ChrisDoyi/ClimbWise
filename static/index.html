@@ -108,6 +108,13 @@
   <p class="muted" id="vstats"></p>
   <img id="vresult" style="max-width:100%;border-radius:8px" alt="Route with the holds you used">
   <p class="muted">Dots show what you used: blue = left hand, orange = right hand, cyan = left foot, yellow = right foot.</p>
+  <h3>Move by move</h3>
+  <table id="vmoves"></table>
+  <div id="vcompare-box" style="margin-top:12px">
+   <button type="button" id="vcompare" class="small" hidden></button>
+   <div id="vcompare-out" style="background:#eef4ff;border-radius:10px;padding:10px;margin-top:8px" hidden></div>
+  </div>
+  <h3>Holds you used</h3>
   <table id="vseq"></table>
  </div>
 </div>
@@ -440,8 +447,35 @@ $('vgo').onclick=async()=>{
     $('vresult').src=d.annotated;
     $('vseq').innerHTML='<tr><th>Time</th><th>Hold</th><th>Hand</th></tr>'+v.hand_sequence.map(u=>
       `<tr><td>${u.t.toFixed(1)} s</td><td>${u.hold}</td><td>${u.hand}${v.beta_hand_swaps.includes(u.hold)?' <span class="muted">(beta says other hand)</span>':''}</td></tr>`).join('');
+    const pct=x=>x==null?'–':Math.round(x*100)+'%';
+    $('vmoves').innerHTML='<tr><th>Move</th><th>To hold</th><th>Time</th><th>Foot re-placements</th><th>Hips outside feet</th></tr>'+
+      v.per_move.map(m=>`<tr><td>${m.move}</td><td>${m.hold}</td><td>${m.reached?(m.seconds!=null?m.seconds.toFixed(1)+' s':'✓'):m.status==='came off'?'<b>came off</b>':esc(m.status)}</td><td>${m.foot_replacements??'–'}</td><td>${pct(m.hips_outside_frac)}</td></tr>`).join('');
+    showCompare(v);
     $('vout').style.display='block'; $('v-status').textContent='';
   }catch(err){$('v-status').textContent='Attempt check failed: '+err.message;}
   finally{vbusy=false; vbuttons();}
 };
+
+// Compare with the previous attempt (kept in this browser). Moves are numbered along the route,
+// so use the same start and finish taps on the same problem.
+function showCompare(v){
+  let prev=null; try{prev=JSON.parse(localStorage.getItem('lastAttempt')||'null');}catch{}
+  localStorage.setItem('lastAttempt',JSON.stringify({when:new Date().toISOString(),verdict:v}));
+  const btn=$('vcompare'); $('vcompare-out').hidden=true;
+  if(!prev||!prev.verdict){btn.hidden=true;return;}
+  btn.hidden=false;
+  btn.textContent='Compare with my previous attempt ('+new Date(prev.when).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+')';
+  btn.onclick=async()=>{
+    try{
+      const r=await fetch('/api/compare',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({before:prev.verdict,after:v})});
+      const c=await r.json(); if(!r.ok) throw Error(c.detail||'compare failed');
+      const both=(a,f=x=>x)=>`${f(a[0])} → ${f(a[1])}`;
+      $('vcompare-out').innerHTML=`<b>Biggest difference:</b> ${esc(c.biggest_difference)}<br>`+
+        `<span class="muted">Reached ${both(c.reached,esc)} · foot re-placements ${both(c.foot_readjustments)} · climbing time ${both(c.climb_seconds,x=>x+' s')}</span>`+
+        (c.differences.length>1?'<ul>'+c.differences.slice(1).map(d=>'<li>'+esc(d)+'</li>').join('')+'</ul>':'');
+      $('vcompare-out').hidden=false;
+    }catch(err){$('vcompare-out').textContent='Compare failed: '+err.message; $('vcompare-out').hidden=false;}
+  };
+}
 </script></body></html>

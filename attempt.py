@@ -484,6 +484,110 @@ def judge(frames: list[Frame], contacts: list[Contact], holds: list[Hold], moves
         "key_mistake": asdict(key) if key else None,
         "went_well": good,
         "all_findings": [asdict(f) for f in sorted(findings, key=lambda f: -f.severity)],
+        "per_move": per_move(frames, contacts, holds),
+    }
+
+
+def _replacements(contacts: list[Contact], t0: float, t1: float) -> int:
+    n = 0
+    for limb in ("left_foot", "right_foot"):
+        seq = [c for c in contacts if c.limb == limb]
+        n += sum(1 for a, b in zip(seq, seq[1:])
+                 if b.hold == a.hold and b.t0 - a.t1 <= 2.0 and t0 < b.t0 <= t1)
+    return n
+
+
+def per_move(frames: list[Frame], contacts: list[Contact], holds: list[Hold]) -> list[dict]:
+    """Measured facts for each move (= reaching the next hand hold in route order).
+
+    Moves are numbered along the route, so two attempts on the same problem line up
+    move by move (see compare_attempts).
+    """
+    hands = order_hand_holds(holds)
+    starts = [h for h in hands if h.role == "start"] or hands[:1]
+    first_touch: dict[int, float] = {}
+    for c in sorted((c for c in contacts if c.limb.endswith("hand")), key=lambda c: c.t0):
+        first_touch.setdefault(c.hold, c.t0)
+    start_ts = [first_touch[h.id] for h in starts if h.id in first_touch]
+    t_prev = max(start_ts) if start_ts else (frames[0].t if frames else 0.0)
+    out = []
+    for k, h in enumerate(hands[len(starts):], 1):
+        t = first_touch.get(h.id)
+        row = {"move": k, "hold": h.id, "reached": t is not None, "t": t, "seconds": None,
+               "foot_replacements": None, "foot_placements": None, "hips_outside_frac": None,
+               "elbow_deg": None}
+        if t is not None and t >= t_prev:
+            window = [f for f in frames if t_prev < f.t <= t]
+            hips = hips_outside_feet(static_frames(window, contacts, need_feet=2))
+            elbows = elbow_angles(static_frames(window, contacts, need_feet=1))
+            row.update(
+                seconds=round(t - t_prev, 1),
+                foot_replacements=_replacements(contacts, t_prev, t),
+                foot_placements=sum(1 for c in contacts if c.limb.endswith("foot") and t_prev < c.t0 <= t),
+                hips_outside_frac=round(float(np.mean([d > 0.35 for d in hips])), 2) if len(hips) >= 3 else None,
+                elbow_deg=round(float(np.median(elbows))) if len(elbows) >= 3 else None)
+            t_prev = t
+        out.append(row)
+    # Unreached moves below the high point were skipped; the first one above it is where
+    # the climber came off (unless they topped).
+    high = max((i for i, r in enumerate(out) if r["reached"]), default=-1)
+    for i, r in enumerate(out):
+        r["status"] = ("done" if r["reached"] else "skipped" if i < high
+                       else "came off" if i == high + 1 else "not reached")
+    return out
+
+
+def compare_attempts(a: dict, b: dict) -> dict:
+    """Compare two verdicts (e.g. a fall and a send) move by move.
+
+    `a` is the earlier/reference attempt, `b` the newer one. Returns per-move deltas and
+    the single biggest difference in plain words.
+    """
+    rows, notes = [], []
+    def clean(v: dict) -> dict:   # verdicts come back from the browser: keep only sane rows
+        out = {}
+        for m in v.get("per_move") or []:
+            if isinstance(m, dict) and isinstance(m.get("move"), int) and 0 < m["move"] < 200:
+                out[m["move"]] = {k: (m.get(k) if isinstance(m.get(k), (int, float)) else None)
+                                  for k in ("seconds", "foot_replacements", "hips_outside_frac", "elbow_deg")}
+                out[m["move"]]["reached"] = m.get("reached") is True
+        return out
+    moves_a, moves_b = clean(a), clean(b)
+    for k in sorted(set(moves_a) | set(moves_b)):
+        ma, mb = moves_a.get(k, {}), moves_b.get(k, {})
+        row = {"move": k, "reached": [bool(ma.get("reached")), bool(mb.get("reached"))]}
+        if not (ma.get("reached") or mb.get("reached")):
+            continue   # neither attempt got here
+        for key in ("seconds", "foot_replacements", "hips_outside_frac", "elbow_deg"):
+            row[key] = [ma.get(key), mb.get(key)]
+        rows.append(row)
+        if row["reached"] == [False, True]:
+            notes.append((3.0, k, f"Move {k}: you got it this time and came off there before."))
+        elif row["reached"] == [True, False]:
+            notes.append((2.5, k, f"Move {k}: you came off here this time but did it before."))
+        sa, sb = row["seconds"]
+        if sa is not None and sb is not None and abs(sa - sb) >= 1.5:
+            faster = sb < sa
+            notes.append((min(abs(sa - sb) / 3, 2.0), k,
+                          f"Move {k}: {abs(sa - sb):.1f} s {'faster' if faster else 'slower'} ({sa:.1f} -> {sb:.1f} s)."))
+        fa, fb = row["foot_replacements"]
+        if fa is not None and fb is not None and fa != fb:
+            notes.append((0.8 * abs(fa - fb), k,
+                          f"Move {k}: foot re-placements {fa} -> {fb}" + (" (quieter feet)." if fb < fa else ".")))
+        ha, hb = row["hips_outside_frac"]
+        if ha is not None and hb is not None and abs(ha - hb) >= 0.3:
+            notes.append((abs(ha - hb) * 2, k,
+                          f"Move {k}: hips outside your feet {ha:.0%} -> {hb:.0%} of the time."))
+    notes.sort(key=lambda n: -n[0])
+    total = [sum(m["seconds"] or 0 for m in moves.values()) for moves in (moves_a, moves_b)]
+    return {
+        "moves": rows,
+        "topped": [bool(a.get("topped")), bool(b.get("topped"))],
+        "reached": [a.get("reached"), b.get("reached")],
+        "foot_readjustments": [a.get("foot_readjustments"), b.get("foot_readjustments")],
+        "climb_seconds": [round(total[0], 1), round(total[1], 1)],
+        "biggest_difference": notes[0][2] if notes else "The two attempts look about the same, move by move.",
+        "differences": [n[2] for n in notes[:5]],
     }
 
 

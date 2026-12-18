@@ -195,6 +195,15 @@ def parse_marks(raw: str, w: int, h: int, scaled: bool = True):
     return [(m.x, m.y, m.role) for m in marks]
 
 
+@app.post("/api/compare")
+def api_compare(payload: dict):
+    """Compare two attempt verdicts move by move: {"before": verdict, "after": verdict}."""
+    before, after = payload.get("before"), payload.get("after")
+    if not isinstance(before, dict) or not isinstance(after, dict):
+        raise HTTPException(422, 'Send {"before": <verdict>, "after": <verdict>} from /api/attempt')
+    return attempt.compare_attempts(before, after)
+
+
 def validate_wingspan(height_cm: float, ape_cm: float):
     if not 0 < height_cm + ape_cm < float("inf"):
         raise HTTPException(422, "Wingspan must be positive and finite")
