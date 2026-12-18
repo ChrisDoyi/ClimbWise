@@ -395,3 +395,21 @@ def test_stray_same_color_hold_beside_the_route_is_left_out(monkeypatch, tmp_pat
     cv2.ellipse(img, (680 - 330, 900), (40, 28), 0, 0, 360, (60, 170, 40), -1)   # stray
     res = pipeline.analyze(img, (680, 1050), marks=[(680, 1050, "start"), (680, 250, "finish")])
     assert len(res["holds"]) == 5 and all(h.x > 500 for h in res["holds"])
+
+
+def test_pull_override_wins_and_diagonal_holds_lean(client, synthetic_wall):
+    from analyze import pull_direction
+    h = _h(1, 100, 100, 20)
+    h.elongation, h.angle_deg = 1.45, 45.0          # a slightly long hold, slanting down-right
+    pull_direction(h, 300, 30)
+    assert h.pull[0] < -0.2 and h.pull[1] > 0.5     # leans down-left, not straight down
+    h.pull_override = "right"
+    pull_direction(h, 300, 30)
+    assert h.pull == (1.0, 0.0) and "your setting" in h.pull_label
+    first = analyze_photo(client, synthetic_wall).json()
+    edits = first["candidates"]
+    target = next(e for e in edits if e["included"])
+    target["pull_override"] = "up-left"
+    again = client.post("/api/reanalyze", files=upload(synthetic_wall), data={"holds": json.dumps(edits)})
+    hold = next(h for h in again.json()["holds"] if h["id"] == target["id"])
+    assert hold["pull"][0] < 0 and hold["pull"][1] < 0

@@ -72,6 +72,8 @@ class HoldEdit(BaseModel):
     role: Literal["hand", "start", "finish", "foot"] = "hand"
     polygon: Annotated[list[tuple[Pixel, Pixel]], Field(min_length=3, max_length=20_000)]
     included: bool = True
+    pull_override: Literal["down", "up", "left", "right", "down-left", "down-right",
+                           "up-left", "up-right"] | None = None
 
 
 hold_edits = TypeAdapter(Annotated[list[HoldEdit], Field(max_length=1000)])

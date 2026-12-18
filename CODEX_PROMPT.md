@@ -102,6 +102,11 @@ Goal: the app should be **consistent and resume-ready**, not perfect. Prefer rel
 - [x] **Q5. Large-photo speed.** Phone photos are 12+ MP. Downscale to a max side of 1600 px before detection and scale results
       back to the original coordinates. Add timing (ms) to the JSON as `timing_ms`. Add a test that a 4000x3000 image
       gives the same route and grade as its 1600 px version. Record typical times in TESTING.md.
+- [ ] **Q12. Fix pull arrows by hand (DO THIS NEXT, Chris hit it).** Backend is done by Claude: each candidate in /api/analyze has
+      `pull_override` (null), and /api/reanalyze accepts `pull_override` per hold: one of down, up, left, right, down-left, down-right,
+      up-left, up-right; the hold then gets that arrow and label "pull <dir> (your setting)". UI: in the Holds table add a direction
+      dropdown per hold ("guess" by default) that sets edits[i].pull_override and enables Recalculate. Label arrows/hold types "guess".
+      Done when changing a dropdown + Recalculate redraws that arrow (check in a browser) and a test covers the JSON round trip.
 - [ ] **Q6. Save / share result.** Add a "Save image" button (downloads the annotated JPEG) and "Copy summary" (grade, holds, moves
       as plain text) to static/index.html. Mobile-first, vanilla JS. No server change needed.
 - [ ] **Q7. Route test set + evaluator** (was Round 2 task 1): `eval/routes/<name>/photo.jpg + route.json`
@@ -117,9 +122,6 @@ Goal: the app should be **consistent and resume-ready**, not perfect. Prefer rel
 - [ ] **Q11. Technique library.** Every technique word in the moves table (flag, drop knee, high step, deadpoint / dyno, cross-through,
       match, static, weight shift, toe hook) becomes tappable and opens a short popup: a 2-line explanation and one drill to practise it.
       Put the text in static/techniques.json so it's easy to edit. Write it in your own words.
-- [ ] **Q12. Honest confidence + flip arrows.** Label pull arrows and hold types as "guess" in the UI. Let the user tap a hold's arrow to
-      rotate it (up / down / side / under) and re-run /api/reanalyze with the override (add an optional `pull_override` per hold,
-      default none; Claude will use it in pull_direction if you leave a note). Add tests.
 - [ ] **Q13. Project log.** A "My projects" panel in the UI using localStorage: save the analyzed photo thumbnail, grade, date,
       attempt count (+1 button), notes, and a "Sent!" date. No server change.
 

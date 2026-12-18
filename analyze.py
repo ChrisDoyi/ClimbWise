@@ -34,6 +34,7 @@ class Hold:
     pull: tuple[float, float] = (0.0, 1.0)   # unit vector, image coords (+y = down)
     pull_label: str = ""
     role: str = "hand"  # hand / foot / start / finish
+    pull_override: str | None = None  # user's pull direction (a PULL_DIRECTIONS key), wins over the guess
     contour: list = field(default_factory=list, repr=False)
 
 
@@ -168,6 +169,12 @@ def wall_style(wall_angle: float) -> str:
 
 
 # ------------------------------------------------------------ force direction
+PULL_DIRECTIONS = {
+    "down": (0, 1), "up": (0, -1), "left": (-1, 0), "right": (1, 0),
+    "down-left": (-1, 1), "down-right": (1, 1), "up-left": (-1, -1), "up-right": (1, -1),
+}
+
+
 def pull_direction(hold: Hold, route_cx: float, wall_angle: float) -> None:
     """Best guess at the direction to pull (image coords, +y down).
 
@@ -176,12 +183,22 @@ def pull_direction(hold: Hold, route_cx: float, wall_angle: float) -> None:
     pull perpendicular to it, choosing the side that points down and toward the
     climber's body (the route's center line). Round holds get a straight-down pull.
     """
+    if hold.pull_override:
+        nx, ny = PULL_DIRECTIONS[hold.pull_override]
+        hold.pull = (round(nx / math.hypot(nx, ny), 3), round(ny / math.hypot(nx, ny), 3))
+        hold.pull_label = f"pull {hold.pull_override} (your setting)"
+        return
     a = math.radians(hold.angle_deg)
-    if hold.elongation > 1.6:
+    if hold.elongation > 1.25:
         nx, ny = -math.sin(a), math.cos(a)          # normal to the long axis
         if ny < 0:
             nx, ny = -nx, -ny                       # point downward
-        if abs(nx) > 0.6:                           # mostly sideways -> sidepull/gaston
+        if hold.elongation < 1.6:
+            # Only a bit longer than wide (e.g. a diagonal sloper): lean the arrow from
+            # straight down toward the normal instead of trusting the shape fully.
+            w = (hold.elongation - 1.25) / 0.35
+            nx, ny = w * nx, (1 - w) + w * ny
+        if abs(nx) > 0.6 * math.hypot(nx, ny):      # mostly sideways -> sidepull/gaston
             toward_body = 1.0 if route_cx > hold.x else -1.0
             if nx * toward_body < 0:
                 nx, ny = -nx, -ny
@@ -629,7 +646,8 @@ def analyze(img_bgr: np.ndarray, tap: tuple[int, int], wall_angle: float = 0.0,
     candidates.extend(c for c in (detected or []) if id(c) not in selected)
     edits = [
         {"id": idx, "polygon": contour.reshape(-1, 2).tolist(),
-         "role": roles.get(id(contour), "hand"), "included": id(contour) in selected}
+         "role": roles.get(id(contour), "hand"), "included": id(contour) in selected,
+         "pull_override": None}
         for idx, contour in enumerate(candidates, 1)
     ]
     result = _analyze_edits(
@@ -798,6 +816,7 @@ def _analyze_edits(img: np.ndarray, edits: list[dict], wall_angle: float, wingsp
         for edit, contour, _, _ in contours:
             hold = describe(contour, px_per_cm, edit["id"])
             hold.role = edit["role"]
+            hold.pull_override = edit.get("pull_override")
             holds.append(hold)
         holds.sort(key=lambda h: -h.y)
         if auto_foot_frac is not None:
