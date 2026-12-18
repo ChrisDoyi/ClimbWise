@@ -142,6 +142,10 @@ def wall_video(tmp_path, monkeypatch):
     wall = cv2.imread(str(tmp_path / "samples" / "synthetic_wall.jpg"))
     path = tmp_path / "attempt.mp4"
     writer = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), 20, (wall.shape[1], wall.shape[0]))
+    rng = np.random.default_rng(0)
+    for _ in range(15):   # phone still pointing at the floor while being set up
+        floor = np.full(wall.shape, 170, np.uint8) + rng.integers(0, 6, wall.shape, dtype=np.uint8)
+        writer.write(cv2.GaussianBlur(floor, (31, 31), 0))
     for i in range(80):   # a grey "climber" moving up the wall; the median frame removes it
         f = wall.copy()
         y = 1000 - i * 10
@@ -194,3 +198,12 @@ def test_attempt_endpoint_rejects_garbage():
         r = client.post("/api/attempt", files={"video": ("a.mp4", b"not a video", "video/mp4")},
                         data={"tap_x": 0.5, "tap_y": 0.5})
     assert r.status_code == 400
+
+
+def test_reference_view_skips_setup_frames(wall_video):
+    frames, times, homs, view = attempt.reference_view(str(wall_video))
+    wall = cv2.imread(str(wall_video.parent / "samples" / "synthetic_wall.jpg"))
+    assert np.abs(view.astype(int) - wall.astype(int)).mean() < 8   # the wall, not the floor
+    floor = [h for h, t in zip(homs, times) if t < 15 / 20]          # the first 15 of 20 fps
+    assert floor and all(h == attempt.FAILED for h in floor)        # floor frames left out
+    assert not any(isinstance(h, str) for h, t in zip(homs, times) if t >= 15 / 20)

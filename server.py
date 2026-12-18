@@ -115,11 +115,11 @@ def _save_video(video: UploadFile, folder: str) -> str:
 
 @app.post("/api/attempt/frame")
 def api_attempt_frame(video: UploadFile = File(...)):
-    """First frame of a clip as JPEG, so the user can tap the route (works for HEVC .mov too)."""
+    """A steady, climber-free view of the wall from the clip, as JPEG, to tap the route on."""
     import tempfile
     with tempfile.TemporaryDirectory() as folder:
         try:
-            frame = attempt.first_frame(_save_video(video, folder))
+            frame = attempt.reference_view(_save_video(video, folder))[3]
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
     ok, jpg = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 85])

@@ -362,7 +362,7 @@ $('vfile').onchange=async e=>{
   const f=e.target.files[0]; e.target.value='';
   if(!f) return;
   vfile=f; vtap=null; $('vdot').style.display='none'; $('vout').style.display='none';
-  $('v-status').textContent='Loading the first frame…'; vbuttons();
+  $('v-status').textContent='Finding a steady view of the wall…'; vbuttons();
   try{
     const fd=new FormData(); fd.append('video',f);
     const r=await fetch('/api/attempt/frame',{method:'POST',body:fd});

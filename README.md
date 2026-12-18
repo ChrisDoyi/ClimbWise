@@ -30,8 +30,8 @@ coordinating through this repo (`HANDOFF.md`).
   sizes are measured instead of typed in. **Wall angle** from the phone's tilt sensor.
 - **Editable:** tap a hold to add/remove it, long-press to mark start / finish / foot,
   recalculate. Accepts camera shots, library uploads (incl. iPhone HEIC) and drag-and-drop.
-- **Attempt check (video).** Upload a clip of your attempt and tap your route on the first
-  frame. The app lines up the frames (so a hand-held phone works), reads the route from a
+- **Attempt check (video).** Upload a clip of your attempt and tap your route on a steady
+  mid-clip view of the wall. The app lines up the frames (so a hand-held phone works), reads the route from a
   climber-free median frame, runs MediaPipe Pose, and counts a hand or foot as *on* a hold
   after 0.5 s inside its outline. It then reports how high you got, which hand went where
   vs the suggested beta, foot re-placements (quiet feet), elbow angle while set (straight
