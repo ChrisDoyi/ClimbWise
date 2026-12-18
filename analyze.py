@@ -198,10 +198,11 @@ def pull_direction(hold: Hold, route_cx: float, wall_angle: float) -> None:
             # straight down toward the normal instead of trusting the shape fully.
             w = (hold.elongation - 1.25) / 0.35
             nx, ny = w * nx, (1 - w) + w * ny
-        if abs(nx) > 0.6 * math.hypot(nx, ny):      # mostly sideways -> sidepull/gaston
+        if abs(nx) > 0.8 * math.hypot(nx, ny):      # near-vertical edge -> sidepull/gaston
+            # Pull sideways toward your body. Only the sideways part flips: flipping the
+            # whole vector made diagonal holds point UP (Chris, 2026-12-18).
             toward_body = 1.0 if route_cx > hold.x else -1.0
-            if nx * toward_body < 0:
-                nx, ny = -nx, -ny
+            nx, ny = toward_body * abs(nx), abs(ny)
             label = "sidepull: pull toward your body, hip close on this side"
         else:
             label = "pull down across the edge" if hold.kind.startswith("crimp") else "pull down"

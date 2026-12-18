@@ -413,3 +413,16 @@ def test_pull_override_wins_and_diagonal_holds_lean(client, synthetic_wall):
     again = client.post("/api/reanalyze", files=upload(synthetic_wall), data={"holds": json.dumps(edits)})
     hold = next(h for h in again.json()["holds"] if h["id"] == target["id"])
     assert hold["pull"][0] < 0 and hold["pull"][1] < 0
+
+
+@pytest.mark.parametrize("ang", [-60, -45, -35, -25, 25, 45, 60, 80, 90])
+@pytest.mark.parametrize("body_x", [100, 300])
+def test_pull_arrows_never_point_up(ang, body_x):
+    """A diagonal blue hold got an up-left arrow on Chris's overhang photo."""
+    from analyze import describe, pull_direction
+    m = np.zeros((400, 400), np.uint8)
+    cv2.ellipse(m, (200, 200), (90, 35), ang, 0, 360, 255, -1)
+    contour = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0][0]
+    hold = describe(contour, 2.0, 1)
+    pull_direction(hold, body_x, 30)
+    assert hold.pull[1] >= 0
