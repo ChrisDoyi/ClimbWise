@@ -245,6 +245,12 @@ def foot_score(hold: Hold, lowest_y: float, px_per_cm: float, median_area: float
         score += 1
     if (lowest_y - hold.y) / px_per_cm < LOW_ZONE_CM:
         score += 1                                    # low on the wall
+    # Shape (Chris): crimps are small too, but they have a long usable edge; feet are
+    # round, bulby specks with no real width.
+    if hold.elongation >= 1.8:
+        score -= 2                                    # an edge: likely a crimp
+    elif hold.elongation < 1.4 and score >= 2:
+        score += 1                                    # a round speck: likely a foot
     return score
 
 

@@ -441,3 +441,16 @@ def test_tiny_holds_next_to_big_ones_are_feet_even_with_a_bad_scale():
     infer_footholds(holds, px_per_cm=1.0)
     assert [h.role for h in tiny] == ["foot", "foot"]
     assert all(h.role == "hand" for h in big)
+
+
+def test_small_edges_stay_crimps_small_round_specks_become_feet():
+    from analyze import infer_footholds
+    big = [_h(i, 300, y, 30) for i, y in ((1, 900), (2, 600), (3, 300), (4, 100))]
+    for h in big:
+        h.area, h.elongation = 8000.0, 1.3
+    crimp, speck = _h(5, 250, 450, 7), _h(6, 260, 700, 5)
+    crimp.area, crimp.elongation = 600.0, 3.0    # thin edge
+    speck.area, speck.elongation = 300.0, 1.1    # round bump
+    holds = big + [crimp, speck]
+    infer_footholds(holds, px_per_cm=4.0)
+    assert crimp.role == "hand" and speck.role == "foot"
