@@ -233,9 +233,12 @@ FOOT_MAX_CM = 9.0        # screw-ons, chips and small edges: typical footholds
 LOW_ZONE_CM = 90.0       # holds this close to the lowest route hold are below any start
 
 
-def foot_score(hold: Hold, lowest_y: float, px_per_cm: float) -> int:
+def foot_score(hold: Hold, lowest_y: float, px_per_cm: float, median_area: float = 0.0) -> int:
     """How foot-like a hold is: 0 (hand) .. 4 (clearly a foot)."""
     score = 0
+    if median_area and hold.area < 0.15 * median_area:
+        score += 2                                    # tiny next to the route's other holds
+                                                      # (works even when the cm scale is off)
     if hold.width_cm < FOOT_MAX_CM * 0.7:
         score += 2                                    # tiny chip / screw-on
     elif hold.width_cm < FOOT_MAX_CM:
@@ -256,7 +259,8 @@ def infer_footholds(holds: list[Hold], px_per_cm: float) -> None:
         return
     lowest_y = max(h.y for h in holds)
     top = min(holds, key=lambda h: h.y)
-    scored = sorted(((foot_score(h, lowest_y, px_per_cm), h) for h in holds if h is not top
+    median_area = float(np.median([h.area for h in holds]))
+    scored = sorted(((foot_score(h, lowest_y, px_per_cm, median_area), h) for h in holds if h is not top
                      and h.role == "hand"), key=lambda t: -t[0])
     hands_left = sum(1 for h in holds if h.role != "foot")
     for score, hold in scored:
@@ -582,10 +586,11 @@ def annotate(img: np.ndarray, holds: list[Hold], moves: list[Move]) -> np.ndarra
         cnt = np.array(h.contour, dtype=np.int32).reshape(-1, 1, 2)
         color = {"start": (0, 200, 0), "finish": (0, 0, 230), "foot": (200, 200, 0)}.get(h.role, (0, 220, 255))
         cv2.drawContours(out, [cnt], -1, color, max(2, int(3 * scale)))
-        L = 60 * scale + math.sqrt(h.area) * 0.6
-        tip = (int(h.x + h.pull[0] * L), int(h.y + h.pull[1] * L))
-        cv2.arrowedLine(out, (int(h.x), int(h.y)), tip, (255, 0, 255),
-                        max(2, int(4 * scale)), cv2.LINE_AA, tipLength=0.3)
+        if h.role != "foot":   # feet: outline and number only, no pull arrow
+            L = 60 * scale + math.sqrt(h.area) * 0.6
+            tip = (int(h.x + h.pull[0] * L), int(h.y + h.pull[1] * L))
+            cv2.arrowedLine(out, (int(h.x), int(h.y)), tip, (255, 0, 255),
+                            max(2, int(4 * scale)), cv2.LINE_AA, tipLength=0.3)
         cv2.putText(out, str(h.id), (int(h.x) + 8, int(h.y) - 8), cv2.FONT_HERSHEY_SIMPLEX,
                     0.8 * scale, (0, 0, 0), max(3, int(5 * scale)), cv2.LINE_AA)
         cv2.putText(out, str(h.id), (int(h.x) + 8, int(h.y) - 8), cv2.FONT_HERSHEY_SIMPLEX,
@@ -835,6 +840,8 @@ def _analyze_edits(img: np.ndarray, edits: list[dict], wall_angle: float, wingsp
         route_cx = float(np.median([h.x for h in holds]))
         for hold in holds:
             pull_direction(hold, route_cx, wall_angle)
+            if hold.role == "foot":
+                hold.pull_label = "foothold: stand on it"
         moves = build_moves(holds, px_per_cm, wingspan, wall_angle)
     elif auto_foot_frac is not None:
         warning = "No holds of that color found. Tap the center of a hold."

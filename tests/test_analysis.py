@@ -426,3 +426,18 @@ def test_pull_arrows_never_point_up(ang, body_x):
     hold = describe(contour, 2.0, 1)
     pull_direction(hold, body_x, 30)
     assert hold.pull[1] >= 0
+
+
+def test_tiny_holds_next_to_big_ones_are_feet_even_with_a_bad_scale():
+    """Chris's blue route: big volumes as hands, tiny screw-ons on the left were treated as hands."""
+    from analyze import infer_footholds
+    big = [_h(i, 300, y, 60) for i, y in ((1, 900), (2, 600), (3, 300), (4, 100))]
+    for h in big:
+        h.area = 20000.0
+    tiny = [_h(5, 80, 650, 20), _h(6, 70, 700, 20)]   # 20 "cm" because the scale is off
+    for h in tiny:
+        h.area = 300.0
+    holds = big + tiny
+    infer_footholds(holds, px_per_cm=1.0)
+    assert [h.role for h in tiny] == ["foot", "foot"]
+    assert all(h.role == "hand" for h in big)
