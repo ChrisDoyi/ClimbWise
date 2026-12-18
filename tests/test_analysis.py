@@ -384,3 +384,14 @@ def test_color_tap_sets_the_route_color(monkeypatch, tmp_path):
     img = volume_start_wall()
     res = pipeline.analyze(img, (720, 1160), marks=[(681, 650, "color")])
     assert len(res["holds"]) == 10 and all(img[round(h.y), round(h.x), 1] > 150 for h in res["holds"])
+
+
+def test_stray_same_color_hold_beside_the_route_is_left_out(monkeypatch, tmp_path):
+    """Chris's photo: a green hold of another route ~0.45 route-lengths to the side got included."""
+    monkeypatch.setenv("CLIMB_DETECTOR_WEIGHTS", str(tmp_path / "missing.pt"))
+    img = np.full((1200, 900, 3), (200, 215, 225), np.uint8)
+    for y in (1050, 850, 650, 450, 250):
+        cv2.ellipse(img, (680, y), (40, 28), 0, 0, 360, (60, 170, 40), -1)
+    cv2.ellipse(img, (680 - 330, 900), (40, 28), 0, 0, 360, (60, 170, 40), -1)   # stray
+    res = pipeline.analyze(img, (680, 1050), marks=[(680, 1050, "start"), (680, 250, "finish")])
+    assert len(res["holds"]) == 5 and all(h.x > 500 for h in res["holds"])

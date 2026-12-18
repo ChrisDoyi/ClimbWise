@@ -711,7 +711,7 @@ def apply_marks(contours: list, detected: list, marks: list[tuple[int, int, str]
     seg = b - a
     length = float(np.hypot(*seg)) or 1.0
     size = float(np.median([np.sqrt(cv2.contourArea(c)) for c in route]))
-    half_width = 0.35 * length + 1.5 * size
+    half_width = 0.25 * length + 1.0 * size
     kept = []
     for c in route:
         if id(c) in keep:
