@@ -361,3 +361,26 @@ def test_marks_reach_the_api(client, monkeypatch, tmp_path):
     bad = client.post("/api/analyze", files={"image": ("w.png", jpg.tobytes(), "image/png")},
                       data={"tap_x": 0.5, "tap_y": 0.5, "marks": '[{"x":2,"y":0,"role":"start"}]'})
     assert bad.status_code == 422
+
+
+def volume_start_wall():
+    img = two_green_routes()
+    cv2.fillPoly(img, [np.array([[600, 1180], [760, 1100], [780, 1190]], np.int32)], (35, 35, 38))
+    cv2.ellipse(img, (420, 600), (40, 28), 0, 0, 360, (40, 40, 200), -1)   # a red distractor
+    return img
+
+
+def test_start_on_black_volume_takes_color_from_finish(monkeypatch, tmp_path):
+    monkeypatch.setenv("CLIMB_DETECTOR_WEIGHTS", str(tmp_path / "missing.pt"))
+    img = volume_start_wall()
+    volume, finish = (720, 1160), (681, 250)
+    assert pipeline.is_achromatic(img, volume) and not pipeline.is_achromatic(img, finish)
+    res = pipeline.analyze(img, volume, marks=[(*volume, "start"), (*finish, "finish")])
+    assert res["holds"] and all(img[round(h.y), round(h.x), 1] > 150 for h in res["holds"])
+
+
+def test_color_tap_sets_the_route_color(monkeypatch, tmp_path):
+    monkeypatch.setenv("CLIMB_DETECTOR_WEIGHTS", str(tmp_path / "missing.pt"))
+    img = volume_start_wall()
+    res = pipeline.analyze(img, (720, 1160), marks=[(681, 650, "color")])
+    assert len(res["holds"]) == 10 and all(img[round(h.y), round(h.x), 1] > 150 for h in res["holds"])

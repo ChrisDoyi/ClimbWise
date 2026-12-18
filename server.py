@@ -51,7 +51,7 @@ def api_analyze(
     route_height_m: float = Form(0.0, ge=0, allow_inf_nan=False),
     tolerance: float = Form(1.0, gt=0, allow_inf_nan=False),
     foot_frac: float = Form(0.0, ge=0, le=1),
-    marks: str = Form("", description='JSON [{"x":0..1,"y":0..1,"role":"start"|"finish"}]'),
+    marks: str = Form("", description='JSON [{"x":0..1,"y":0..1,"role":"start"|"finish"|"color"}]'),
 ):
     started_at = perf_counter()
     img = read_image(image)
@@ -147,7 +147,7 @@ def api_attempt(
     height_cm: float = Form(175, gt=0, allow_inf_nan=False),
     ape_cm: float = Form(0, allow_inf_nan=False),
     route_height_m: float = Form(0.0, ge=0, allow_inf_nan=False),
-    marks: str = Form("", description='JSON [{"x":0..1,"y":0..1,"role":"start"|"finish"}]'),
+    marks: str = Form("", description='JSON [{"x":0..1,"y":0..1,"role":"start"|"finish"|"color"}]'),
 ):
     """Check a video of an attempt against the route: which holds you used, one mistake, one drill."""
     import tempfile
@@ -174,10 +174,10 @@ def api_attempt(
 class Mark(BaseModel):
     x: float = Field(ge=0, le=1)
     y: float = Field(ge=0, le=1)
-    role: Literal["start", "finish"]
+    role: Literal["start", "finish", "color"]
 
 
-mark_list = TypeAdapter(Annotated[list[Mark], Field(max_length=4)])
+mark_list = TypeAdapter(Annotated[list[Mark], Field(max_length=8)])
 
 
 def parse_marks(raw: str, w: int, h: int, scaled: bool = True):

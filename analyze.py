@@ -606,15 +606,22 @@ def analyze(img_bgr: np.ndarray, tap: tuple[int, int], wall_angle: float = 0.0,
     tap = (min(width - 1, max(0, tap[0] * width // original_w)),
            min(height - 1, max(0, tap[1] * height // original_h)))
 
+    scaled = [(min(width - 1, max(0, x * width // original_w)),
+               min(height - 1, max(0, y * height // original_h)), role) for x, y, role in marks or []]
+    seeds = color_seeds(img_bgr, tap, scaled)
     detected = detect_masks(img_bgr)
     if detected is None:
-        contours = find_holds(segment_route(img_bgr, tap, tolerance))
+        mask = np.zeros(img_bgr.shape[:2], np.uint8)
+        for seed in seeds:
+            mask |= segment_route(img_bgr, seed, tolerance)
+        contours = find_holds(mask)
     else:
-        contours = select_route(img_bgr, detected, tap, tolerance)
+        contours = []
+        for seed in seeds:   # union of each color tap's route
+            contours += [c for c in select_route(img_bgr, detected, seed, tolerance)
+                         if all(c is not k for k in contours)]
     roles: dict[int, str] = {}
-    if marks:
-        scaled = [(min(width - 1, max(0, x * width // original_w)),
-                   min(height - 1, max(0, y * height // original_h)), role) for x, y, role in marks]
+    if scaled:
         contours, roles = apply_marks(contours, detected or [], scaled)
     # Route IDs keep their legacy numbering. Other detected instances follow them.
     selected = {id(contour) for contour in contours}
@@ -631,6 +638,32 @@ def analyze(img_bgr: np.ndarray, tap: tuple[int, int], wall_angle: float = 0.0,
     )
     result["detector"] = "color" if detected is None else "yolo"
     return result
+
+
+ACHROMATIC_CHROMA = 12.0   # Lab a*b* distance from grey: black/grey/white volumes and walls
+
+
+def is_achromatic(img_bgr: np.ndarray, point: tuple[int, int]) -> bool:
+    lab = cv2.cvtColor(cv2.GaussianBlur(img_bgr, (5, 5), 0), cv2.COLOR_BGR2LAB)
+    _, a, b = sample_color(lab, int(point[0]), int(point[1]))
+    return math.hypot(float(a) - 128, float(b) - 128) < ACHROMATIC_CHROMA
+
+
+def color_seeds(img_bgr: np.ndarray, tap: tuple[int, int], marks: list) -> list[tuple[int, int]]:
+    """Which taps decide the route color.
+
+    "color" taps win. Otherwise the main tap, unless it is on a grey/black/white surface
+    (a shared volume that any route may start on): then the first colorful start/finish tap.
+    """
+    colors = [(x, y) for x, y, role in marks if role == "color"]
+    if colors:
+        return colors
+    if is_achromatic(img_bgr, tap):
+        colorful = [(x, y) for x, y, role in marks if role in ("start", "finish")
+                    and not is_achromatic(img_bgr, (x, y))]
+        if colorful:
+            return colorful[:1]
+    return [tap]
 
 
 def _centroid(contour: np.ndarray) -> np.ndarray:
@@ -658,6 +691,7 @@ def apply_marks(contours: list, detected: list, marks: list[tuple[int, int, str]
     """
     route = list(contours)
     roles: dict[int, str] = {}
+    keep: set[int] = set()
     anchors: dict[str, list[np.ndarray]] = {"start": [], "finish": []}
     for x, y, role in marks:
         hold = _hold_under((float(x), float(y)), [route, detected])
@@ -665,8 +699,10 @@ def apply_marks(contours: list, detected: list, marks: list[tuple[int, int, str]
             continue
         if all(hold is not c for c in route):
             route.append(hold)
-        roles[id(hold)] = role
-        anchors[role].append(_centroid(hold))
+        keep.add(id(hold))
+        if role in anchors:   # "color" taps are kept as ordinary hand holds
+            roles[id(hold)] = role
+            anchors[role].append(_centroid(hold))
     if not (anchors["start"] and anchors["finish"]):
         return route, roles
     # Corridor around the start -> finish line: wide enough for side holds and feet below
@@ -678,7 +714,7 @@ def apply_marks(contours: list, detected: list, marks: list[tuple[int, int, str]
     half_width = 0.35 * length + 1.5 * size
     kept = []
     for c in route:
-        if id(c) in roles:
+        if id(c) in keep:
             kept.append(c)
             continue
         p = _centroid(c) - a

@@ -36,7 +36,7 @@
  .pickbtn+.pickbtn{background:#fff;color:#1f6feb;border:2px solid #1f6feb}
  .card.dragging{outline:3px dashed #1f6feb}
  .mark{position:absolute;width:22px;height:22px;border:3px solid #fff;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;color:#fff;font:700 12px/22px system-ui;text-align:center;box-shadow:0 0 3px #000a}
- .mark.start{background:#1fa64a} .mark.finish{background:#e33}
+ .mark.start{background:#1fa64a} .mark.finish{background:#e33} .mark.color{background:#1f6feb}
  .modes{display:flex;gap:6px;margin:6px 0} .modes button{flex:1;background:#fff;color:#1f6feb;border:2px solid #1f6feb;padding:8px;font-size:.9rem}
  .modes button.on{background:#1f6feb;color:#fff}
 </style></head><body>
@@ -51,9 +51,9 @@
  <input type="file" id="camera" accept="image/*" capture="environment" hidden>
  <input type="file" id="file" accept="image/*" hidden>
  <p class="muted" id="drop">Or drag a photo onto this box. <span id="fname"></span></p>
- <p class="muted">2. Tap your start hold (both if there are two), then the finish hold. The start sets the route's color;
-  the finish keeps other routes of the same color out.</p>
- <div class="modes" id="modes"><button type="button" data-mode="start">Start hold(s)</button><button type="button" data-mode="finish">Finish hold</button><button type="button">Clear</button></div>
+ <p class="muted">2. Tap your start hold (both if there are two), then the finish hold. The finish keeps other routes
+  of the same color out. If the route starts on a shared volume, press Route color and tap one or more holds of the route's color.</p>
+ <div class="modes" id="modes"><button type="button" data-mode="start">Start hold(s)</button><button type="button" data-mode="finish">Finish hold</button><button type="button" data-mode="color">Route color</button><button type="button">Clear</button></div>
 
  <p id="photo-status" class="hint" role="status"></p>
  <div id="wrap"><img id="photo"></div>
@@ -98,7 +98,7 @@
  <div class="pick"><label class="pickbtn" for="vfile">Upload video</label></div>
  <input type="file" id="vfile" accept="video/*" hidden>
  <p id="v-status" class="hint" role="status"></p>
- <div class="modes" id="vmodes"><button type="button" data-mode="start">Start hold(s)</button><button type="button" data-mode="finish">Finish hold</button><button type="button">Clear</button></div>
+ <div class="modes" id="vmodes"><button type="button" data-mode="start">Start hold(s)</button><button type="button" data-mode="finish">Finish hold</button><button type="button" data-mode="color">Route color</button><button type="button">Clear</button></div>
 
  <div id="vwrap" style="position:relative;display:inline-block;max-width:100%"><img id="vframe" style="max-width:100%;border-radius:8px;display:block"></div>
  <br><button id="vgo" disabled>Upload a video first</button>
@@ -129,19 +129,20 @@ function makeTapper(img, wrap, modeBox, statusEl, onChange){
   const render=()=>{
     wrap.querySelectorAll('.mark').forEach(n=>n.remove());
     for(const m of st.marks){
-      const d=document.createElement('div'); d.className='mark '+m.role; d.textContent=m.role==='start'?'S':'F';
+      const d=document.createElement('div'); d.className='mark '+m.role; d.textContent={start:'S',finish:'F',color:'C'}[m.role];
       d.style.left=(m.x*100)+'%'; d.style.top=(m.y*100)+'%'; wrap.appendChild(d);
     }
     modeBox.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===st.mode));
     const starts=st.marks.filter(m=>m.role==='start').length, fin=st.marks.some(m=>m.role==='finish');
     if(img.naturalWidth) statusEl.textContent=!starts?'Tap the start hold (both start holds if there are two).'
       :!fin?(st.mode==='start'?'Tap the second start hold, or press Finish hold and tap the top hold.':'Now tap the finish hold.')
-      :'Ready. Tap again to move a mark, or press Clear.';
+      :'Ready. Starting on a volume? Press Route color and tap a hold of the route\'s color.';
   };
   img.addEventListener('click',e=>{
     const r=img.getBoundingClientRect();
     const p={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height,role:st.mode};
     if(st.mode==='finish') st.marks=st.marks.filter(m=>m.role!=='finish');
+    else if(st.mode==='color'){const c=st.marks.filter(m=>m.role==='color'); if(c.length>=4) st.marks.splice(st.marks.indexOf(c[0]),1);}
     else{const s=st.marks.filter(m=>m.role==='start'); if(s.length>=2) st.marks.splice(st.marks.indexOf(s[1]),1);}
     st.marks.push(p);
     if(st.mode==='start'&&st.marks.filter(m=>m.role==='start').length>=2) st.mode='finish';
