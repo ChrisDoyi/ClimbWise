@@ -26,7 +26,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from analyze import Hold, Move, analyze, order_hand_holds, wall_style, working_image
+from analyze import Hold, Move, analyze, order_hand_holds, reanalyze, wall_style, working_image
 
 # MediaPipe Pose landmark indices. "left" is the climber's left, which is image left
 # when the camera faces the wall (same convention as analyze.build_moves).
@@ -306,6 +306,37 @@ def find_contacts(frames: list[Frame], holds: list[Hold], px_per_cm: float) -> l
     return contacts
 
 
+def route_from_contacts(holds: list[Hold], contacts: list[Contact]) -> set[int]:
+    """Hold IDs on the route: tapped start/finish, every hold the climber used, and same-color
+    holds close to the path start -> used hand holds (in time order) -> finish."""
+    by_id = {h.id: h for h in holds}
+    starts = [h for h in holds if h.role == "start"]
+    finishes = [h for h in holds if h.role == "finish"]
+    used = {c.hold for c in contacts}
+    hand_path = []
+    for c in sorted((c for c in contacts if c.limb.endswith("hand")), key=lambda c: c.t0):
+        if c.hold not in hand_path and by_id[c.hold].role not in ("start", "finish"):
+            hand_path.append(c.hold)
+    if not starts or not finishes:
+        return {h.id for h in holds}
+    pts = [np.mean([[h.x, h.y] for h in starts], axis=0)]
+    pts += [np.array([by_id[i].x, by_id[i].y]) for i in hand_path]
+    pts.append(np.mean([[h.x, h.y] for h in finishes], axis=0))
+    seg_lens = [float(np.hypot(*(b - a))) for a, b in zip(pts, pts[1:])]
+    size = float(np.median([math.sqrt(h.area) for h in holds]))
+    half = 0.25 * max(seg_lens) + size
+    keep = {h.id for h in starts + finishes} | used
+    for h in holds:
+        p = np.array([h.x, h.y])
+        for a, b in zip(pts, pts[1:]):
+            d = b - a
+            t = 0.0 if not d.any() else float(np.clip(np.dot(p - a, d) / np.dot(d, d), 0, 1))
+            if np.hypot(*(p - (a + t * d))) <= half:
+                keep.add(h.id)
+                break
+    return keep
+
+
 # ------------------------------------------------------------ fundamentals
 def _angle(a, b, c) -> float:
     v1, v2 = a - b, c - b
@@ -528,9 +559,12 @@ def check_attempt(video_path: str, tap: tuple[float, float], wall_angle: float =
     frames, times, homs, bg = reference_view(video_path)
     h, w = bg.shape[:2]
     px_marks = [(int(x * w), int(y * h), role) for x, y, role in marks] if marks else None
+    has_finish = bool(px_marks) and any(role == "finish" for _, _, role in px_marks)
+    # With a finish tap, read the color route WITHOUT the straight start->finish corridor first:
+    # the climber's own hand placements then show where the route really goes (routes zig-zag).
     route = analyze(bg, (int(tap[0] * w), int(tap[1] * h)), wall_angle, climber_height_cm,
-                    ape_index_cm, route_height_m, marks=px_marks)
-    holds, moves, ppc = route["holds"], route["moves"], route["px_per_cm"]
+                    ape_index_cm, route_height_m, marks=px_marks, corridor=not has_finish)
+    holds, ppc = route["holds"], route["px_per_cm"]
     if not holds:
         raise ValueError(route.get("warning") or "No route found at that tap.")
     keep = [i for i, H in enumerate(homs) if not (isinstance(H, str) and H == FAILED)]
@@ -538,6 +572,13 @@ def check_attempt(video_path: str, tap: tuple[float, float], wall_angle: float =
     if len(poses) < 5:
         raise ValueError("Couldn't see the climber in this clip. Film from behind with your whole body in view.")
     contacts = find_contacts(poses, holds, ppc)
+    if has_finish:
+        ids = route_from_contacts(holds, contacts)
+        edits = [dict(c, included=c["included"] and c["id"] in ids) for c in route["candidates"]]
+        route = reanalyze(bg, edits, wall_angle, climber_height_cm, ape_index_cm, route_height_m)
+        holds, ppc = route["holds"], route["px_per_cm"]
+        contacts = find_contacts(poses, holds, ppc)
+    moves = route["moves"]
     verdict = judge(poses, contacts, holds, moves, wall_angle)
     t = (verdict["key_mistake"] or {}).get("t")
     shown = min(poses, key=lambda f: abs(f.t - t)) if t is not None else None

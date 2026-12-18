@@ -621,7 +621,7 @@ def analyze(img_bgr: np.ndarray, tap: tuple[int, int], wall_angle: float = 0.0,
             climber_height_cm: float = 175.0, ape_index_cm: float = 0.0,
             route_height_m: float = 0.0, tolerance: float = 1.0,
             foot_rows_frac: float = 0.0,
-            marks: list[tuple[int, int, str]] | None = None) -> dict:
+            marks: list[tuple[int, int, str]] | None = None, corridor: bool = True) -> dict:
     """`marks`: optional extra taps (x px, y px, "start" | "finish") in the original image.
 
     Tapped holds get that role and are always kept. With a finish tap, the route is also
@@ -651,7 +651,7 @@ def analyze(img_bgr: np.ndarray, tap: tuple[int, int], wall_angle: float = 0.0,
                          if all(c is not k for k in contours)]
     roles: dict[int, str] = {}
     if scaled:
-        contours, roles = apply_marks(contours, detected or [], scaled)
+        contours, roles = apply_marks(contours, detected or [], scaled, corridor)
     # Route IDs keep their legacy numbering. Other detected instances follow them.
     selected = {id(contour) for contour in contours}
     candidates = sorted(contours, key=_centroid_y, reverse=True)
@@ -714,7 +714,24 @@ def _hold_under(point, pools: list[list[np.ndarray]]) -> np.ndarray | None:
     return min(near, key=lambda t: t[:2])[2] if near else None
 
 
-def apply_marks(contours: list, detected: list, marks: list[tuple[int, int, str]]):
+def _skip_tag(hold: np.ndarray, route: list) -> np.ndarray:
+    """A tap on a start/finish tag (a small sticker beside the hold) means the hold next to it."""
+    if len(route) < 3:
+        return hold
+    area = cv2.contourArea(hold)
+    median = float(np.median([cv2.contourArea(c) for c in route]))
+    if area >= 0.15 * median:
+        return hold
+    c0 = tuple(float(v) for v in _centroid(hold))
+    reach = 2 * math.sqrt(max(area, 1.0)) + 20
+    near = [(-cv2.pointPolygonTest(c, c0, True), cv2.contourArea(c), i) for i, c in enumerate(route)
+            if c is not hold and cv2.contourArea(c) >= 0.3 * median]
+    near = [t for t in near if t[0] <= reach]
+    return route[min(near)[2]] if near else hold
+
+
+def apply_marks(contours: list, detected: list, marks: list[tuple[int, int, str]],
+                corridor: bool = True):
     """Keep the tapped start/finish holds, and with a finish, only holds along the route.
 
     Returns (route contours, {id(contour): role}).
@@ -727,13 +744,14 @@ def apply_marks(contours: list, detected: list, marks: list[tuple[int, int, str]
         hold = _hold_under((float(x), float(y)), [route, detected])
         if hold is None:
             continue
+        hold = _skip_tag(hold, route)
         if all(hold is not c for c in route):
             route.append(hold)
         keep.add(id(hold))
         if role in anchors:   # "color" taps are kept as ordinary hand holds
             roles[id(hold)] = role
             anchors[role].append(_centroid(hold))
-    if not (anchors["start"] and anchors["finish"]):
+    if not (corridor and anchors["start"] and anchors["finish"]):
         return route, roles
     # Corridor around the start -> finish line: wide enough for side holds and feet below
     # the start, narrow enough to drop a same-color route a few metres away.

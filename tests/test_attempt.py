@@ -230,3 +230,29 @@ def test_pose_model_download_failure_is_explained(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="download_pose_model.py"):
         attempt.ensure_pose_model()
     assert not (tmp_path / "pose.task").exists()
+
+
+def test_route_follows_the_climbers_hands_not_a_straight_line():
+    """Chris's clip: the route zig-zags left of the start->finish line; the straight corridor
+    dropped the real holds. Holds the climber used, and holds near that path, stay."""
+    holds = [square_hold(1, 400, 900, role="start"), square_hold(2, 150, 650), square_hold(3, 160, 420),
+             square_hold(4, 420, 200, role="finish"), square_hold(5, 120, 540),   # near the path
+             square_hold(6, 750, 500)]                                           # other route
+    frames = timeline([(1.0, body(H1 := (400, 900), H1, (400, 1000), (420, 1000))),
+                       (1.0, body((150, 650), H1, (400, 1000), (420, 1000))),
+                       (1.0, body((150, 650), (160, 420), (400, 1000), (420, 1000))),
+                       (1.0, body((420, 200), (160, 420), (400, 1000), (420, 1000)))])
+    ids = attempt.route_from_contacts(holds, find_contacts(frames, holds, PPC))
+    assert ids == {1, 2, 3, 4, 5}
+
+
+def test_tap_on_a_start_tag_picks_the_hold_beside_it(monkeypatch, tmp_path):
+    import analyze as pipeline
+    monkeypatch.setenv("CLIMB_DETECTOR_WEIGHTS", str(tmp_path / "missing.pt"))
+    img = np.full((1200, 900, 3), (200, 215, 225), np.uint8)
+    for y in (1000, 750, 500, 250):
+        cv2.ellipse(img, (450, y), (50, 35), 0, 0, 360, (60, 170, 40), -1)
+    cv2.rectangle(img, (515, 990), (527, 1002), (60, 170, 40), -1)   # little green tag
+    res = pipeline.analyze(img, (521, 996), marks=[(521, 996, "start"), (450, 250, "finish")])
+    start = [h for h in res["holds"] if h.role == "start"]
+    assert len(start) == 1 and abs(start[0].x - 450) < 5 and abs(start[0].y - 1000) < 5
