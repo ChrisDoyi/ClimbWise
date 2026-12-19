@@ -139,3 +139,8 @@ Each entry records who, date, what changed, how to run, and what's next.
 ## Claude, 2026-12-18 — New direction: video attempt coach (Chris approved)
 - Climber marks the route, app measures the attempt. `verdict.per_move` per hand move along the route: status (done / skipped / came off / not reached), seconds, foot re-placements and placements, hips outside feet, elbow angle. `compare_attempts(before, after)` + `POST /api/compare` -> per-move deltas, `biggest_difference` sentence, up to 5 differences. Moves are numbered along the route so two clips of one problem line up (same start/finish taps).
 - UI: "Move by move" table and "Compare with my previous attempt" (last attempt kept in localStorage). README intro rewritten. Codex queue: Q13 is now attempt history + progress, then Q15 timeline, Q14 eval set. 66 tests pass.
+
+## Claude, 2026-12-19 — Q12 and Q13 done (Codex was idle)
+- Q12: holds table has an "Arrow" dropdown per hand hold (guess / 8 directions) -> sets `pull_override` in the edit list -> Recalculate. Unset arrows show "(guess)". Checked in headless Chrome: choosing up-right + Recalculate gives "pull up-right (your setting)".
+- Q13: "Problem name" field on the attempt card; every attempt check is saved to localStorage `attempts` (max 40, oldest dropped if storage is full) with a 240 px thumbnail and the verdict. "My attempts" card groups by problem (Sent! when topped), tick two -> /api/compare. After a check, "Compare with your last try on this problem" replaces the old compare-with-previous button. Checked in headless Chrome across a page reload.
+- Codex: next up is Q15 (video timeline), then Q14 (attempt eval set).

@@ -103,12 +103,12 @@ marks the route (taps), the app measures the attempt and tracks progress. Photo 
 - [x] **Q5. Large-photo speed.** Phone photos are 12+ MP. Downscale to a max side of 1600 px before detection and scale results
       back to the original coordinates. Add timing (ms) to the JSON as `timing_ms`. Add a test that a 4000x3000 image
       gives the same route and grade as its 1600 px version. Record typical times in TESTING.md.
-- [~] Claude **Q12. Fix pull arrows by hand (DO THIS NEXT, Chris hit it).** Backend is done by Claude: each candidate in /api/analyze has
+- [x] **Q12. Fix pull arrows by hand (DO THIS NEXT, Chris hit it).** Backend is done by Claude: each candidate in /api/analyze has
       `pull_override` (null), and /api/reanalyze accepts `pull_override` per hold: one of down, up, left, right, down-left, down-right,
       up-left, up-right; the hold then gets that arrow and label "pull <dir> (your setting)". UI: in the Holds table add a direction
       dropdown per hold ("guess" by default) that sets edits[i].pull_override and enables Recalculate. Label arrows/hold types "guess".
       Done when changing a dropdown + Recalculate redraws that arrow (check in a browser) and a test covers the JSON round trip.
-- [~] Claude **Q13. Attempt history + progress (new direction, 2026-12-18).** The app is now a video attempt coach: the climber taps the
+- [x] **Q13. Attempt history + progress (new direction, 2026-12-18).** The app is now a video attempt coach: the climber taps the
       route, the app measures the attempt. /api/attempt returns `verdict.per_move` (move, hold, status, seconds, foot_replacements,
       hips_outside_frac) and /api/compare compares two verdicts. Add a "My attempts" panel (localStorage, no server change): save each
       attempt (date, problem name typed by the user, thumbnail of `annotated`, verdict). Group by problem; show a small progress list

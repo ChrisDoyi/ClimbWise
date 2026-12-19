@@ -95,6 +95,8 @@
  <h3 style="margin-top:0">Check my attempt (video)</h3>
  <p class="muted">Prop your phone behind you so the whole route and your whole body are in view, film one attempt,
   then upload it. Uses the wall angle and your height from above.</p>
+ <label>Problem name (so attempts on the same problem are grouped)</label>
+ <input type="text" id="vproblem" placeholder="e.g. green V4 in the cave" maxlength="60" style="width:100%;padding:8px;box-sizing:border-box">
  <div class="pick"><label class="pickbtn" for="vfile">Upload video</label></div>
  <input type="file" id="vfile" accept="video/*" hidden>
  <p id="v-status" class="hint" role="status"></p>
@@ -117,6 +119,14 @@
   <h3>Holds you used</h3>
   <table id="vseq"></table>
  </div>
+</div>
+
+<div class="card" id="history-card">
+ <h3 style="margin-top:0">My attempts</h3>
+ <p class="muted">Saved in this browser after every attempt check. Tick two attempts of one problem to compare them move by move.</p>
+ <div id="history"></div>
+ <button type="button" id="hcompare" disabled>Tick two attempts to compare</button>
+ <div id="hcompare-out" style="background:#eef4ff;border-radius:10px;padding:10px;margin-top:8px" hidden></div>
 </div>
 <dialog id="roles" aria-labelledby="role-title">
  <h3 id="role-title">Hold role</h3>
@@ -252,11 +262,27 @@ function renderResults(d){
   $('grade').textContent=g.low!=null?`${g.grade}  (V${g.low}–V${g.high})`:g.grade;
   $('why').textContent=g.why;
   $('warn').textContent=d.warning||'';
+  const dirs=['down','down-left','down-right','left','right','up','up-left','up-right'];
   $('holds').innerHTML='<tr><th>#</th><th>Role</th><th>Type (guess)</th><th>Size</th><th>How to pull</th></tr>'+
-    d.holds.map(h=>`<tr><td>${h.id}</td><td>${h.role}</td><td>${h.kind}</td><td>${h.width_cm} cm</td><td>${h.pull_label}</td></tr>`).join('');
+    d.holds.map(h=>{
+      const cur=(edits.find(e=>e.id===h.id)||{}).pull_override||'';
+      const pick=h.role==='foot'?'':`<br><label class="muted">Arrow: <select class="pull-pick" data-hold-id="${h.id}"><option value="">guess</option>`+
+        dirs.map(x=>`<option value="${x}"${x===cur?' selected':''}>${x}</option>`).join('')+'</select></label>';
+      return `<tr><td>${h.id}</td><td>${h.role}</td><td>${h.kind}</td><td>${h.width_cm} cm</td><td>${esc(h.pull_label)}${cur?'':' <span class="muted">(guess)</span>'}${pick}</td></tr>`;
+    }).join('');
   $('moves').innerHTML='<tr><th>Move</th><th>Distance</th><th>Body position</th></tr>'+
     d.moves.map(m=>`<tr><td>${m.frm} → ${m.to}</td><td>${m.distance_cm} cm (${Math.round(m.reach_ratio*100)}% span)</td><td>${m.technique?`<b>${m.hand} hand · ${m.technique}</b><br>${m.balance}`:m.hint}</td></tr>`).join('');
 }
+
+// Arrow direction picker: a photo can't show which side is incut, so let the climber set it.
+$('holds').addEventListener('change',e=>{
+  const sel=e.target.closest('.pull-pick'); if(!sel||busy||resultVersion!==revision) return;
+  const hold=edits.find(c=>c.id===Number(sel.dataset.holdId)); if(!hold) return;
+  hold.pull_override=sel.value||null;
+  dirty=true;
+  $('edit-status').textContent='Recalculate to redraw the arrows, moves and grade.';
+  updateButtons();
+});
 
 function renderTargets(){
   const focusedId=document.activeElement?.dataset.holdId;
@@ -450,32 +476,86 @@ $('vgo').onclick=async()=>{
     const pct=x=>x==null?'–':Math.round(x*100)+'%';
     $('vmoves').innerHTML='<tr><th>Move</th><th>To hold</th><th>Time</th><th>Foot re-placements</th><th>Hips outside feet</th></tr>'+
       v.per_move.map(m=>`<tr><td>${m.move}</td><td>${m.hold}</td><td>${m.reached?(m.seconds!=null?m.seconds.toFixed(1)+' s':'✓'):m.status==='came off'?'<b>came off</b>':esc(m.status)}</td><td>${m.foot_replacements??'–'}</td><td>${pct(m.hips_outside_frac)}</td></tr>`).join('');
-    showCompare(v);
+    showCompare(v,d.annotated);
     $('vout').style.display='block'; $('v-status').textContent='';
   }catch(err){$('v-status').textContent='Attempt check failed: '+err.message;}
   finally{vbusy=false; vbuttons();}
 };
 
-// Compare with the previous attempt (kept in this browser). Moves are numbered along the route,
-// so use the same start and finish taps on the same problem.
-function showCompare(v){
-  let prev=null; try{prev=JSON.parse(localStorage.getItem('lastAttempt')||'null');}catch{}
-  localStorage.setItem('lastAttempt',JSON.stringify({when:new Date().toISOString(),verdict:v}));
-  const btn=$('vcompare'); $('vcompare-out').hidden=true;
-  if(!prev||!prev.verdict){btn.hidden=true;return;}
-  btn.hidden=false;
-  btn.textContent='Compare with my previous attempt ('+new Date(prev.when).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+')';
-  btn.onclick=async()=>{
-    try{
-      const r=await fetch('/api/compare',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({before:prev.verdict,after:v})});
-      const c=await r.json(); if(!r.ok) throw Error(c.detail||'compare failed');
-      const both=(a,f=x=>x)=>`${f(a[0])} → ${f(a[1])}`;
-      $('vcompare-out').innerHTML=`<b>Biggest difference:</b> ${esc(c.biggest_difference)}<br>`+
-        `<span class="muted">Reached ${both(c.reached,esc)} · foot re-placements ${both(c.foot_readjustments)} · climbing time ${both(c.climb_seconds,x=>x+' s')}</span>`+
-        (c.differences.length>1?'<ul>'+c.differences.slice(1).map(d=>'<li>'+esc(d)+'</li>').join('')+'</ul>':'');
-      $('vcompare-out').hidden=false;
-    }catch(err){$('vcompare-out').textContent='Compare failed: '+err.message; $('vcompare-out').hidden=false;}
-  };
+// ---------- attempt history (localStorage) and comparison
+// Moves are numbered along the route, so compare attempts with the same start and finish taps.
+const HKEY='attempts', HMAX=40;
+const loadHistory=()=>{try{const a=JSON.parse(localStorage.getItem(HKEY)||'[]');return Array.isArray(a)?a:[];}catch{return [];}};
+const saveHistory=a=>{
+  for(let list=a.slice(-HMAX);;list=list.slice(1)){   // drop the oldest if storage is full
+    try{localStorage.setItem(HKEY,JSON.stringify(list));return;}catch{if(list.length<=1) return;}
+  }
+};
+$('vproblem').value=localStorage.getItem('lastProblem')||'';
+function thumbnail(dataUrl){
+  return new Promise(res=>{const im=new Image();im.onload=()=>{
+    const c=document.createElement('canvas'),k=240/Math.max(im.width,im.height);
+    c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',0.7));};
+    im.onerror=()=>res('');im.src=dataUrl;});
 }
+async function showCompare(v,annotated){
+  const problem=$('vproblem').value.trim()||'Unnamed problem';
+  localStorage.setItem('lastProblem',$('vproblem').value.trim());
+  const list=loadHistory();
+  const prev=[...list].reverse().find(a=>a.problem===problem);
+  const entry={id:Date.now(),when:new Date().toISOString(),problem,thumb:await thumbnail(annotated),verdict:v};
+  list.push(entry); saveHistory(list); renderHistory();
+  const btn=$('vcompare'); $('vcompare-out').hidden=true;
+  if(!prev){btn.hidden=true;return;}
+  btn.hidden=false; btn.textContent='Compare with your last try on this problem ('+fmtWhen(prev.when)+')';
+  btn.onclick=()=>compareInto($('vcompare-out'),prev,entry);
+}
+const fmtWhen=w=>new Date(w).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+async function compareInto(box,before,after){
+  try{
+    const r=await fetch('/api/compare',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({before:before.verdict,after:after.verdict})});
+    const c=await r.json(); if(!r.ok) throw Error(typeof c.detail==='string'?c.detail:'compare failed');
+    const both=(a,f=x=>x)=>`${f(a[0])} → ${f(a[1])}`;
+    box.innerHTML=`<b>${esc(fmtWhen(before.when))} → ${esc(fmtWhen(after.when))}</b><br><b>Biggest difference:</b> ${esc(c.biggest_difference)}<br>`+
+      `<span class="muted">Reached ${both(c.reached,esc)} · foot re-placements ${both(c.foot_readjustments)} · climbing time ${both(c.climb_seconds,x=>x+' s')}</span>`+
+      (c.differences.length>1?'<ul>'+c.differences.slice(1).map(d=>'<li>'+esc(d)+'</li>').join('')+'</ul>':'');
+  }catch(err){box.textContent='Compare failed: '+err.message;}
+  box.hidden=false;
+}
+function renderHistory(){
+  const list=loadHistory(), groups={};
+  for(const a of list)(groups[a.problem]=groups[a.problem]||[]).push(a);
+  const names=Object.keys(groups);
+  $('history').innerHTML=!names.length?'<p class="muted">No attempts yet.</p>':names.map(n=>{
+    const rows=groups[n].map(a=>{const v=a.verdict||{};
+      return `<tr><td><input type="checkbox" class="hpick" data-id="${a.id}" aria-label="Select attempt"></td>`+
+        `<td>${a.thumb?`<img src="${a.thumb}" style="width:56px;border-radius:4px">`:''}</td>`+
+        `<td>${esc(fmtWhen(a.when))}</td><td>${v.topped?'<b>Sent!</b>':esc(v.reached||'')}</td>`+
+        `<td>${v.foot_readjustments??'–'}</td><td><button type="button" class="small hdel" data-id="${a.id}" style="background:#999">Delete</button></td></tr>`;}).join('');
+    const sent=groups[n].some(a=>a.verdict&&a.verdict.topped);
+    return `<h4 style="margin:.8em 0 .3em">${esc(n)} <span class="muted">${groups[n].length} attempt${groups[n].length>1?'s':''}${sent?' · sent':''}</span></h4>`+
+      `<table><tr><th></th><th></th><th>When</th><th>Result</th><th>Foot re-placements</th><th></th></tr>${rows}</table>`;
+  }).join('');
+  hbuttons();
+}
+function picked(){return [...document.querySelectorAll('.hpick:checked')].map(b=>Number(b.dataset.id));}
+function hbuttons(){
+  const ids=picked(), b=$('hcompare');
+  b.disabled=ids.length!==2;
+  b.textContent=ids.length===2?'Compare these two':'Tick two attempts to compare';
+}
+$('history').addEventListener('change',e=>{if(e.target.classList.contains('hpick')) hbuttons();});
+$('history').addEventListener('click',e=>{
+  const d=e.target.closest('.hdel'); if(!d) return;
+  saveHistory(loadHistory().filter(a=>a.id!==Number(d.dataset.id))); renderHistory();
+});
+$('hcompare').onclick=()=>{
+  const ids=picked(); if(ids.length!==2) return;
+  const list=loadHistory(), pair=list.filter(a=>ids.includes(a.id)).sort((a,b)=>a.id-b.id);
+  if(pair.length===2) compareInto($('hcompare-out'),pair[0],pair[1]);
+};
+localStorage.removeItem('lastAttempt');
+renderHistory();
 </script></body></html>
