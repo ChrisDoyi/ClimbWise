@@ -1,561 +1,237 @@
 <!DOCTYPE html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Climb Analyzer</title>
-<style>
- body{font-family:system-ui,sans-serif;margin:0;padding:16px;max-width:900px;margin:auto;background:#f6f6f4;color:#222}
- h1{font-size:1.4rem;margin:.2em 0}
- .card{background:#fff;border-radius:12px;padding:14px;margin:12px 0;box-shadow:0 1px 3px #0001}
- label{display:block;margin:.5em 0 .2em;font-size:.9rem;color:#555}
- input[type=number],input[type=range]{width:100%}
- .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
- #wrap{position:relative;display:inline-block;max-width:100%}
- #photo,#result{max-width:100%;border-radius:8px;display:block}
- #editor{position:relative}
- #result{width:100%}
- #hit-areas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y}
- .hold-target{fill:#fff2;stroke:var(--outline,#ffc928);stroke-width:2;vector-effect:non-scaling-stroke;cursor:pointer}
- .hold-target[data-role=start]{--outline:#42e069}
- .hold-target[data-role=finish]{--outline:#ff5151}
- .hold-target[data-role=foot]{--outline:#4ee7fa}
- .hold-target.excluded{fill:#0002;stroke:#fff;stroke-dasharray:4 3}
- .hold-target:focus-visible{stroke:#1f6feb;stroke-width:4;outline:none}
- .role-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
- dialog{max-width:calc(100% - 48px);border:0;border-radius:12px}
- dialog::backdrop{background:#0008}
- button{background:#1f6feb;color:#fff;border:0;border-radius:8px;padding:12px 18px;font-size:1rem;width:100%}
- button:disabled{background:#999}
- .grade{font-size:2.4rem;font-weight:700}
- .detector-badge{width:fit-content;padding:3px 8px;margin:4px 0 8px;border-radius:8px;background:#e9eef2;color:#344354;font-size:.8rem}
- table{border-collapse:collapse;width:100%;font-size:.88rem} td,th{border-bottom:1px solid #eee;padding:6px;text-align:left;vertical-align:top}
- .muted{color:#777;font-size:.85rem}
- button.small{width:auto;padding:6px 10px;font-size:.85rem;margin-top:4px}
- .hint{color:#b35900;font-weight:600;margin:.3em 0}
- .pick{display:flex;gap:10px;margin:.4em 0}
- .pickbtn{flex:1;text-align:center;background:#1f6feb;color:#fff;border-radius:8px;padding:12px;font-size:1rem;cursor:pointer;margin:0}
- .pickbtn+.pickbtn{background:#fff;color:#1f6feb;border:2px solid #1f6feb}
- .card.dragging{outline:3px dashed #1f6feb}
- .mark{position:absolute;width:22px;height:22px;border:3px solid #fff;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;color:#fff;font:700 12px/22px system-ui;text-align:center;box-shadow:0 0 3px #000a}
- .mark.start{background:#1fa64a} .mark.finish{background:#e33} .mark.color{background:#1f6feb}
- .modes{display:flex;gap:6px;margin:6px 0} .modes button{flex:1;background:#fff;color:#1f6feb;border:2px solid #1f6feb;padding:8px;font-size:.9rem}
- .modes button.on{background:#1f6feb;color:#fff}
-</style></head><body>
-<h1>Climb Analyzer <span class="muted">prototype</span></h1>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Climb</title>
+<meta name="description" content="Train, time your hangs and check your bouldering attempts.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#140b18" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-title" content="Climb">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
 
-<div class="card">
- <label>1. Photo of the climb (straight-on works best)</label>
- <div class="pick">
-  <label class="pickbtn" for="camera">Take photo</label>
-  <label class="pickbtn" for="file">Upload photo</label>
+<main>
+<!-- ---------- Home -->
+<section class="view" id="view-home" data-title="Home">
+ <header class="top">
+  <h1>Climb</h1>
+  <button type="button" class="icon-btn" id="open-profile" aria-label="Your details">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.4 3.8-7 8-7s7.4 2.6 8 7"/></svg>
+  </button>
+ </header>
+ <div class="hero">
+  <p class="hero-count" id="week-count"></p>
+  <svg id="week-wall" viewBox="0 0 360 190" role="img" aria-labelledby="week-count"></svg>
  </div>
- <input type="file" id="camera" accept="image/*" capture="environment" hidden>
- <input type="file" id="file" accept="image/*" hidden>
- <p class="muted" id="drop">Or drag a photo onto this box. <span id="fname"></span></p>
- <p class="muted">2. Tap your start hold (both if there are two), then the finish hold. The finish keeps other routes
-  of the same color out. If the route starts on a shared volume, press Route color and tap one or more holds of the route's color.</p>
- <div class="modes" id="modes"><button type="button" data-mode="start">Start hold(s)</button><button type="button" data-mode="finish">Finish hold</button><button type="button" data-mode="color">Route color</button><button type="button">Clear</button></div>
-
- <p id="photo-status" class="hint" role="status"></p>
- <div id="wrap"><img id="photo"></div>
-</div>
-
-<div class="card">
- <div class="row">
-  <div><label>Wall angle: <b id="angv">0</b>° (negative = slab, positive = overhang)</label>
-   <input type="range" id="angle" min="-20" max="90" value="0">
-   <button type="button" id="measure" class="small">Measure with phone</button>
-   <span class="muted" id="measure-status"></span></div>
-  <div><label>Route height (m), leave blank to measure from the bolt holes</label><input type="number" id="rh" placeholder="auto" step="0.5" min="0"></div>
-  <div><label>Your height (cm)</label><input type="number" id="height" value="175"></div>
-  <div><label>Ape index (cm, wingspan minus height)</label><input type="number" id="ape" value="0"></div>
-  <div><label>Color tolerance: <b id="tolv">1.0</b></label><input type="range" id="tol" min="0.5" max="2" step="0.1" value="1"></div>
-  <div><label>Bottom part that is feet only (%)</label><input type="number" id="foot" value="0" min="0" max="50"></div>
+ <a class="card next" id="home-training" href="#/train">
+  <span><b id="home-training-title">Training</b><span class="muted" id="home-training-detail">Timers, workouts and plans</span></span>
+  <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+ </a>
+ <a class="btn" href="#/coach/video">Check an attempt</a>
+ <div id="home-last"></div>
+ <div class="card" id="install" hidden>
+  <h2>Put Climb on your home screen</h2>
+  <p id="install-how"></p>
+  <div class="actions"><button type="button" class="btn" id="install-go" hidden>Install</button>
+  <button type="button" class="btn quiet" id="install-hide">Not now</button></div>
  </div>
- <br><button id="go" disabled>Choose a photo first</button>
-</div>
+</section>
 
-<div class="card" id="out" style="display:none">
- <div class="detector-badge" id="detector-mode" role="status" hidden></div>
- <div class="grade" id="grade"></div>
- <div class="muted" id="why"></div>
- <div class="muted" id="scale-info"></div>
- <p id="warn" style="color:#c33"></p>
- <p class="muted" id="edit-help">Tap a hold to include or exclude it. Press and hold, or use Shift+Enter on a focused hold, to change its role.</p>
- <div id="editor">
-  <img id="result" alt="Climbing wall with route overlays">
-  <svg id="hit-areas" xmlns="http://www.w3.org/2000/svg" aria-label="Editable holds" aria-describedby="edit-help"></svg>
+<!-- ---------- Train (filled by training/training.js) -->
+<section class="view" id="view-train" data-title="Train" hidden>
+ <div id="training-root"></div>
+ <div id="training-missing" hidden>
+  <header class="top"><h1>Train</h1></header>
+  <p class="muted">Training couldn't be loaded. Open the app once while it can reach your computer, then it will work offline.</p>
  </div>
- <p id="edit-status" class="muted" role="status"></p>
- <button id="apply" disabled>Recalculate route</button>
- <p class="muted">Magenta arrows show the pull direction. Green outline = start, red = finish, cyan = foot.</p>
- <h3>Holds</h3><table id="holds"></table>
- <h3>Moves and body position</h3><table id="moves"></table>
-</div>
-<div class="card" id="attempt-card">
- <h3 style="margin-top:0">Check my attempt (video)</h3>
- <p class="muted">Prop your phone behind you so the whole route and your whole body are in view, film one attempt,
-  then upload it. Uses the wall angle and your height from above.</p>
- <label>Problem name (so attempts on the same problem are grouped)</label>
- <input type="text" id="vproblem" placeholder="e.g. green V4 in the cave" maxlength="60" style="width:100%;padding:8px;box-sizing:border-box">
- <div class="pick"><label class="pickbtn" for="vfile">Upload video</label></div>
- <input type="file" id="vfile" accept="video/*" hidden>
- <p id="v-status" class="hint" role="status"></p>
- <div class="modes" id="vmodes"><button type="button" data-mode="start">Start hold(s)</button><button type="button" data-mode="finish">Finish hold</button><button type="button" data-mode="color">Route color</button><button type="button">Clear</button></div>
+</section>
 
- <div id="vwrap" style="position:relative;display:inline-block;max-width:100%"><img id="vframe" style="max-width:100%;border-radius:8px;display:block"></div>
- <br><button id="vgo" disabled>Upload a video first</button>
- <div id="vout" style="display:none">
-  <div id="vkey" style="background:#fff4e5;border-radius:10px;padding:10px;margin:10px 0"></div>
-  <p id="vgood" style="background:#eaf7ec;border-radius:10px;padding:10px"></p>
-  <p class="muted" id="vstats"></p>
-  <img id="vresult" style="max-width:100%;border-radius:8px" alt="Route with the holds you used">
-  <p class="muted">Dots show what you used: blue = left hand, orange = right hand, cyan = left foot, yellow = right foot.</p>
-  <h3>Move by move</h3>
-  <table id="vmoves"></table>
-  <div id="vcompare-box" style="margin-top:12px">
-   <button type="button" id="vcompare" class="small" hidden></button>
-   <div id="vcompare-out" style="background:#eef4ff;border-radius:10px;padding:10px;margin-top:8px" hidden></div>
+<!-- ---------- Coach -->
+<section class="view" id="view-coach" data-title="Coach" hidden>
+ <header class="top"><h1>Coach</h1></header>
+ <nav class="seg" aria-label="Coach mode">
+  <a href="#/coach/video" data-coach="video">Video attempt</a>
+  <a href="#/coach/photo" data-coach="photo">Photo beta</a>
+ </nav>
+
+ <div class="card notice" id="server-off" role="status" hidden>
+  <h2>Can't reach your computer</h2>
+  <p>Video and photo analysis run on your computer. Start Climb there, then try again. Training and your saved attempts still work.</p>
+  <button type="button" class="btn secondary" id="server-retry">Try again</button>
+ </div>
+
+ <div id="coach-video">
+  <div class="card">
+   <h2>Film one attempt</h2>
+   <p class="muted">Prop your phone behind you with the whole route and your whole body in view.</p>
+   <label for="vproblem">Problem name</label>
+   <input type="text" id="vproblem" placeholder="Green V4 in the cave" maxlength="60" autocomplete="off">
+   <label class="btn" for="vfile" id="vpick" role="button" tabindex="0">Choose a video</label>
+   <input type="file" id="vfile" accept="video/*" hidden>
   </div>
-  <h3>Holds you used</h3>
-  <table id="vseq"></table>
+  <div class="card" id="vtap-card" hidden>
+   <h2>Mark the route</h2>
+   <p id="v-status" class="hint" role="status"></p>
+   <div class="seg modes" id="vmodes"><button type="button" data-mode="start">Start</button><button type="button" data-mode="finish">Finish</button><button type="button" data-mode="color">Color</button><button type="button">Clear</button></div>
+   <div class="tapbox" id="vwrap"><img id="vframe" alt="Wall from your video. Tap your start and finish holds."></div>
+  </div>
  </div>
-</div>
 
-<div class="card" id="history-card">
- <h3 style="margin-top:0">My attempts</h3>
- <p class="muted">Saved in this browser after every attempt check. Tick two attempts of one problem to compare them move by move.</p>
+ <div id="coach-photo" hidden>
+  <div class="card" id="photo-card">
+   <h2>Photograph the climb</h2>
+   <p class="muted" id="drop">Stand straight in front of it. You get the holds, a rough grade and a first guess at the beta.</p>
+   <div class="actions">
+    <label class="btn" for="camera" role="button" tabindex="0">Take photo</label>
+    <label class="btn secondary" for="file" role="button" tabindex="0">Choose photo</label>
+   </div>
+   <input type="file" id="camera" accept="image/*" capture="environment" hidden>
+   <input type="file" id="file" accept="image/*" hidden>
+   <p class="muted" id="fname"></p>
+  </div>
+  <div class="card" id="tap-card" hidden>
+   <h2>Mark the route</h2>
+   <p id="photo-status" class="hint" role="status"></p>
+   <div class="seg modes" id="modes"><button type="button" data-mode="start">Start</button><button type="button" data-mode="finish">Finish</button><button type="button" data-mode="color">Color</button><button type="button">Clear</button></div>
+   <div class="tapbox" id="wrap"><img id="photo" alt="Your photo. Tap your start and finish holds."></div>
+  </div>
+ </div>
+
+ <div class="card" id="wall-card" hidden>
+  <div class="split"><h2>Wall angle</h2><output class="big" id="angle-out" for="angle"><span id="angv">0</span>°</output></div>
+  <input type="range" id="angle" min="-20" max="90" value="0" aria-label="Wall angle in degrees">
+  <div class="scale-ends muted"><span>Slab</span><span id="angle-style">Vertical</span><span>Roof</span></div>
+  <button type="button" id="measure" class="btn quiet">Measure with phone</button>
+  <p class="muted" id="measure-status" role="status"></p>
+  <details>
+   <summary>More settings</summary>
+   <label for="rh">Route height in meters</label>
+   <input type="number" id="rh" placeholder="Measured from the bolt holes" step="0.5" min="0" inputmode="decimal">
+   <div id="photo-settings">
+    <label for="tol">Color tolerance: <b id="tolv">1.0</b></label>
+    <input type="range" id="tol" min="0.5" max="2" step="0.1" value="1">
+    <label for="foot">Bottom part that is feet only (%)</label>
+    <input type="number" id="foot" value="0" min="0" max="50" inputmode="numeric">
+   </div>
+  </details>
+ </div>
+
+ <button type="button" class="btn" id="vgo" hidden disabled>Check attempt</button>
+ <button type="button" class="btn" id="go" hidden disabled>Analyze</button>
+ <div class="working" id="working" role="status" hidden><i></i><span id="working-text"></span></div>
+
+ <!-- video result -->
+ <div id="vout" hidden>
+  <div class="hero verdict">
+   <p id="vreached" class="hero-count"></p>
+   <div id="vkey"></div>
+  </div>
+  <video id="vplayer" controls playsinline preload="metadata"></video>
+  <div class="card good"><h2>Went well</h2><p id="vgood"></p></div>
+  <div class="stats" id="vstats"></div>
+  <p class="muted" id="vnote"></p>
+  <div class="card" id="vcompare-box" hidden>
+   <button type="button" id="vcompare" class="btn secondary"></button>
+   <div id="vcompare-out" class="compare" hidden></div>
+  </div>
+  <div class="card">
+   <h2>Move by move</h2>
+   <ul class="rows" id="vmoves"></ul>
+  </div>
+  <div class="card">
+   <h2>Holds you used</h2>
+   <img id="vresult" alt="Route with the holds you used">
+   <p class="keys"><span style="--k:#00a0ff">Left hand</span><span style="--k:#ff8c00">Right hand</span><span style="--k:#00e5ff">Left foot</span><span style="--k:#ffdc00">Right foot</span></p>
+   <ul class="rows" id="vseq"></ul>
+  </div>
+ </div>
+
+ <!-- photo result -->
+ <div id="out" hidden>
+  <div class="hero verdict">
+   <p class="grade" id="grade"></p>
+   <p id="why"></p>
+   <p id="scale-info"></p>
+   <span class="chip" id="detector-mode" role="status" hidden></span>
+  </div>
+  <p id="warn" class="bad"></p>
+  <div class="card">
+   <h2>Route</h2>
+   <p class="muted" id="edit-help">Tap a hold to add or remove it. Press and hold (or Shift+Enter) to change its role.</p>
+   <div id="editor">
+    <img id="result" alt="Climbing wall with route overlays">
+    <svg id="hit-areas" xmlns="http://www.w3.org/2000/svg" aria-label="Editable holds" aria-describedby="edit-help"></svg>
+   </div>
+   <p class="keys"><span style="--k:#42e069">Start</span><span style="--k:#ff5151">Finish</span><span style="--k:#4ee7fa">Foot</span><span style="--k:#e63ce6">Pull direction</span></p>
+   <div id="step-box">
+    <div class="stepper"><button type="button" class="btn secondary" id="step-prev">Back</button><b id="step-count" aria-live="polite"></b><button type="button" class="btn secondary" id="step-next">Next</button></div>
+    <div id="step-cue"></div>
+   </div>
+   <p id="edit-status" class="muted" role="status"></p>
+   <button type="button" class="btn secondary" id="apply" disabled>Recalculate route</button>
+  </div>
+  <div class="card" id="moves-box"><details><summary>All moves</summary><ul class="rows" id="moves"></ul></details></div>
+  <div class="card"><details id="holds-box"><summary>Holds and pull directions</summary><ul class="rows" id="holds"></ul></details></div>
+ </div>
+</section>
+
+<!-- ---------- Progress -->
+<section class="view" id="view-progress" data-title="Progress" hidden>
+ <header class="top"><h1>Progress</h1></header>
+ <div id="training-history"></div>
+ <h2 class="section" id="attempts-title">Attempts</h2>
  <div id="history"></div>
- <button type="button" id="hcompare" disabled>Tick two attempts to compare</button>
- <div id="hcompare-out" style="background:#eef4ff;border-radius:10px;padding:10px;margin-top:8px" hidden></div>
-</div>
+ <div id="hcompare-bar" hidden>
+  <button type="button" class="btn" id="hcompare" disabled>Pick two to compare</button>
+ </div>
+ <div class="card compare" id="hcompare-out" hidden></div>
+</section>
+</main>
+
+<nav class="tabbar" aria-label="Main">
+ <a href="#/home" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5.5v-6h-5v6H4z"/></svg>Home</a>
+ <a href="#/train" data-tab="train"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M9.5 3h5"/></svg>Train</a>
+ <a href="#/coach" data-tab="coach"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12.5" height="12" rx="3"/><path d="m15.5 11 5.5-3v8l-5.5-3"/></svg>Coach</a>
+ <a href="#/progress" data-tab="progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-6M12 20V9M19 20V4"/></svg>Progress</a>
+</nav>
+
+<div id="toast" role="status" hidden><span></span><button type="button" hidden></button></div>
+
 <dialog id="roles" aria-labelledby="role-title">
- <h3 id="role-title">Hold role</h3>
+ <h2 id="role-title">Hold role</h2>
  <form method="dialog" class="role-actions">
-  <button value="hand">Hand</button><button value="start">Start</button>
-  <button value="finish">Finish</button><button value="foot">Foot</button>
-  <button value="cancel">Cancel</button>
+  <button class="btn secondary" value="hand">Hand</button><button class="btn secondary" value="start">Start</button>
+  <button class="btn secondary" value="finish">Finish</button><button class="btn secondary" value="foot">Foot</button>
+  <button class="btn quiet" value="cancel">Cancel</button>
  </form>
 </dialog>
 
-<script>
-const $=id=>document.getElementById(id);
-// Start / finish taps on a photo or video frame. The first start hold sets the route color;
-// the finish limits the route to holds between them.
-function makeTapper(img, wrap, modeBox, statusEl, onChange){
-  const st={marks:[],mode:'start'};
-  const render=()=>{
-    wrap.querySelectorAll('.mark').forEach(n=>n.remove());
-    for(const m of st.marks){
-      const d=document.createElement('div'); d.className='mark '+m.role; d.textContent={start:'S',finish:'F',color:'C'}[m.role];
-      d.style.left=(m.x*100)+'%'; d.style.top=(m.y*100)+'%'; wrap.appendChild(d);
-    }
-    modeBox.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b.dataset.mode===st.mode));
-    const starts=st.marks.filter(m=>m.role==='start').length, fin=st.marks.some(m=>m.role==='finish');
-    if(img.naturalWidth) statusEl.textContent=!starts?'Tap the start hold (both start holds if there are two).'
-      :!fin?(st.mode==='start'?'Tap the second start hold, or press Finish hold and tap the top hold.':'Now tap the finish hold.')
-      :'Ready. Starting on a volume? Press Route color and tap a hold of the route\'s color.';
-  };
-  img.addEventListener('click',e=>{
-    const r=img.getBoundingClientRect();
-    const p={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height,role:st.mode};
-    if(st.mode==='finish') st.marks=st.marks.filter(m=>m.role!=='finish');
-    else if(st.mode==='color'){const c=st.marks.filter(m=>m.role==='color'); if(c.length>=4) st.marks.splice(st.marks.indexOf(c[0]),1);}
-    else{const s=st.marks.filter(m=>m.role==='start'); if(s.length>=2) st.marks.splice(st.marks.indexOf(s[1]),1);}
-    st.marks.push(p);
-    if(st.mode==='start'&&st.marks.filter(m=>m.role==='start').length>=2) st.mode='finish';
-    render(); onChange();
-  });
-  modeBox.onclick=e=>{const b=e.target.closest('button'); if(!b) return;
-    if(b.dataset.mode) st.mode=b.dataset.mode; else {st.marks=[]; st.mode='start'; onChange();}
-    render();};
-  st.reset=()=>{st.marks=[]; st.mode='start'; render();};
-  st.render=render;
-  st.primary=()=>{const m=st.marks.find(m=>m.role==='start')||st.marks[0]; return m?[m.x,m.y]:null;};
-  render();
-  return st;
-}
-let file=null, tap=null, edits=[], photoUrl=null, roleId=null;
-let busy=false, dirty=false, press=null, revision=0, resultVersion=-1;
-const roleDialog=$('roles');
-$('angle').oninput=e=>$('angv').textContent=e.target.value;
-// Wall angle from the phone's tilt sensor: hold the phone flat against the wall, screen
-// facing you, top edge up. beta = 90 on a vertical wall, < 90 on slab, > 90 overhanging.
-$('measure').onclick=async()=>{
-  const st=$('measure-status');
-  if(!('DeviceOrientationEvent' in window)){st.textContent='No tilt sensor here. Use the slider.';return;}
-  try{
-    if(typeof DeviceOrientationEvent.requestPermission==='function'){
-      if(await DeviceOrientationEvent.requestPermission()!=='granted') throw Error('permission denied');
-    }
-  }catch(err){st.textContent='Tilt sensor blocked ('+err.message+'). iPhones need https; use the slider.';return;}
-  st.textContent='Hold the phone flat on the wall, top edge up… measuring in 3 s';
-  const samples=[]; const h=e=>{if(e.beta!=null) samples.push(e.beta);};
-  window.addEventListener('deviceorientation',h);
-  setTimeout(()=>{
-    window.removeEventListener('deviceorientation',h);
-    if(samples.length<5){st.textContent='No sensor readings. On iPhone this needs https; use the slider.';return;}
-    samples.sort((a,b)=>a-b);
-    const angle=Math.round(samples[samples.length>>1]-90);
-    $('angle').value=angle; $('angv').textContent=angle;
-    st.textContent=`Measured ${angle}° (${angle<-3?'slab':angle<=15?'vertical':angle<=50?'overhang':'roof'}).`;
-  },3000);
-};
-$('tol').oninput=e=>$('tolv').textContent=e.target.value;
-function pickPhoto(f){
-  if(!f) return;
-  if(f.type && !f.type.startsWith('image/')){alert('That file is not an image.');return;}
-  $('fname').textContent='Selected: '+f.name;
-  revision++;
-  file=f;
-  if(photoUrl) URL.revokeObjectURL(photoUrl);
-  photoUrl=URL.createObjectURL(file);
-  $('photo-status').textContent='Loading photo…';
-  $('photo').onerror=()=>previewFallback(f);
-  $('photo').onload=()=>photoTaps.render();
-  $('photo').src=photoUrl;
-  $('out').style.display='none';
-  tap=null;
-  dirty=false;
-  edits=[];
-  photoTaps.reset();
-  updateButtons();
-}
-$('camera').onchange=e=>{pickPhoto(e.target.files[0]); e.target.value='';};
-$('file').onchange=e=>{pickPhoto(e.target.files[0]); e.target.value='';};
-const photoCard=$('drop').closest('.card');
-['dragenter','dragover'].forEach(t=>photoCard.addEventListener(t,e=>{e.preventDefault();photoCard.classList.add('dragging');}));
-['dragleave','drop'].forEach(t=>photoCard.addEventListener(t,e=>{e.preventDefault();photoCard.classList.remove('dragging');}));
-photoCard.addEventListener('drop',e=>pickPhoto(e.dataTransfer.files[0]));
-async function previewFallback(f){
-  // Chrome and Firefox can't show HEIC (iPhone) photos, so ask the server for a JPEG copy.
-  $('photo').onerror=()=>{$('photo-status').textContent="This photo couldn't be opened. Try a JPEG or PNG.";};
-  try{
-    const fd=new FormData(); fd.append('image',f);
-    const r=await fetch('/api/preview',{method:'POST',body:fd});
-    if(!r.ok) throw Error((await r.json()).detail||'unreadable');
-    if(photoUrl) URL.revokeObjectURL(photoUrl);
-    photoUrl=URL.createObjectURL(await r.blob());
-    $('photo').src=photoUrl;
-  }catch(err){$('photo-status').textContent="This photo couldn't be opened: "+err.message;}
-}
-const photoTaps=makeTapper($('photo'),$('wrap'),$('modes'),$('photo-status'),()=>{
-  tap=photoTaps.primary();
-  revision++;
-  $('out').style.display='none';
-  updateButtons();
-});
+<dialog id="profile" aria-labelledby="profile-title">
+ <h2 id="profile-title">Your details</h2>
+ <p class="muted">Used to judge how far each reach is for you. Saved on this phone only.</p>
+ <form method="dialog">
+  <label for="height">Height (cm)</label>
+  <input type="number" id="height" value="175" min="100" max="230" inputmode="numeric">
+  <label for="ape">Ape index (cm, wingspan minus height)</label>
+  <input type="number" id="ape" value="0" min="-30" max="40">
+  <button class="btn">Done</button>
+ </form>
+ <details>
+  <summary>Backup</summary>
+  <p class="muted">Attempts and training are saved only on this phone. Keep a copy in case it's lost or you change phones.</p>
+  <div class="actions"><button type="button" class="btn secondary" id="backup">Save a copy</button>
+  <label class="btn secondary" for="restore" role="button" tabindex="0">Restore</label></div>
+  <input type="file" id="restore" accept="application/json,.json" hidden>
+ </details>
+</dialog>
 
-function updateButtons(){
-  $('go').disabled=busy||!tap;
-  if(!busy) $('go').textContent=!file?'Choose a photo first':!tap?'Tap your start hold first':'Analyze';
-  $('apply').disabled=busy||!dirty||resultVersion!==revision;
-}
-
-function renderResults(d){
-  $('out').style.display='block';
-  $('result').src=d.annotated;
-  $('hit-areas').setAttribute('viewBox',`0 0 ${d.image_width} ${d.image_height}`);
-  edits=d.candidates;
-  renderTargets();
-  const g=d.grade;
-  const sc=d.scale; $('scale-info').textContent=sc?`Scale: ${sc.source}, route about ${sc.route_height_m} m tall.`:'';
-  $('grade').textContent=g.low!=null?`${g.grade}  (V${g.low}–V${g.high})`:g.grade;
-  $('why').textContent=g.why;
-  $('warn').textContent=d.warning||'';
-  const dirs=['down','down-left','down-right','left','right','up','up-left','up-right'];
-  $('holds').innerHTML='<tr><th>#</th><th>Role</th><th>Type (guess)</th><th>Size</th><th>How to pull</th></tr>'+
-    d.holds.map(h=>{
-      const cur=(edits.find(e=>e.id===h.id)||{}).pull_override||'';
-      const pick=h.role==='foot'?'':`<br><label class="muted">Arrow: <select class="pull-pick" data-hold-id="${h.id}"><option value="">guess</option>`+
-        dirs.map(x=>`<option value="${x}"${x===cur?' selected':''}>${x}</option>`).join('')+'</select></label>';
-      return `<tr><td>${h.id}</td><td>${h.role}</td><td>${h.kind}</td><td>${h.width_cm} cm</td><td>${esc(h.pull_label)}${cur?'':' <span class="muted">(guess)</span>'}${pick}</td></tr>`;
-    }).join('');
-  $('moves').innerHTML='<tr><th>Move</th><th>Distance</th><th>Body position</th></tr>'+
-    d.moves.map(m=>`<tr><td>${m.frm} → ${m.to}</td><td>${m.distance_cm} cm (${Math.round(m.reach_ratio*100)}% span)</td><td>${m.technique?`<b>${m.hand} hand · ${m.technique}</b><br>${m.balance}`:m.hint}</td></tr>`).join('');
-}
-
-// Arrow direction picker: a photo can't show which side is incut, so let the climber set it.
-$('holds').addEventListener('change',e=>{
-  const sel=e.target.closest('.pull-pick'); if(!sel||busy||resultVersion!==revision) return;
-  const hold=edits.find(c=>c.id===Number(sel.dataset.holdId)); if(!hold) return;
-  hold.pull_override=sel.value||null;
-  dirty=true;
-  $('edit-status').textContent='Recalculate to redraw the arrows, moves and grade.';
-  updateButtons();
-});
-
-function renderTargets(){
-  const focusedId=document.activeElement?.dataset.holdId;
-  const polygons=edits.map(hold=>{
-    const polygon=document.createElementNS('http://www.w3.org/2000/svg','polygon');
-    polygon.setAttribute('points',hold.polygon.map(point=>point.join(',')).join(' '));
-    polygon.setAttribute('class',hold.included?'hold-target':'hold-target excluded');
-    polygon.setAttribute('tabindex','0');
-    polygon.setAttribute('role','button');
-    polygon.setAttribute('aria-pressed',String(hold.included));
-    polygon.setAttribute('aria-label',`Hold ${hold.id}, ${hold.role}`);
-    polygon.dataset.holdId=hold.id;
-    polygon.dataset.role=hold.role;
-    return polygon;
-  });
-  $('hit-areas').replaceChildren(...polygons);
-  if(focusedId) polygons.find(p=>p.dataset.holdId===focusedId)?.focus({preventScroll:true});
-}
-
-function changeHold(id,role){
-  if(busy||resultVersion!==revision) return;
-  const hold=edits.find(candidate=>candidate.id===id);
-  if(!hold) return;
-  if(role){
-    hold.role=role;
-    hold.included=true;
-  }else{
-    hold.included=!hold.included;
-  }
-  dirty=true;
-  $('result').src=photoUrl;
-  $('edit-status').textContent='Recalculate to update the arrows, moves and grade.';
-  renderTargets();
-  updateButtons();
-}
-
-function chooseRole(id){
-  if(busy||roleDialog.open||resultVersion!==revision) return;
-  roleId=id;
-  $('role-title').textContent=`Role for hold ${id}`;
-  roleDialog.returnValue='';
-  roleDialog.showModal();
-}
-
-roleDialog.onclose=()=>{
-  const role=roleDialog.returnValue;
-  if(role&&role!=='cancel') changeHold(roleId,role);
-};
-
-function targetId(event){
-  return Number(event.target.dataset.holdId);
-}
-
-function clearPress(){
-  if(press) clearTimeout(press.timer);
-  press=null;
-}
-
-const targets=$('hit-areas');
-targets.onpointerdown=e=>{
-  const id=targetId(e);
-  if(!id||busy||!e.isPrimary||e.button!==0) return;
-  clearPress();
-  targets.setPointerCapture(e.pointerId);
-  const timer=setTimeout(()=>{
-    clearPress();
-    chooseRole(id);
-  },500);
-  press={id,timer,pointerId:e.pointerId,x:e.clientX,y:e.clientY};
-};
-targets.onpointermove=e=>{
-  if(press?.pointerId===e.pointerId&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>10) clearPress();
-};
-targets.onpointerup=e=>{
-  if(press?.pointerId!==e.pointerId) return;
-  const id=press.id;
-  clearPress();
-  changeHold(id);
-};
-targets.onpointercancel=clearPress;
-targets.onlostpointercapture=clearPress;
-targets.oncontextmenu=e=>{
-  if(targetId(e)||press) e.preventDefault();
-};
-targets.onkeydown=e=>{
-  const id=targetId(e);
-  if(!id||!['Enter',' '].includes(e.key)) return;
-  e.preventDefault();
-  if(e.repeat) return;
-  if(e.shiftKey) chooseRole(id);
-  else changeHold(id);
-};
-
-async function requestAnalysis(isEdit){
-  if(busy||!file||!tap) return;
-  const version=revision;
-  busy=true;
-  updateButtons();
-  const button=isEdit?$('apply'):$('go');
-  const label=button.textContent;
-  button.textContent=isEdit?'Recalculating…':'Analyzing…';
-  const fd=new FormData();
-  fd.append('image',file);
-  fd.append('wall_angle',$('angle').value);
-  fd.append('height_cm',$('height').value);
-  fd.append('ape_cm',$('ape').value);
-  fd.append('route_height_m',$('rh').value||0);
-  if(isEdit){
-    fd.append('holds',JSON.stringify(edits));
-  }else{
-    fd.append('tap_x',tap[0]);
-    fd.append('tap_y',tap[1]);
-    fd.append('tolerance',$('tol').value);
-    fd.append('foot_frac',$('foot').value/100);
-    fd.append('marks',JSON.stringify(photoTaps.marks));
-  }
-  try{
-    const r=await fetch(isEdit?'/api/reanalyze':'/api/analyze',{method:'POST',body:fd});
-    const d=await r.json();
-    if(!r.ok) throw Error(typeof d.detail==='string'?d.detail:'Check the photo and analysis settings.');
-    if(version!==revision) return;
-    resultVersion=version;
-    dirty=false;
-    if(!isEdit){
-      const badge=$('detector-mode');
-      const label=d.detector==='yolo'?'AI hold detector':d.detector==='color'?'Color mode':'';
-      badge.textContent=label;
-      badge.hidden=!label;
-    }
-    renderResults(d);
-    $('edit-status').textContent=isEdit?'Route updated.':'';
-    if(!isEdit) $('out').scrollIntoView({behavior:'smooth'});
-  }catch(err){
-    if(version===revision) alert('Analysis failed: '+err.message);
-  }finally{
-    busy=false;
-    button.textContent=label;
-    updateButtons();
-  }
-}
-$('go').onclick=()=>requestAnalysis(false);
-$('apply').onclick=()=>requestAnalysis(true);
-
-// ---------- attempt check (video)
-let vfile=null, vtap=null, vbusy=false;
-const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function vbuttons(){
-  $('vgo').disabled=vbusy||!vfile||!vtap;
-  if(!vbusy) $('vgo').textContent=!vfile?'Upload a video first':!vtap?'Tap your start hold first':'Check attempt';
-}
-$('vfile').onchange=async e=>{
-  const f=e.target.files[0]; e.target.value='';
-  if(!f) return;
-  vfile=f; vtap=null; vTaps.reset(); $('vout').style.display='none';
-  $('v-status').textContent='Finding a steady view of the wall…'; vbuttons();
-  try{
-    const fd=new FormData(); fd.append('video',f);
-    const r=await fetch('/api/attempt/frame',{method:'POST',body:fd});
-    if(!r.ok) throw Error((await r.json()).detail||'unreadable video');
-    $('vframe').src=URL.createObjectURL(await r.blob());
-    $('vframe').onload=()=>vTaps.render();
-  }catch(err){vfile=null;$('v-status').textContent="This video couldn't be opened: "+err.message;}
-  vbuttons();
-};
-const vTaps=makeTapper($('vframe'),$('vwrap'),$('vmodes'),$('v-status'),()=>{
-  vtap=vTaps.primary(); $('vout').style.display='none'; vbuttons();
-});
-$('vgo').onclick=async()=>{
-  if(vbusy||!vfile||!vtap) return;
-  vbusy=true; vbuttons(); $('vgo').textContent='Watching your attempt… (can take a minute)';
-  const fd=new FormData();
-  fd.append('video',vfile); fd.append('tap_x',vtap[0]); fd.append('tap_y',vtap[1]);
-  fd.append('marks',JSON.stringify(vTaps.marks));
-  fd.append('wall_angle',$('angle').value); fd.append('height_cm',$('height').value);
-  fd.append('ape_cm',$('ape').value); fd.append('route_height_m',$('rh').value||0);
-  try{
-    const r=await fetch('/api/attempt',{method:'POST',body:fd});
-    const text=await r.text();
-    let d; try{d=JSON.parse(text);}catch{throw Error(`server error ${r.status}: ${text.slice(0,200)}`);}
-    if(!r.ok) throw Error(typeof d.detail==='string'?d.detail:'Check the video and settings.');
-    const v=d.verdict, k=v.key_mistake;
-    $('vkey').innerHTML=k?`<b>Key thing to fix: ${esc(k.title)}</b>${k.t!=null?` <span class="muted">(around ${k.t.toFixed(1)} s)</span>`:''}<br>${esc(k.detail)}<br><br><b>Drill:</b> ${esc(k.drill)}`
-      :'<b>No clear mistake found.</b> Try a harder route, or film from straight behind so your arms and feet are visible.';
-    $('vgood').innerHTML='<b>Went well:</b> '+esc(v.went_well);
-    $('vstats').textContent=`${v.topped?'Topped!':'Reached '+v.reached}. Foot re-placements: ${v.foot_readjustments}.`+
-      (v.median_elbow_deg!=null?` Elbows when set: ~${v.median_elbow_deg}°.`:'')+
-      ` Climber seen in ${d.frames_with_pose} of ${d.frames} frames.`+(d.camera_moved?' Camera moved; frames were lined up.':'');
-    $('vresult').src=d.annotated;
-    $('vseq').innerHTML='<tr><th>Time</th><th>Hold</th><th>Hand</th></tr>'+v.hand_sequence.map(u=>
-      `<tr><td>${u.t.toFixed(1)} s</td><td>${u.hold}</td><td>${u.hand}${v.beta_hand_swaps.includes(u.hold)?' <span class="muted">(beta says other hand)</span>':''}</td></tr>`).join('');
-    const pct=x=>x==null?'–':Math.round(x*100)+'%';
-    $('vmoves').innerHTML='<tr><th>Move</th><th>To hold</th><th>Time</th><th>Foot re-placements</th><th>Hips outside feet</th></tr>'+
-      v.per_move.map(m=>`<tr><td>${m.move}</td><td>${m.hold}</td><td>${m.reached?(m.seconds!=null?m.seconds.toFixed(1)+' s':'✓'):m.status==='came off'?'<b>came off</b>':esc(m.status)}</td><td>${m.foot_replacements??'–'}</td><td>${pct(m.hips_outside_frac)}</td></tr>`).join('');
-    showCompare(v,d.annotated);
-    $('vout').style.display='block'; $('v-status').textContent='';
-  }catch(err){$('v-status').textContent='Attempt check failed: '+err.message;}
-  finally{vbusy=false; vbuttons();}
-};
-
-// ---------- attempt history (localStorage) and comparison
-// Moves are numbered along the route, so compare attempts with the same start and finish taps.
-const HKEY='attempts', HMAX=40;
-const loadHistory=()=>{try{const a=JSON.parse(localStorage.getItem(HKEY)||'[]');return Array.isArray(a)?a:[];}catch{return [];}};
-const saveHistory=a=>{
-  for(let list=a.slice(-HMAX);;list=list.slice(1)){   // drop the oldest if storage is full
-    try{localStorage.setItem(HKEY,JSON.stringify(list));return;}catch{if(list.length<=1) return;}
-  }
-};
-$('vproblem').value=localStorage.getItem('lastProblem')||'';
-function thumbnail(dataUrl){
-  return new Promise(res=>{const im=new Image();im.onload=()=>{
-    const c=document.createElement('canvas'),k=240/Math.max(im.width,im.height);
-    c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
-    c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',0.7));};
-    im.onerror=()=>res('');im.src=dataUrl;});
-}
-async function showCompare(v,annotated){
-  const problem=$('vproblem').value.trim()||'Unnamed problem';
-  localStorage.setItem('lastProblem',$('vproblem').value.trim());
-  const list=loadHistory();
-  const prev=[...list].reverse().find(a=>a.problem===problem);
-  const entry={id:Date.now(),when:new Date().toISOString(),problem,thumb:await thumbnail(annotated),verdict:v};
-  list.push(entry); saveHistory(list); renderHistory();
-  const btn=$('vcompare'); $('vcompare-out').hidden=true;
-  if(!prev){btn.hidden=true;return;}
-  btn.hidden=false; btn.textContent='Compare with your last try on this problem ('+fmtWhen(prev.when)+')';
-  btn.onclick=()=>compareInto($('vcompare-out'),prev,entry);
-}
-const fmtWhen=w=>new Date(w).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-async function compareInto(box,before,after){
-  try{
-    const r=await fetch('/api/compare',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({before:before.verdict,after:after.verdict})});
-    const c=await r.json(); if(!r.ok) throw Error(typeof c.detail==='string'?c.detail:'compare failed');
-    const both=(a,f=x=>x)=>`${f(a[0])} → ${f(a[1])}`;
-    box.innerHTML=`<b>${esc(fmtWhen(before.when))} → ${esc(fmtWhen(after.when))}</b><br><b>Biggest difference:</b> ${esc(c.biggest_difference)}<br>`+
-      `<span class="muted">Reached ${both(c.reached,esc)} · foot re-placements ${both(c.foot_readjustments)} · climbing time ${both(c.climb_seconds,x=>x+' s')}</span>`+
-      (c.differences.length>1?'<ul>'+c.differences.slice(1).map(d=>'<li>'+esc(d)+'</li>').join('')+'</ul>':'');
-  }catch(err){box.textContent='Compare failed: '+err.message;}
-  box.hidden=false;
-}
-function renderHistory(){
-  const list=loadHistory(), groups={};
-  for(const a of list)(groups[a.problem]=groups[a.problem]||[]).push(a);
-  const names=Object.keys(groups);
-  $('history').innerHTML=!names.length?'<p class="muted">No attempts yet.</p>':names.map(n=>{
-    const rows=groups[n].map(a=>{const v=a.verdict||{};
-      return `<tr><td><input type="checkbox" class="hpick" data-id="${a.id}" aria-label="Select attempt"></td>`+
-        `<td>${a.thumb?`<img src="${a.thumb}" style="width:56px;border-radius:4px">`:''}</td>`+
-        `<td>${esc(fmtWhen(a.when))}</td><td>${v.topped?'<b>Sent!</b>':esc(v.reached||'')}</td>`+
-        `<td>${v.foot_readjustments??'–'}</td><td><button type="button" class="small hdel" data-id="${a.id}" style="background:#999">Delete</button></td></tr>`;}).join('');
-    const sent=groups[n].some(a=>a.verdict&&a.verdict.topped);
-    return `<h4 style="margin:.8em 0 .3em">${esc(n)} <span class="muted">${groups[n].length} attempt${groups[n].length>1?'s':''}${sent?' · sent':''}</span></h4>`+
-      `<table><tr><th></th><th></th><th>When</th><th>Result</th><th>Foot re-placements</th><th></th></tr>${rows}</table>`;
-  }).join('');
-  hbuttons();
-}
-function picked(){return [...document.querySelectorAll('.hpick:checked')].map(b=>Number(b.dataset.id));}
-function hbuttons(){
-  const ids=picked(), b=$('hcompare');
-  b.disabled=ids.length!==2;
-  b.textContent=ids.length===2?'Compare these two':'Tick two attempts to compare';
-}
-$('history').addEventListener('change',e=>{if(e.target.classList.contains('hpick')) hbuttons();});
-$('history').addEventListener('click',e=>{
-  const d=e.target.closest('.hdel'); if(!d) return;
-  saveHistory(loadHistory().filter(a=>a.id!==Number(d.dataset.id))); renderHistory();
-});
-$('hcompare').onclick=()=>{
-  const ids=picked(); if(ids.length!==2) return;
-  const list=loadHistory(), pair=list.filter(a=>ids.includes(a.id)).sort((a,b)=>a.id-b.id);
-  if(pair.length===2) compareInto($('hcompare-out'),pair[0],pair[1]);
-};
-localStorage.removeItem('lastAttempt');
-renderHistory();
-</script></body></html>
+<script src="app.js"></script>
+<script src="coach.js"></script>
+</body>
+</html>

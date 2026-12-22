@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import base64
 import logging
+import mimetypes
 from dataclasses import asdict
 from time import perf_counter
 from typing import Annotated, Literal
@@ -14,7 +15,7 @@ from typing import Annotated, Literal
 import cv2
 import numpy as np
 from fastapi import FastAPI, File, Form, UploadFile, HTTPException
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
@@ -33,12 +34,14 @@ async def unexpected_error(request, exc):
         "detail": f"Server error: {type(exc).__name__}: {exc}"[:300] + " (full details in the server terminal)"})
 
 
-app.mount("/static", StaticFiles(directory="static"), name="static")
+mimetypes.add_type("application/manifest+json", ".webmanifest")
+mimetypes.add_type("font/woff2", ".woff2")
 
 
-@app.get("/")
-def index():
-    return FileResponse("static/index.html")
+@app.get("/api/health")
+def api_health():
+    """Lets the app say when the computer can't be reached."""
+    return {"ok": True}
 
 
 @app.post("/api/analyze")
@@ -258,3 +261,7 @@ def response(res: dict, *, original_size: tuple[int, int] | None = None) -> dict
                 for hold in out[key]
             ]
     return out
+
+
+# The app itself, at the root so its service worker covers every page. Last, so /api wins.
+app.mount("/", StaticFiles(directory="static", html=True), name="app")

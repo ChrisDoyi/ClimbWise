@@ -144,3 +144,12 @@ Each entry records who, date, what changed, how to run, and what's next.
 - Q12: holds table has an "Arrow" dropdown per hand hold (guess / 8 directions) -> sets `pull_override` in the edit list -> Recalculate. Unset arrows show "(guess)". Checked in headless Chrome: choosing up-right + Recalculate gives "pull up-right (your setting)".
 - Q13: "Problem name" field on the attempt card; every attempt check is saved to localStorage `attempts` (max 40, oldest dropped if storage is full) with a 240 px thumbnail and the verdict. "My attempts" card groups by problem (Sent! when topped), tick two -> /api/compare. After a check, "Compare with your last try on this problem" replaces the old compare-with-previous button. Checked in headless Chrome across a page reload.
 - Codex: next up is Q15 (video timeline), then Q14 (attempt eval set).
+
+## Claude, 2026-12-22 — Phone app redesign
+- `static/index.html` is now markup only. `app.css` has the styles and theme variables (light and dark), `app.js` the shell (tabs, profile, home, install, offline, backup), `coach.js` the video/photo coach and attempt history.
+- Tabs are hash routes: `#/home`, `#/train`, `#/coach/video`, `#/coach/photo`, `#/progress`. Training plugs in from `static/training/` through `window.Training`: `mount(el)`, and optionally `summary()`, `activeDays()` (`YYYY-MM-DD` list) and `mountHistory(el)`.
+- `static/` is served at the root, after the API routes. Use relative URLs. **Add any new static file the app loads to `FILES` in `static/sw.js`**; `tests/test_app_shell.py` checks this for files index.html loads.
+- `sw.js` opens the app from its cache and refreshes in the background, so an edit shows after one reload ("A new version is ready"). In development, tick "Bypass for network" in the browser's dev tools.
+- New `GET /api/health`. When it doesn't answer, Coach says the computer can't be reached.
+- Photo beta steps through moves one at a time; the video result plays the clip from the key mistake (part of Q15; the contact timeline is still open).
+- Checked in headless Chromium at 390 and 320 px, light and dark, and offline. Not yet checked on a real iPhone.
