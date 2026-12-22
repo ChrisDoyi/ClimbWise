@@ -132,6 +132,14 @@
       this.go(spent > 2000 ? this.i : Math.max(0, this.i - 1), now);
       return [{ type: 'enter', step: this.step }];
     }
+    jump(i, now, lead) {   // to the start of another workout, with `lead` seconds of rest first when there is a rest to use
+      this.resume(now);
+      this.bank(now);
+      const rest = i > 0 && this.steps[i - 1].type !== 'work' && this.steps[i - 1].type !== 'manual';
+      this.go(rest ? i - 1 : i, now);
+      if (rest) this.endsAt = now + Math.min(this.step.secs, lead) * 1000;
+      return [{ type: 'enter', step: this.step }];
+    }
     addTime(secs) {
       if (this.finished || this.step.type === 'manual') return;
       if (this.paused) this.left += secs * 1000; else this.endsAt += secs * 1000;

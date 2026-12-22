@@ -165,7 +165,6 @@ Each entry records who, date, what changed, how to run, and what's next.
 ## Claude, 2026-12-22 — Training: bold look
 - Coral = work, teal = rest, yellow = get ready, on every training screen.
 - Player: the readout is drawn twice, light on the dark wall and dark on the colour. The colour copy (`.t-ink`) is clipped to a rocky edge that falls with the time left (`level()`). Steps of 30 s or less redraw every frame, longer ones 10 times a second. Reduced motion moves the edge once a second.
-- `rhythm(workout)` and `skyline(plan)` draw strips from the real steps and minutes, so they stay right when a workout is edited.
 - A finished workout shows a summary screen (already saved) before the log entry.
 
 ## Claude, 2026-12-22 — Bold visual pass
@@ -194,3 +193,11 @@ Each entry records who, date, what changed, how to run, and what's next.
 - Climbed days glow, today has a chalk ring, and the day names are strips of tape. Neutral holds and volumes around the route are only scenery (`scenery()`).
 - Checked in headless Chromium with software rendering. Frame rate on a real iPhone still isn't measured; the wall lowers its own resolution if frames take longer than 24 ms.
 - Tuned on real climbers (2026-12-22): The Way Up dataset (22 clips, 15 climbers, labelled contacts). `eval/cache_twu_pose.py` + `eval/eval_twu.py`. Hand visibility cut-off 0.5 -> 0.05 (`HAND_MIN_VIS`), hand gap 0.7 s (`GAP_S_HAND`), feet unchanged: hand F1 0.48 -> 0.86 on the same clips the settings were picked on (no held-out set yet), feet 0.93. "Keep moving" severity capped at 0.6. TESTING.md section 4. Data stays out of git.
+
+## Claude, 2026-12-22 — Training: one page, one Start
+- Train has no sub-tabs. `trainView()` is a single page in the order a climber needs it: the week and the chosen day's session, a quick timer, workouts by goal, make your own, log. Colours, type and the 3D wall are unchanged.
+- Colour rule: one coral button per screen (the next action), light means selected, yellow means done. Coral, teal and yellow only fill the screen inside the timer.
+- "Start session" runs everything left of the day in one go. `playable(workouts, name)` joins them into one run (each block carries `part`, `src` and `climbs`, with at least 60 s to change over), and `minsOf()` counts minutes the same way so the card matches the timer. The button at the top left of the timer jumps between workouts (`Runner.jump`).
+- Finishing asks one question, how hard it was (Easy 3, Moderate 5, Hard 8, All out 10). "Add notes" opens the full entry. Log entries can now carry `parts` (minutes per workout) and `grades`; older entries still load.
+- Ending early saves the workouts that were started and offers "Continue session" for the rest.
+- Next: check on a real iPhone that beeps play over music and the screen stays on.

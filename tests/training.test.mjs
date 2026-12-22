@@ -51,6 +51,11 @@ test('pause, add time, back and skip', () => {
   r.skip(67000); assert.equal(r.step.type, 'rest');
   r.addTime(15); assert.equal(r.remaining(67000), 18000);
 });
+test('jump goes to the rest before a step, shortened to the lead time', () => {
+  const r = new E.Runner(E.buildSteps(hang, 5)); r.resume(0);
+  r.jump(5, 1000, 10); assert.equal(r.i, 4); assert.equal(r.remaining(1000), 10000);
+  r.tick(11000); assert.equal(r.i, 5); assert.equal(r.activeMs, 11000);
+});
 test('cues: 10 second warning in long rests, then 3 2 1', () => {
   const r = new E.Runner([{ type: 'rest', secs: 30 }, { type: 'work', secs: 5 }]); r.resume(0);
   const got = []; for (let t = 0; t < 30000; t += 100) got.push(...r.tick(t).map(e => e.n || e.type));
