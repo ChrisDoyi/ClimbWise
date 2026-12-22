@@ -192,7 +192,7 @@ class FeetOnHang(Hang):
     help = ("lats", "rotator cuff", "mid traps", "calves", "brachioradialis", "wrist flexors")
     levels = {("low traps", "mid traps"): [0, .15, .5, .9, 1, 1], ("finger flexors", "extensors", "wrist flexors", "brachioradialis"): [0, .12, .3, .2, 1, 1], ("lats", "rotator cuff"): [0, .12, 1, 1],
               "calves": [0, .3, .3, 1, 1, .4]}
-    phases = [("Feet carry you", 0), ("Fingers take over", .5), ("Hold", 1.8), ("Ease off", None)]
+    phases = [("On feet", 0), ("Fingers take over", .5), ("Hold", 1.8), ("Ease off", None)]
     labels = [
         ("Lower traps", "shoulder\nblades down", "low traps.r", "r", .50, "main"), ("Forearms", "take the weight\nbit by bit", "extensors.l", "l", .12, "main"),
         ("Calves", "toes help\nless and less", "calves.l", "l", .72, "help"),
@@ -221,7 +221,7 @@ class Pinch(Shot):
     main, help = ("thumb.l", "finger flexors.l"), ("extensors.l", "brachioradialis.l", "quads", "glutes", "upper traps.l")
     levels = {("thumb.l", "finger flexors.l"): [0, .55, .3, .85, 1, 1], ("extensors.l", "brachioradialis.l", "upper traps.l"): [0, .4, .3, .85, 1, 1], ("quads", "glutes"): [0, .7, .35, 1, 1, .25]}
     down = {("quads", "glutes"): [0, .6, .35, .8, 1, .25], ("thumb.l", "finger flexors.l"): [0, .5, 1, .9]}
-    phases = [("Squeeze", 0), ("Stand up", .3), ("Hold", 1.3), ("Set down", None)]
+    phases = [("Grip", 0), ("Stand up", .3), ("Hold", 1.3), ("Set down", None)]
     labels = [
         ("Thumb", "squeezes\nthe block", "thumb.l", "r", .66, "main"), ("Finger flexors", "press from the\nother side", "finger flexors.l", "r", .36, "main"),
         ("Legs", "do the\nlifting", "quads", "l", .74, "help"),

@@ -11,7 +11,6 @@ class FeetOnHang(HalfCrimpHang):
     """Fingers take more and more of the weight while the toes stay on the floor to help."""
     last = 36
     play = [0] * 6 + upto(0, 36) + [36] * 20 + upto(36, 0)
-    views = {"main": ((2.3, 3.0, .75), (0, .07, .52), 46, (600, 800))}
 
     def pose(self, t):
         c = self.c
@@ -34,7 +33,6 @@ class Shrug(PullUp):
     """Straight arms the whole time: only the shoulder blades slide down and up."""
     last = 22
     play = [0] * 8 + upto(0, 22) + [22] * 10 + upto(22, 0)
-    views = {"main": ((1.15, 3.2, 1.45), (0, .06, 1.13), 62, (600, 800))}
 
     def pose(self, t):
         c = self.c
@@ -54,55 +52,21 @@ GRIPS = {
     "front3": [[8, 46, 32], [2, 62, 34], [6, 54, 32], [62, 78, 40]],
     "front2": [[8, 46, 32], [2, 62, 34], [58, 80, 42], [66, 82, 42]],
     "middle2": [[56, 70, 38], [2, 62, 34], [6, 54, 32], [64, 80, 42]],
-    "half": None,
 }
 
 
-class Grip(Home):
-    """One hand on the edge while the camera swings from the side to the front, to show each joint."""
-    shoes = True
+class OpenHang(HalfCrimpHang):
+    """The hang of moves.py on a draped hand."""
     kind = "open"
-    last = 26
-    play = [0] * 6 + upto(0, 26) + [26] * 6 + upto(26, 0)
-    cam, at, lens, size = (0, 0, 0), (.195, -.035, 1.585), 50, (600, 600)
-    EDGE = HalfCrimpHang.EDGE
 
-    def set(self):
-        HalfCrimpHang.set(self)
-        self.done = False
-        self.eye = S.camera((1, 1, 1), self.at, 50)
-
-    def pose(self, t):
+    def body(self, z, on, up, breath):
         c = self.c
-        if not self.done:
-            straighten(self.body, .994, .1, .7)
-            for s, m in SIDES:
-                hip = c.p.P[f"upperleg01.{s}"]
-                c.leg(s, hip + [0, .27, -.755], hip + [m * .15, -1, -.6], toes=[m * .12, -.55, -.85], sole=[0, .85, -.55])
-            self.done = True
-        u = ease(t, 0, self.last / 20)
-        a = np.radians(mix(-60, 8, u))
-        e = np.radians(mix(8, 24, u))
-        o = np.array(self.at) + .62 * np.array([np.sin(a) * np.cos(e), np.cos(a) * np.cos(e), np.sin(e)])
-        import bpy
-        eye = bpy.context.scene.camera
-        eye.location = o
-        eye.data.lens = 62
-        S.aim(eye, self.at)
-        return [c.gap]
-
-    def body(self, z):
-        c = self.c
-        c.start((0, .185, z), pitch=4)
-        c.spine(bend=6, neck=-6, nod=-2)
+        c.start((0, .205 - .02 * up, z), pitch=1 + 3 * up)
+        c.spine(bend=3 + 3 * up + .4 * breath, neck=-6, nod=-3 + 1 * on)
         for s, m in SIDES:
-            c.shoulder(s, lift=14, forward=1, cup=28)
-            if self.kind == "half":
-                c.crimp(s)
-            else:
-                self.drape(s)
-            c.reach(s, [.02 * m, mix(-.10, .03, self.kind == "half"), 1], [0, -1, 0], [m * .75, .28, .9],
-                    contact=lambda p, s=s: p.tail(f"finger3-3.{s}"), point=[m * .195, -.066, self.EDGE + .0065])
+            c.shoulder(s, lift=27 - 13 * on + .3 * breath, forward=5 - 4 * on, cup=32 - 4 * on)
+            self.drape(s)
+            c.reach(s, [.02 * m, -.10, 1], [0, -1, 0], [m * .75, .28, .9], contact=lambda p, s=s: p.tail(f"finger3-3.{s}"), point=[m * .195, -.066, self.EDGE + .0065])
         return c.extent
 
     def drape(self, s):
@@ -137,42 +101,6 @@ class Grip(Home):
         c.crimps[s] = {k: r for k, r in c.p.loc.items() if k.startswith("finger") and k.endswith(s)}
 
 
-class GripHalf(Grip):
-    kind = "half"
-
-
-class GripOpen(Grip):
-    kind = "open"
-
-
-class GripFront3(Grip):
-    kind = "front3"
-
-
-class GripFront2(Grip):
-    kind = "front2"
-
-
-class GripMiddle2(Grip):
-    kind = "middle2"
-
-
-class OpenHang(HalfCrimpHang):
-    """The hang of moves.py on a draped hand."""
-    kind = "open"
-    drape = Grip.drape
-
-    def body(self, z, on, up, breath):
-        c = self.c
-        c.start((0, .205 - .02 * up, z), pitch=1 + 3 * up)
-        c.spine(bend=3 + 3 * up + .4 * breath, neck=-6, nod=-3 + 1 * on)
-        for s, m in SIDES:
-            c.shoulder(s, lift=27 - 13 * on + .3 * breath, forward=5 - 4 * on, cup=32 - 4 * on)
-            self.drape(s)
-            c.reach(s, [.02 * m, -.10, 1], [0, -1, 0], [m * .75, .28, .9], contact=lambda p, s=s: p.tail(f"finger3-3.{s}"), point=[m * .195, -.066, self.EDGE + .0065])
-        return c.extent
-
-
 class Front3Hang(OpenHang):
     kind = "front3"
 
@@ -188,8 +116,6 @@ class Middle2Hang(OpenHang):
 class Pinch(Home):
     """Squeeze the block, then stand up with a straight arm and level shoulders."""
     mat = False
-    cam, at, lens = (2.3, -2.5, 1.0), (.10, -.04, .76), 47
-    detail = ((1.0, -.75, .95), (.285, -.06, .78), 60)
     last, hold = 26, 20
 
     def extra(self):

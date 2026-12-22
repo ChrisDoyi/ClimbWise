@@ -80,7 +80,7 @@ class Doorway(_Mat):
     cam = (1.5, -2.9, 1.35), (0, -.02, 1.22), 58
     stretch = ("chest", "front delts", "biceps")
     levels = {("chest", "front delts", "biceps"): [0, .4, 1, 1]}
-    phases = [("Forearms on the frame", 0), ("Step through", .3), ("Breathe", 1.4), ("Step back", None)]
+    phases = [("Set up", 0), ("Step through", .3), ("Breathe", 1.4), ("Step back", None)]
     labels = [("Chest", "gets long as you\nstep through", "chest.l", "r", .74, "stretch"), ("Shoulders", "open at\nthe front", "front delts.r", "l", .66, "stretch")]
 
 
@@ -89,7 +89,7 @@ class ThreadNeedle(_Mat):
     cam = (-2.0, -1.7, 1.45), (0, -.16, .30), 56
     stretch = ("rear delts.r", "mid traps.r", "rotator cuff.r", "lats.r")
     levels = {("rear delts.r", "mid traps.r", "rotator cuff.r", "lats.r"): [0, .3, 1, 1]}
-    phases = [("Hands and knees", 0), ("Slide the arm under", .1), ("Breathe", 1.6), ("Back out", None)]
+    phases = [("Set", 0), ("Slide the arm under", .1), ("Breathe", 1.6), ("Back out", None)]
     labels = [("Between the blades", "gets long", "mid traps.r", "l", .10, "stretch"), ("Back of shoulder", "gets long", "rear delts.r", "l", .80, "stretch")]
 
 
@@ -98,7 +98,7 @@ class LatStretch(_Mat):
     cam = (2.6, .4, 1.75), (0, -.24, .86), 48
     stretch = ("lats", "teres", "chest", "triceps")
     levels = {("lats", "teres", "chest", "triceps"): [0, .4, 1, 1]}
-    phases = [("Hands on the edge", 0), ("Hips back", .1), ("Breathe", 1.5), ("Walk in", None)]
+    phases = [("Set", 0), ("Hips back", .1), ("Breathe", 1.5), ("Walk in", None)]
     labels = [("Lats", "get long as the\nchest sinks", "lats.l", "r", .74, "stretch")]
 
 

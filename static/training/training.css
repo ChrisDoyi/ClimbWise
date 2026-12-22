@@ -159,8 +159,8 @@ body.t-lock{overflow:hidden}
 .t-demo .t-works{padding:0;list-style:none}.t-works li{position:relative;padding:3px 0 3px 22px}.t-works li::before,.t-key i{content:"";width:11px;height:11px;border-radius:50%;background:#ffb840}
 .t-works li::before{position:absolute;left:2px;top:.6em}.t-works .main::before,.t-key .main{background:#ff684e}.t-works .stretch::before,.t-key .stretch{background:#45d3c6}
 .t-works b{display:block}
-.t-hills{position:relative;padding-top:24px;touch-action:pan-y;cursor:ew-resize;user-select:none;-webkit-user-select:none}
-.t-stage{position:absolute;top:0;bottom:0;padding-left:5px;border-left:1px solid #f7eff833;font-size:.74rem;white-space:nowrap;opacity:.85;pointer-events:none}
+.t-hills{position:relative;padding-top:38px;touch-action:pan-y;cursor:ew-resize;user-select:none;-webkit-user-select:none}
+.t-stage{position:absolute;top:0;bottom:0;padding-left:5px;border-left:1px solid #f7eff833;font-size:.74rem;line-height:1.2;opacity:.85;pointer-events:none}
 .t-hills>div{position:relative;margin-bottom:8px;color:#ffb840}.t-hills>.main{color:#ff684e}.t-hills>.stretch{color:#45d3c6}
 .t-hills b{position:relative;z-index:1;display:block;padding-left:6px;font-size:.84rem;color:#f7eff8}
 .t-hills svg{display:block;margin-top:5px;width:100%;height:34px;border-bottom:1px solid currentColor}.t-hills path{fill:currentColor;opacity:.55}

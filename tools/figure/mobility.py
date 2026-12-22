@@ -14,7 +14,6 @@ def wave(t, period):
 class Jog(Home):
     """Easy jog on the spot. Loops on its own, one stride of each leg."""
     mat = False
-    cam, at, lens = (2.6, -2.1, 1.1), (0, 0, .86), 50
     last = 13
     play = list(range(14)) * 3
 
@@ -45,7 +44,6 @@ class Jog(Home):
 class ArmCircles(Home):
     """Big slow circles with straight arms: forward, up past the ears, then back and down."""
     mat = False
-    cam, at, lens = (2.5, -2.3, 1.3), (0, 0, 1.05), 43
     last = 43
     play = list(range(44))
 
@@ -72,7 +70,7 @@ class Kneeling(Home):
 
 class Frog(Home):
     """Forearms down, knees wide at right angles, rock the hips back toward the heels."""
-    cam, at, lens, size = (2.1, 2.5, 1.35), (0, .0, .20), 50, (800, 600)
+    size = (800, 600)
     last, hold = 30, 14
 
     def matsize(self):
@@ -90,7 +88,6 @@ class Frog(Home):
 
 class LowLunge(Kneeling):
     """Back knee down, tuck the tail and sink the hips forward."""
-    cam, at, lens = (2.7, -1.7, .95), (0, .02, .56), 50
     last, hold = 28, 16
 
     def go(self, u, t):
@@ -107,7 +104,7 @@ class LowLunge(Kneeling):
 
 class Pigeon(Kneeling):
     """Front shin across the mat, back leg long, fold forward over the shin."""
-    cam, at, lens, size = (2.6, -1.75, 1.15), (0, .03, .27), 47, (800, 600)
+    size = (800, 600)
     last, hold = 32, 18
 
     def matsize(self):
@@ -126,7 +123,7 @@ class Pigeon(Kneeling):
 
 class Straddle(Home):
     """Legs wide, kneecaps up, tip forward from the hips with a long back."""
-    cam, at, lens, size = (1.3, -3.0, 1.35), (0, -.10, .30), 45, (800, 600)
+    size = (800, 600)
     last, hold = 30, 18
 
     def matsize(self):
@@ -150,7 +147,6 @@ class Straddle(Home):
 class Doorway(Home):
     """Forearms on the frame, elbows level with the shoulders, step through and let the chest open."""
     mat = False
-    cam, at, lens = (2.5, 2.0, 1.4), (0, -.02, .98), 45
     last, hold = 28, 16
 
     def extra(self):
@@ -172,7 +168,7 @@ class Doorway(Home):
 
 class ThreadNeedle(Kneeling):
     """From hands and knees, slide one arm under the chest and rest that shoulder on the floor."""
-    cam, at, lens, size = (1.9, -2.5, 1.2), (.05, -.16, .27), 48, (800, 600)
+    size = (800, 600)
     last, hold = 32, 18
 
     def matsize(self):
@@ -196,7 +192,7 @@ class ThreadNeedle(Kneeling):
 class LatStretch(Home):
     """Hands on a table, walk the hips back and let the chest sink between the arms."""
     mat = False
-    cam, at, lens, size = (3.0, -.9, 1.3), (0, -.18, .70), 40, (800, 600)
+    size = (800, 600)
     last, hold = 30, 16
 
     def extra(self):
@@ -220,7 +216,6 @@ class LatStretch(Home):
 class ForearmStretch(Home):
     """Arm long, draw the hand back with the other: palm down first, then palm up."""
     mat = False
-    cam, at, lens = (1.9, -1.9, 1.35), (.05, -.20, 1.16), 60
     last = 48
     play = [0] * 16 + list(range(0, 48)) + [48] * 16 + list(range(48, 0, -1))
 

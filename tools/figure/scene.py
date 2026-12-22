@@ -1,4 +1,4 @@
-"""Blender scene in the app's colours: the climber, the wall, holds and gear, path traced."""
+"""Blender helpers in the app's colours: materials, lamps, camera, holds and gear, path traced."""
 import math
 import os
 import sys
@@ -6,9 +6,6 @@ import sys
 import bpy
 import mathutils
 import numpy as np
-
-import body as B
-import outfit as O
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "wall"))
@@ -88,151 +85,6 @@ def move(o, v):
     o.data.update()
 
 
-def strands(name, pts, mat, radius):
-    n, k = pts.shape[:2]
-    c = bpy.data.hair_curves.new(name)
-    c.add_curves([k] * n)
-    c.position_data.foreach_set("vector", pts.astype(np.float32).ravel())
-    r = np.tile(radius * np.linspace(1, .45, k), n).astype(np.float32)
-    c.attributes.new("radius", "FLOAT", "POINT").data.foreach_set("value", r)
-    c.materials.append(mat)
-    o = bpy.data.objects.new(name, c)
-    bpy.context.scene.collection.objects.link(o)
-    return o
-
-
-def skin_mat():
-    m = Mat("skin", (.40, .205, .135, 1), .52, Subsurface_Weight=.12, Subsurface_Scale=.012, Specular_IOR_Level=.42)
-    m.set("Subsurface Radius", (1, .35, .2))
-    p = m.rest()
-    big = m.node("TexNoise", {"Vector": p, "Scale": 14, "Detail": 3})
-    ramp = m.node("Mix", {"Factor": big.outputs["Fac"]}, data_type="RGBA")
-    ramp.inputs[6].default_value, ramp.inputs[7].default_value = (.35, .165, .105, 1), (.46, .245, .165, 1)
-    under = m.node("Mix", {"Factor": m.node("Attribute", attribute_name="scalp").outputs["Fac"], 6: ramp.outputs[2]}, data_type="RGBA")
-    under.inputs[7].default_value = (.030, .016, .012, 1)
-    m.set("Base Color", under.outputs[2])
-    pores = m.node("TexNoise", {"Vector": p, "Scale": 900, "Detail": 2})
-    m.bump(pores.outputs["Fac"], .10, .0006)
-    return m
-
-
-def cloth_mat(name, color, weave=1500, wrinkle=.35):
-    m = Mat(name, color, .85, Sheen_Weight=.25, Sheen_Roughness=.5)
-    p = m.rest()
-    w = m.node("TexNoise", {"Vector": p, "Scale": 11, "Detail": 3, "Distortion": 1.4})
-    n1 = m.bump(w.outputs["Fac"], wrinkle, .02)
-    t = m.node("TexNoise", {"Vector": p, "Scale": weave, "Detail": 1})
-    m.bump(t.outputs["Fac"], .25, .0008, n1)
-    return m
-
-
-def shoe_mat(sole):
-    """Teal upper, yellow rand, dark rubber, split by height on the resting shoe."""
-    m = Mat("shoe", TEAL, .55)
-    z = m.node("SeparateXYZ", {"Vector": m.rest()})
-    up = m.node("Math", {0: z.outputs["Z"], 1: sole}, operation="SUBTRACT")
-    front = m.node("MapRange", {"Value": z.outputs["Y"], "From Min": -.10, "From Max": -.17, "To Min": .017, "To Max": .034})
-    a = m.node("Math", {0: up.outputs[0], 1: front.outputs[0]}, operation="LESS_THAN")
-    mix = m.node("Mix", {"Factor": a.outputs[0]}, data_type="RGBA")
-    mix.inputs[6].default_value, mix.inputs[7].default_value = lin(TEAL), (.018, .013, .022, 1)
-    edge = m.node("Math", {0: up.outputs[0], 1: front.outputs[0]}, operation="SUBTRACT")
-    e2 = m.node("Math", {0: edge.outputs[0], 1: .0035, 2: .0018}, operation="COMPARE")
-    mix2 = m.node("Mix", {"Factor": e2.outputs[0], 6: mix.outputs[2]}, data_type="RGBA")
-    mix2.inputs[7].default_value = lin(YELLOW)
-    m.set("Base Color", mix2.outputs[2])
-    r = m.node("MapRange", {"Value": a.outputs[0], "To Min": .7, "To Max": .42})
-    m.set("Roughness", r.outputs[0])
-    n = m.node("TexNoise", {"Vector": m.rest(), "Scale": 700})
-    m.bump(n.outputs["Fac"], .2, .0006)
-    return m
-
-
-class Figure:
-    def __init__(self, shoes=True):
-        b = self.b = B.Body(muscle=.85, light=.6)
-        B.prepare(b)
-        self.tank, self.shorts = O.tank(b), O.shorts(b)
-        self.shoes = [O.Shoe(b, s) for s in "LR"] if shoes else []
-        v = b.v
-        hide = np.zeros(len(v), bool)
-        f1, f2 = self.field(self.tank), self.field(self.shorts)
-        hide = (f1 > .03) | (f2 > .03) | (shoes & (v[:, 2] < -.728))
-        faces = [f for f in b.faces if not all(hide[i] for i in f)]
-        self.used = np.unique([i for f in faces for i in f])
-        at = -np.ones(len(v), int)
-        at[self.used] = range(len(self.used))
-        self.skin = mesh("skin", v[self.used], [[at[i] for i in f] for f in faces], skin_mat(), v[self.used], sub=2,
-                         attrs={"scalp": np.clip(O.scalp(b, v[self.used]) / .12, 0, .92)})
-        self.cloth = []
-        for g, m in ((self.shorts, cloth_mat("shorts", "#3a2350")), (self.tank, cloth_mat("tank", CORAL))):
-            r = g.shape(v)
-            o = mesh("cloth", r, g.faces, m, r)
-            k = o.modifiers.new("t", "SOLIDIFY")
-            k.thickness, k.offset = .0022, 1
-            k = o.modifiers.new("s", "SUBSURF")
-            k.levels = k.render_levels = 2
-            self.cloth.append((g, o))
-        self.feet = [(s, mesh("shoe", s.v0, s.faces, shoe_mat(s.sole), s.v0)) for s in self.shoes]
-        self.eyes()
-        hm = bpy.data.materials.new("hair")
-        hm.use_nodes = True
-        t = hm.node_tree
-        t.nodes.clear()
-        h = t.nodes.new("ShaderNodeBsdfHairPrincipled")
-        h.parametrization = "COLOR"
-        h.inputs["Color"].default_value = (.016, .008, .006, 1)
-        h.inputs["Roughness"].default_value = .38
-        out = t.nodes.new("ShaderNodeOutputMaterial")
-        t.links.new(h.outputs[0], out.inputs[0])
-        self.hair = [strands("hair", O.hair(b), hm, .00022), strands("brow", O.brows(b), hm, .00013)]
-
-    @staticmethod
-    def field(g):
-        return g.raw
-
-    def eyes(self):
-        self.eye = []
-        for s in "lr":
-            faces = self.b.groups[f"helper-{s}-eye"]
-            ids = sorted({i for f in faces for i in f})
-            v = self.b.v[ids]
-            c = (v.max(0) + v.min(0)) / 2
-            m = Mat("eye", (.8, .78, .76, 1), .12)
-            p = m.node("VectorMath", {0: m.rest(), 1: tuple(c * [1, 0, 1])}, operation="SUBTRACT")
-            q = m.node("VectorMath", {0: p.outputs[0], 1: (1, 0, 1)}, operation="MULTIPLY")
-            d = m.node("VectorMath", {0: q.outputs[0]}, operation="LENGTH")
-            r = m.node("ValToRGB", {"Fac": d.outputs["Value"]})
-            e = r.color_ramp
-            e.interpolation = "LINEAR"
-            stops = [(0, (.004, .003, .003, 1)), (.0024, (.004, .003, .003, 1)), (.0028, (.09, .045, .02, 1)), (.0056, (.05, .025, .012, 1)), (.0062, (.62, .58, .56, 1))]
-            while len(e.elements) < len(stops):
-                e.elements.new(.5)
-            scale = m.node("Math", {0: d.outputs["Value"], 1: 100}, operation="MULTIPLY")
-            m.t.links.new(scale.outputs[0], r.inputs["Fac"])
-            for el, (x, col) in zip(e.elements, stops):
-                el.position, el.color = x * 100, col
-            m.set("Base Color", r.outputs["Color"])
-            at = {i: n for n, i in enumerate(ids)}
-            o = mesh("eye", v, [[at[i] for i in f] for f in faces], m, v, sub=2)
-            self.eye.append((o, v, f"eye.{s.upper()}"))
-
-    def pose(self, p):
-        b = self.b
-        v = B.skin(b, p)
-        move(self.skin, v[self.used])
-        for g, o in self.cloth:
-            move(o, g.shape(v))
-        for s, o in self.feet:
-            move(o, s.shape(b, p))
-        for o, rest, k in self.eye:
-            move(o, p.P[k] + (rest - b.head[k]) @ p.R[k].T)
-        r = mathutils.Matrix(p.R["head"].tolist()).to_4x4()
-        r.translation = p.P["head"] - p.R["head"] @ b.head["head"]
-        for o in self.hair:
-            o.matrix_world = r
-        return v
-
-
 def scene(w, h, samples=24):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene
@@ -293,39 +145,11 @@ def camera(pos, at, lens=60):
     return o
 
 
-def wall(y=0, tile=2.4, yaw=0):
-    """The app's own purple panel, standing at y, facing the climber. Returns wall-to-world matrix."""
-    m = Mat("wall", "#6a4a86", .6)
-    uv = m.node("TexCoord").outputs["Object"]
-    mp = m.node("Mapping", {"Vector": uv, "Scale": (1 / tile,) * 3})
-    here = os.path.join(HERE, "..", "..", "static", "wall")
-    c = m.node("TexImage", {"Vector": mp.outputs[0]}, image=bpy.data.images.load(os.path.join(here, "panel.webp")))
-    n = m.node("TexImage", {"Vector": mp.outputs[0]}, image=bpy.data.images.load(os.path.join(here, "panel-n.webp")))
-    n.image.colorspace_settings.name = "Non-Color"
-    m.set("Base Color", c.outputs["Color"])
-    sp = m.node("SeparateColor", {"Color": n.outputs["Color"]})
-    cb = m.node("CombineColor", {"Red": sp.outputs["Red"], "Green": sp.outputs["Green"], "Blue": 1.0})
-    nm = m.node("NormalMap", {"Color": cb.outputs[0], "Strength": .8})
-    m.set("Normal", nm.outputs[0])
-    o = mesh("wall", [[-6, -6, 0], [6, -6, 0], [6, 6, 0], [-6, 6, 0]], [[0, 1, 2, 3]], m)
-    r = o.matrix_world = on_wall(y, yaw)
-    return r
-
-
 def on_wall(y, yaw=0):
     """Wall-to-world matrix: x right as the viewer sees it, y up, z toward the climber."""
     r = mathutils.Matrix(((-1, 0, 0), (0, 0, 1), (0, 1, 0))).to_4x4()
     r.translation = (0, y, 0)
     return mathutils.Matrix.Rotation(math.radians(yaw), 4, "Z") @ r
-
-
-def rubber_floor(z):
-    m = Mat("floor", "#1a0f24", .9)
-    n = m.node("TexNoise", {"Vector": m.node("TexCoord").outputs["Object"], "Scale": 220})
-    m.bump(n.outputs["Fac"], .3, .002)
-    o = mesh("floor", [[-6, -6, z], [6, -6, z], [6, 6, z], [-6, 6, z]], [[0, 1, 2, 3]], m)
-    o.matrix_world = leaning()
-    return o
 
 
 def rounded(name, size, at, mat, radius=.006):

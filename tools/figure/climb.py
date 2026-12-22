@@ -20,16 +20,6 @@ class Climb(Move):
     hands, feet, path = {}, {}, []
     look = ()                                        # (start, end, turn, nod)
 
-    def set(self):
-        w = S.wall(self.WALL)
-        S.rubber_floor(self.FLOOR)
-        self.thumbs = {}
-        self.gear(w)
-        k, at = self.side, np.array([0, .1, .75])
-        S.lamp((2.3 * k, 2.3, 2.65), at, 1.1, 150, (1, .86, .70))
-        S.lamp((-2.4 * k, 2.5, 1.2), at, 1.0, 100, (.45, .33, 1))
-        S.lamp((.4 * k, 1.6, 3.3), at, .8, 34, (1, .55, .42))
-
     def gear(self, w):
         seen = set()
         for at in self.spots(self.hands):
@@ -149,7 +139,6 @@ class EasyClimb(Climb):
     """Big holds, vertical wall: a foot, then a hand, the hips moving over each new foot."""
     last = 68
     play = [0] * 3 + upto(0, 68) + [68] * 5 + upto(68, 0)
-    views = {"main": ((-2.2, 3.2, .85), (0, .02, .76), 44, (600, 800))}
     hands = {"L": [(.23, 1.50), (1.05, 1.75, (.25, 1.90))], "R": [(-.23, 1.60), (2.70, 3.35, (-.21, 2.03))]}
     feet = {"L": [(.17, -.36), (.15, .85, (.25, .02))], "R": [(-.19, -.20), (1.85, 2.55, (-.23, .19))]}
     path = [(0, 0, .20, .42, 0, 0), (.75, -.05, .21, .45, 0, 1), (1.65, .06, .175, .66, 3, -2), (2.45, .08, .20, .70, 0, -2), (3.3, -.04, .175, .83, -3, 2)]
@@ -163,7 +152,6 @@ class Board(Climb):
     grip = "crimp"
     last = 48
     play = [0] * 6 + upto(0, 48) + [48] * 8 + upto(48, 0)
-    views = {"main": ((-2.9, 2.5, .55), (0, .42, .56), 43, (600, 800))}
     hands = {"L": [(.20, 1.47)], "R": [(-.16, 1.40), (1.15, 1.75, (-.24, 1.86))]}
     feet = {"L": [(.20, -.22)], "R": [(-.14, -.30), (.15, .80, (-.34, -.02))]}
     path = [(0, .02, .22, .37, 0, 0), (.8, .03, .22, .38, 0, 0), (1.7, -.08, .165, .60, -6, 3), (2.4, -.08, .18, .575, -4, 3)]
@@ -191,7 +179,6 @@ class BigMove(Climb):
     LEAN = 15
     last = 38
     play = [0] * 10 + list(range(39)) + [38] * 18
-    views = {"main": ((-2.7, 2.9, .75), (-.02, .20, .74), 42, (600, 800))}
     hands = {"L": [(.17, 1.40)], "R": [(-.17, 1.40), (1.02, 1.30, (-.12, 1.94))]}
     feet = {"L": [(.20, -.26)], "R": [(-.17, -.20)]}
     path = [(0, 0, .25, .27, 0, 0), (.65, .0, .34, .16, 0, 0), (1.25, -.02, .165, .80, -4, 0), (1.9, -.02, .20, .755, -2, 0)]
@@ -205,7 +192,6 @@ class StraightArm(Climb):
     """One hip to the wall, the holding arm long, the legs lift the body to the next hold."""
     last = 50
     play = [0] * 6 + upto(0, 50) + [50] * 8 + upto(50, 0)
-    views = {"main": ((1.5, 3.4, .8), (-.08, .06, .68), 44, (600, 800))}
     side = 1
     hands = {"L": [(.22, 1.60)], "R": [(-.20, 1.44), (1.25, 1.95, (-.48, 1.74))]}
     feet = {"L": [(.30, -.16)], "R": [(-.16, -.36)]}
@@ -226,7 +212,6 @@ class Flag(Climb):
     """The free leg slides out to the side, long and quiet, and keeps the body from swinging as you reach."""
     last = 50
     play = [0] * 6 + upto(0, 50) + [50] * 8 + upto(50, 0)
-    views = {"main": ((1.5, 3.4, .75), (.04, .06, .66), 45, (600, 800))}
     side = 1
     hands = {"L": [(.12, 1.56)], "R": [(-.20, 1.44), (1.20, 1.90, (-.45, 1.71))]}
     feet = {"L": [(.22, -.30), (.15, 1.15, (.68, -.20), "air")], "R": [(-.08, -.34)]}
@@ -250,7 +235,6 @@ class Ladders(Climb):
     last = 62
     play = [0] * 3 + upto(0, 62) + [62] * 3 + upto(62, 0)
     RUNGS = [1.16 + .20 * i for i in range(6)]
-    views = {"main": ((-2.4, 3.0, .75), (0, .20, .68), 43, (600, 800))}
     hands = {"L": [(.19, RUNGS[1]), (1.0, 1.55, (.19, RUNGS[2])), (2.45, 3.0, (.19, RUNGS[3]))],
              "R": [(-.19, RUNGS[1]), (.25, .80, (-.19, RUNGS[2])), (1.75, 2.3, (-.19, RUNGS[3]))]}
     feet = {"L": [(.17, -.36)], "R": [(-.17, -.36)]}

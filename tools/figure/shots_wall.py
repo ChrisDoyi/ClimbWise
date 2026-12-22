@@ -36,7 +36,7 @@ class EasyClimb(_Wall):
         ("lats.l", "extensors.l"): [0, .5, .25, .7, .36, .15, .5, .3, .7, .7, .85, 1, .93, 1, 1, .6], ("lats.r", "extensors.r"): [0, .5, .3, .9, .4, 1, .47, 1, .6, .6, .82, .15, 1, .4],
         "low traps": [0, .5, .4, 1, .5, 1, .85, 1, 1, .7],
     }
-    phases = [("Left foot", 0), ("Stand up", .85), ("Right foot", 1.85), ("Stand up", 2.55), ("Climb down", None)]
+    phases = [("Foot", 0), ("Stand up", .85), ("Foot", 1.85), ("Stand up", 2.55), ("Climb down", None)]
     labels = [
         ("Glutes", "your legs lift\nyou, not your arms", "glutes.l", "l", .74, "main"), ("Lats", "the holding arm\nkeeps you close", "lats.r", "r", .16, "help"),
     ]
@@ -50,7 +50,7 @@ class Feet(_Wall):
     # lift and place the right foot, then stand up on it
     levels = {"hip flexors.r": [0, .1, .15, .5, .4, 1, .62, 1, .75, .4, 1, .2], ("glutes.r", "quads.r"): [0, .3, .15, .1, .68, .15, .85, 1, .92, 1, 1, .8], "calves.r": [0, .3, .15, .1, .65, .2, .9, 1, 1, 1],
               "shins.r": [0, .1, .2, .7, .5, 1, .62, 1, .8, .2, 1, .1], ("glutes.l", "calves.l"): [0, .4, .2, 1, .65, 1, .95, .4, 1, .35], ("low traps", "lats"): [0, .5, .3, 1, .65, 1, 1, .6]}
-    phases = [("Look", 0), ("Place the foot", .4), ("Stand on it", 2.3), ("Back down", None)]
+    phases = [("Place the foot", 0), ("Stand on it", 2.3), ("Back down", None)]
     labels = [
         ("Glutes", "push once the\nfoot is set", "glutes.r", "r", .68, "main"), ("Calves", "keep the foot\nstill and quiet", "calves.r", "r", .88, "main"),
     ]

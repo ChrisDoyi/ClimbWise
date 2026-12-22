@@ -47,7 +47,7 @@ class PullApart(_Mat):
     main, help = ("rear delts", "mid traps"), ("rotator cuff", "low traps", "triceps", "teres")
     levels = {("rear delts", "rotator cuff", "teres"): [0, .25, .5, .7, .9, 1, 1, 1], ("mid traps", "low traps"): [0, .15, .5, .45, 1, 1], "triceps": [0, .4, 1, 1]}
     down = {("rear delts", "rotator cuff", "teres"): [0, .25, .5, .55, 1, .85], ("mid traps", "low traps"): [0, .15, .5, .35, 1, .85]}
-    phases = [("Arms in front", 0), ("Pull apart", .1), ("Squeeze", 1.2), ("Back slowly", None)]
+    phases = [("Arms in front", 0), ("Pull apart", .1), ("Hold", 1.2), ("Back slowly", None)]
     labels = [
         ("Middle traps", "squeeze the\nblades together", "mid traps.r", "r", .66, "main"), ("Rear shoulders", "open the\narms", "rear delts.l", "l", .60, "main"),
     ]
@@ -84,7 +84,7 @@ class KneeRaise(Shot):
     # the hips bend first, the abs only work hard once the pelvis curls up
     levels = {"abs": [0, .15, .45, .45, 1, 1], "obliques": [0, .15, .45, .45, 1, 1], "hip flexors": [0, .2, .35, .85, .6, 1, 1, .9], ("lats", "finger flexors", "serratus"): [0, .6, 1, 1]}
     down = {("abs", "obliques"): [0, .15, .5, .55, 1, .85], "hip flexors": [0, .2, .5, .75, 1, .8]}
-    phases = [("Hang", 0), ("Curl up", .1), ("Pause", 1.2), ("Lower slowly", None)]
+    phases = [("Hang", 0), ("Curl up", .1), ("Top", 1.2), ("Lower slowly", None)]
     labels = [
         ("Abs", "curl the\nhips up", "abs.l", "l", .52, "main"), ("Hip flexors", "lift the\nknees", "hip flexors.l", "r", .70, "main"),
     ]

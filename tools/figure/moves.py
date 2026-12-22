@@ -21,13 +21,6 @@ def mix(a, b, u):
     return np.asarray(a, float) * (1 - u) + np.asarray(b, float) * u
 
 
-def lights(at, side=1):
-    """Warm key on the camera's side, violet from the other, a little coral from above."""
-    S.lamp((2.3 * side, 2.3, at[2] + 1.9), at, 1.1, 135, (1, .86, .70))
-    S.lamp((-2.6 * side, 1.3, at[2] + .7), at, 1.0, 85, (.45, .33, 1))
-    S.lamp((.4 * side, 1.2, at[2] + 2.6), at, .8, 26, (1, .55, .42))
-
-
 def upto(a, b):
     """Frame numbers from a toward b, b left out."""
     return list(range(a, b, 1 if b > a else -1))
@@ -35,7 +28,6 @@ def upto(a, b):
 
 class Move:
     """`last` is the final frame to draw at 20 a second; `play` is the order the loop shows them in."""
-    shoes = True
 
     def after(self):
         """Move props once the body is in place."""
@@ -65,17 +57,7 @@ class HalfCrimpHang(Move):
     """
     last = 60
     play = [0] * 6 + upto(0, 40) + upto(40, 60) + upto(60, 40) + upto(40, 0)
-    views = {"main": ((1.85, 3.3, 1.0), (0, .06, .665), 52, (600, 800)), "detail": ((-.17, .16, 1.69), (.185, -.035, 1.585), 48, (400, 400))}
     EDGE = 1.60
-
-    def set(self):
-        S.wall(-.10)
-        self.floor = -.50
-        S.rubber_floor(self.floor)
-        w = S.wood()
-        S.rounded("plate", (.66, .03, .20), (0, -.085, self.EDGE + .02), w, .008)
-        S.rounded("edge", (.62, .022, .028), (0, -.060, self.EDGE - .014), w, .005)
-        lights((0, .1, .8))
 
     def pose(self, t):
         c = self.c
@@ -113,22 +95,7 @@ class PullUp(Move):
     """
     last = 52
     play = [0] * 5 + upto(0, 8) + upto(8, 52)[::2] + [52] * 7 + upto(52, 0)       # down takes twice as long as up
-    views = {"main": ((1.85, 3.3, 1.15), (0, .06, .83), 49, (600, 800)), "detail": ((-.05, .42, 1.75), (.24, 0, 1.60), 50, (400, 400))}
     BAR = 1.62
-
-    def set(self):
-        S.wall(-.55)
-        S.rubber_floor(-.80)
-        steel = S.Mat("steel", "#2a2430", .38, Metallic=.8)
-        a = np.linspace(0, 2 * np.pi, 33)[:-1]
-        n = len(a)
-        v = [[x, .016 * np.cos(q), self.BAR + .016 * np.sin(q)] for x in (-.75, .75) for q in a]
-        S.mesh("bar", v, [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n)], steel)
-        for x in (-.62, .62):
-            S.rounded("arm", (.045, .56, .045), (x, -.28, self.BAR), steel)
-            S.rounded("foot", (.14, .012, .22), (x, -.544, self.BAR), steel)
-        lights((0, .1, .9))
-        self.thumbs = {}
 
     def pose(self, t):
         c = self.c
@@ -175,17 +142,9 @@ class QuietFeet(Move):
     """
     last = 66
     play = [0] * 6 + upto(0, 66) + [66] * 14 + upto(66, 0)
-    views = {"main": ((-2.15, 2.75, .62), (-.05, .02, .56), 49, (600, 800)), "detail": ((-1.05, .62, .02), (-.33, -.06, -.13), 60, (400, 400))}
     LOW, HIGH, STAY = np.array([-.17, 0, -.40]), np.array([-.37, 0, -.10]), np.array([.19, 0, -.36])
     HANDS = {"L": np.array([.33, 0, 1.55]), "R": np.array([-.25, 0, 1.575])}
     WALL, LEAN = -.16, 0
-
-    def set(self):
-        w = S.wall(self.WALL)
-        S.rubber_floor(-1.05)
-        self.gear(w)
-        lights((0, .1, .6), -1)
-        self.thumbs = {}
 
     def gear(self, w):
         for at, c, turn in ((self.LOW, S.TEAL, 0), (self.HIGH, S.YELLOW, 8), (self.STAY, S.TEAL, -6)):

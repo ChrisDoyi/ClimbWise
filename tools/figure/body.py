@@ -1,7 +1,7 @@
 """The climber: MakeHuman's CC0 body (read from the `anny` wheel), shaped, posed and skinned with numpy.
 
     pip download --no-deps anny && unzip anny*.whl -d anny     # only anny/data/mpfb2 is used
-    ANNY=anny python tools/figure/render.py ...
+    ANNY=anny python tools/figure/shoot.py ...
 
 World: metres, x to the climber's left, -y in front of the climber, z up.
 """

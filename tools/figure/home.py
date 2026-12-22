@@ -17,39 +17,14 @@ def out(m, x, y, z):
 
 
 class Home(Move):
-    shoes = False
     size = (600, 800)
-    cam, at, lens = (2.4, -2.6, 1.3), (0, 0, .85), 50
     mat = True
-    detail = None
     last = 30
     hold = 10                                        # frames to rest at the far end of the movement
 
-    @classmethod
-    def prepare(cls):
-        cls.views = {"main": (cls.cam, cls.at, cls.lens, cls.size)}
-        if cls.detail:
-            cls.views["detail"] = (*cls.detail, (400, 400))
+    def __init_subclass__(cls):
         if "play" not in cls.__dict__:
             cls.play = [0] * 6 + upto(0, cls.last) + [cls.last] * cls.hold + upto(cls.last, 0)
-
-    def set(self):
-        self.thumbs = {}
-        c, a = np.array(self.cam, float), np.array(self.at, float)
-        d = unit((a - c) * [1, 1, 0])
-        yaw = np.degrees(np.arctan2(-d[0], d[1])) + 180 + 12      # the wall stands behind, turned a little
-        S.wall(-1.15, yaw=yaw)
-        S.rubber_floor(0)
-        if self.mat:
-            m = S.Mat("mat", "#1a8f83", .8)
-            n = m.node("TexNoise", {"Vector": m.node("TexCoord").outputs["Object"], "Scale": 160})
-            m.bump(n.outputs["Fac"], .25, .001)
-            S.rounded("mat", (*self.matsize(), .008), (0, self.matat, .004), m, .004)
-        side = np.cross(d, UP)
-        S.lamp(a - d * 2.0 + side * 1.6 + UP * 2.0, a, 1.1, 120, (1, .86, .70))
-        S.lamp(a - d * .9 - side * 2.4 + UP * .8, a, 1.0, 70, (.45, .33, 1))
-        S.lamp(a + d * .7 + side * .5 + UP * 2.4, a, .8, 40, (1, .55, .42))
-        self.extra()
 
     matat = 0
     ground = .008                                    # top of the mat
@@ -181,7 +156,7 @@ class Dumbbell:
 
 class PushUp(Home):
     """Hands under the shoulders, body one straight line, elbows about 45 degrees from the ribs."""
-    cam, at, lens, size = (2.9, -1.5, .95), (0, -.02, .34), 47, (800, 600)
+    size = (800, 600)
     last, hold = 24, 4
 
     def matsize(self):
@@ -200,7 +175,7 @@ class PushUp(Home):
 
 class PikePushUp(Home):
     """Hips high, head travels down and forward to make a triangle with the hands."""
-    cam, at, lens, size = (3.0, -1.1, 1.0), (0, -.05, .45), 44, (800, 600)
+    size = (800, 600)
     last, hold = 26, 4
 
     def matsize(self):
@@ -217,7 +192,6 @@ class PikePushUp(Home):
 
 class PullApart(Home):
     """Arms straight, shoulders down, squeeze the shoulder blades and open the band to the chest."""
-    cam, at, lens = (1.5, -3.0, 1.45), (0, -.05, .98), 56
     mat = False
     last, hold = 24, 6
 
@@ -251,7 +225,7 @@ class PullApart(Home):
 
 class Hollow(Home):
     """Lower back pressed down, shoulders and legs off the floor. Bent knees are the easier version."""
-    cam, at, lens, size = (2.9, -1.0, 1.0), (0, .02, .20), 46, (800, 600)
+    size = (800, 600)
     last, hold = 26, 22
 
     def matsize(self):
@@ -275,7 +249,7 @@ class Hollow(Home):
 
 class SidePlank(Home):
     """Elbow under the shoulder, hips lifted until the body is one line."""
-    cam, at, lens, size = (-2.9, -1.0, .9), (0, .0, .43), 42, (800, 600)
+    size = (800, 600)
     last, hold = 24, 20
 
     def matsize(self):
@@ -309,15 +283,11 @@ class KneeRaise(Move):
     """Shoulders set, curl the pelvis and bring the knees to the chest without swinging."""
     last = 24
     play = [0] * 5 + upto(0, 24) + [24] * 6 + upto(24, 0)
-    views = {"main": ((2.85, 1.8, 1.05), (0, -.12, .82), 48, (600, 800))}
 
     def __init__(self, figure):
         import moves
         super().__init__(figure)
         self.bar = moves.PullUp(figure)
-
-    def set(self):
-        self.bar.set()
 
     def pose(self, t):
         u = ease(t, 0, 1.2)
@@ -350,7 +320,6 @@ class KneeRaise(Move):
 
 class SplitSquat(Home):
     """Long stance, front heel down, straight down until the back knee nears the floor."""
-    cam, at, lens = (2.9, -1.7, 1.05), (0, 0, .78), 50
     last, hold = 26, 4
 
     def go(self, u, t):
@@ -369,7 +338,6 @@ class SplitSquat(Home):
 
 class Hinge(Home):
     """Standing leg soft, hips travel back, back flat, free leg in line with the trunk."""
-    cam, at, lens = (3.0, -.9, 1.05), (0, .05, .74), 46
     last, hold = 28, 5
 
     def go(self, u, t):
@@ -391,9 +359,7 @@ class Hinge(Home):
 
 class CalfRaise(Home):
     """Straight up over the big toe, pause, lower slowly."""
-    cam, at, lens = (2.4, -2.5, .95), (0, 0, .84), 50
     last, hold = 20, 10
-    detail = ((1.0, -.75, .30), (.02, -.03, .10), 50)
 
     def go(self, u, t):
         h = 46 * u
@@ -409,7 +375,6 @@ class CalfRaise(Home):
 class Seated(Home):
     """Sitting on a box with one forearm along the thigh."""
     mat = False
-    cam, at, lens = (1.9, -1.9, 1.15), (.06, -.18, .66), 52
 
     def extra(self):
         w = S.wood()
@@ -437,7 +402,6 @@ class Seated(Home):
 class ReverseCurl(Seated):
     """Forearm supported, palm down, lift the back of the hand, lower for three seconds."""
     last, hold = 22, 6
-    detail = ((1.05, -1.0, .86), (.14, -.44, .60), 60)
 
     def go(self, u, t):
         self.sit()
@@ -452,7 +416,6 @@ class Turns(Seated):
     """Forearm supported, handle upright, turn the palm down then up, slowly."""
     last = 40
     play = upto(20, 40) + [40] * 4 + upto(40, 0) + [0] * 4 + upto(0, 20)
-    detail = ReverseCurl.detail
 
     def go(self, u, t):
         self.sit()
@@ -470,7 +433,6 @@ class Turns(Seated):
 class HandUp(Home):
     """A raised hand, close up."""
     mat = False
-    cam, at, lens = (-.35, -1.35, 1.42), (.20, -.30, 1.36), 62
     last, hold = 20, 5
 
     def raised(self):
