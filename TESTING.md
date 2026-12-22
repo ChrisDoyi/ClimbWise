@@ -113,3 +113,31 @@ The re-encoded photo selected 36 regions, compared with 37 for the original.
 JPEG recompression can change the colors used for selection. The lossless
 4000 × 3000 regression fixture returns the same seven holds, moves and grade
 as its 1600 × 1200 resize, and its returned polygons can be edited and resubmitted.
+
+## 4. Video coach: hold contacts vs hand-labelled climbs (The Way Up, 2026-12-22)
+Data: [The Way Up](https://zenodo.org/records/15196867) (CC BY 4.0, arXiv 2505.12854): 22 clips of 15
+different climbers on two indoor routes, fixed camera, every hand and foot hold contact labelled by frame.
+The data (~21 GB) is not in this repo. Run `python eval/cache_twu_pose.py <folder>` once (MediaPipe pose
+at 8.3 fps), then `python eval/eval_twu.py <folder>` (about 1 s, so settings are cheap to try).
+
+"Pairs" = did we find each (limb, hold) the climber used. "Frames" = on sampled frames, is the limb on the
+right hold (recall over labelled contact frames, precision over frames where we claim a contact).
+
+| Setting | Hands pair F1 | Hands frame recall / precision | Feet pair F1 | Feet frame recall / precision |
+|---|---|---|---|---|
+| Before (wrist+fingers, visibility >= 0.5) | 0.48 | 0.15 / 0.88 | 0.93 | 0.91 / 0.87 |
+| Now (fingertips, hand visibility >= 0.05, 0.7 s hand gap) | 0.86 | 0.67 / 0.80 | 0.93 | 0.91 / 0.87 |
+
+Why it changed: filmed from behind, MediaPipe scores hands as barely visible (median 0.23 during a
+labelled contact) even though 60% of those hand points are within 6 cm of the hold, so the old 0.5
+cut-off threw most hand contacts away.
+
+Caveat: the new settings were picked on these same 22 clips, so there is no held-out test yet and the
+"Now" row is optimistic. Split by climber, p1-p5 and p6-p10 score alike (hand F1 0.85 and 0.86), which
+suggests the settings aren't fit to a few people, but that is not an independent test. The paper reports
+83.5% per-limb accuracy with MediaPipe, measured differently.
+
+Coaching on the same clips: the key mistake was "Keep moving" on 13, straight arms on 4, quiet feet on 2,
+came off on 1, none on 2. These are mostly onsight route climbers: labelled time between new hand holds
+has a median of 3.8 s (45% over 4 s). "Keep moving" is capped below clear form faults, because slowness
+is often a symptom of them. None of this has been checked against a coach's judgement.
