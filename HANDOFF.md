@@ -216,3 +216,12 @@ Each entry records who, date, what changed, how to run, and what's next.
 - "I sent it" opens a full-screen wall with one hold per try (12 at most) and can share it as a picture (`Wall.picture()`).
 - Projects without a photo use `static/wall/hold-0..5.webp`, stills of the 3D wall.
 - Tries count as climbing days on Home.
+
+## Claude, 2026-12-22 — Training: every exercise animated
+- Chris picked animated demos over filmed ones. Each exercise in the built-in workouts has a picture beside its name (workout page and timer); tapping it opens a sheet with a silent loop, two or three things to watch for, and for technical moves a link to a real video on YouTube.
+- `static/training/demos.js` maps exercise names to loops, cues and links. Exercises Chris makes himself get a demo only if the name matches.
+- Loops are `static/training/demos/*.mp4` (about 100 KB each) with a `.webp` still. `sw.js` keeps them in their own cache, `climb-demos`, fetched one by one after the app itself and only when their version changes. The page plays them from a blob, because Safari asks for byte ranges the offline copy can't answer.
+- `tools/figure/` makes them: one CC0 body (MakeHuman, from the `anny` package), posed in numpy, rendered in Blender's Cycles. Set up as described in `render.py`. `look.py` gives a quick contact sheet, `render.py` the frames, `pack.py` the loops and the versions in `demos.js`. `home.py`, `mobility.py`, `board.py`, `climb.py` and `moves.py` hold the poses.
+- **Style change in progress:** Chris found the first look too much like AI slop and asked for clean, detailed animation that shows what should be engaged and what to focus on. New look: real muscle anatomy on a plain background, main muscles coral, helpers amber, labels drawn on. `atlas.py` fits the Z-Anatomy atlas to the body, `anatomy.py` builds and lights the figure, `shots.py` says what each loop shows, `shoot.py` renders it, `label.py` adds the labels and encodes. Pull-up and half crimp are done; the other loops in `demos/` are old placeholders.
+- The anatomy is Z-Anatomy (CC BY-SA 4.0), derived from BodyParts3D, The Database Center for Life Science (CC BY-SA 2.1 Japan). Loops made with it must carry the credit (it is in the exercise sheet) and be shared under CC BY-SA 4.0.
+- Form follows written coaching guides, not one person's footage. The YouTube links were found by search and not watched.

@@ -4,7 +4,8 @@
    Screens live under #/train/... so links and the back button work. */
 (function () {
   'use strict';
-  const D = window.TrainingData, E = window.TrainingEngine;
+  const D = window.TrainingData, E = window.TrainingEngine, Demos = window.TrainingDemos;
+  const HERE = document.currentScript.src;
   const KEY = 'training.v1';
   const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const V = Array.from({ length: 16 }, (_, i) => 'V' + i);
@@ -209,6 +210,65 @@
     return '';
   }
 
+  /* What an exercise looks like: a still beside its name, and a sheet with the loop. The loop is read whole and
+     played from memory, because Safari will not play a video straight from the offline copy. */
+  const demoUrl = (id, ext) => new URL(Demos.file(id, ext), HERE).href;
+  const demoButton = (name, cls = '') => { const d = Demos.find(name); return d ? `<button type="button" class="t-look ${cls}" data-act="demo" data-name="${esc(name)}" aria-label="See how: ${esc(name)}"><img src="${demoUrl(d.loops[0], 'webp')}" alt="" width="60" height="60" loading="lazy"></button>` : ''; };
+  function showDemo(name) {
+    const d = Demos.find(name), box = document.createElement('dialog');
+    if (!d) return;
+    box.className = 'training t-demo';
+    box.setAttribute('aria-label', name);
+    box.innerHTML = `<div class="t-screen"></div>
+      ${d.loops.length > 1 ? `<div class="t-chips">${d.loops.map((id, i) => `<button type="button" data-loop="${id}" aria-pressed="${!i}">${esc(Demos.label(id))}</button>`).join('')}</div>` : ''}
+      <h2>${esc(name)}</h2>
+      ${d.work ? `<p class="t-focus"><b>Focus</b>${esc(d.work.focus)}</p>
+        <h3>What should work</h3><ul class="t-works">${d.work.main.map(m => `<li class="main">${esc(m)}</li>`).join('')}${d.work.help.map(m => `<li>${esc(m)}</li>`).join('')}</ul>
+        <p class="t-key"><i class="main"></i>Main muscles<i></i>Helping</p><p>${esc(d.work.feel)}</p><h3>How to do it</h3>` : ''}
+      <ul>${d.cues.map(c => `<li>${esc(c)}</li>`).join('')}</ul>
+      ${d.real ? `<a class="t-row" href="${esc(d.real.url)}" target="_blank" rel="noopener"><span><b>Watch a real climber</b><small>${esc(d.real.title)}, on YouTube. Needs a signal.</small></span></a>` : ''}
+      ${d.work ? '<p class="t-credit">Anatomy: <a href="https://www.z-anatomy.com" target="_blank" rel="noopener">Z-Anatomy</a>, CC BY-SA 4.0, from BodyParts3D, The Database Center for Life Science, CC BY-SA 2.1 Japan. These loops are shared under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p>' : ''}
+      <button type="button" class="btn secondary" data-close>Close</button>`;
+    const screen = box.firstElementChild;
+    let blob, turn = 0;
+    const free = () => { if (blob) URL.revokeObjectURL(blob); blob = null; };
+    async function play(id) {
+      const mine = ++turn, v = Demos.versions[id];
+      free();
+      screen.style.aspectRatio = `${v.w} / ${v.h}`;
+      screen.style.setProperty('--shape', v.w / v.h);
+      screen.innerHTML = `<img src="${demoUrl(id, 'webp')}" alt="">`;
+      try {
+        const got = await fetch(demoUrl(id, 'mp4'));
+        if (!got.ok) throw Error(got.status);
+        const file = await got.blob();
+        if (mine !== turn) return;
+        blob = URL.createObjectURL(new Blob([file], { type: 'video/mp4' }));
+        const video = Object.assign(document.createElement('video'), { muted: true, loop: true, playsInline: true, controls: calm.matches, src: blob });
+        video.setAttribute('aria-label', `${name}, animated`);
+        video.addEventListener('playing', () => { screen.style.background = 'none'; screen.querySelector('img')?.remove(); }, { once: true });
+        screen.append(video);
+        if (calm.matches) return;                             // reduced motion: they press play
+        await video.play();
+      } catch (e) {
+        if (mine !== turn || e.name === 'AbortError') return;
+        if (e.name === 'NotAllowedError') { const v = screen.querySelector('video'); if (v) v.controls = true; return; }   // low power mode
+        screen.insertAdjacentHTML('beforeend', '<p>This one is not on your phone yet. Open the app once with a signal.</p>');
+      }
+    }
+    box.addEventListener('click', ev => {
+      const b = ev.target.closest('[data-loop]');
+      if (b) { box.querySelectorAll('[data-loop]').forEach(x => x.setAttribute('aria-pressed', x === b)); play(b.dataset.loop); }
+      else if (ev.target === box || ev.target.closest('[data-close]')) box.close();
+    });
+    const leave = () => box.close();
+    addEventListener('hashchange', leave);
+    box.addEventListener('close', () => { turn++; free(); removeEventListener('hashchange', leave); box.remove(); });
+    document.body.append(box);
+    box.showModal();
+    play(d.loops[0]);
+  }
+
   function workoutView(id, sessionId) {
     const w0 = workoutById(id);
     if (!w0) return back('', 'Train') + '<p>That workout no longer exists.</p>';
@@ -220,7 +280,7 @@
       <p class="t-meta">${esc([`${E.minutes(w)} min`, w.effort && effortWord(w.effort).toLowerCase(), w.place].filter(Boolean).join(', '))}${scale < 1 ? '. Cut down for your easy week' : ''}</p>
       <p>${esc(w0.custom ? '' : w.summary)}</p>${ask ? experienceCard() : ''}
       <h3>What you do</h3>
-      <section class="card t-phase">${w.blocks.map((b, i) => `<div><div class="t-pick"><span><b>${esc(b.name)}</b><small>${esc(inWords(b))}</small>${tips[i] ? `<small class="t-tip">${esc(tips[i].text)} <b>${tips[i].next === tips[i].last.kg ? 'Same again today' : `Try ${loadText(tips[i].next)}`}.</b></small>` : ''}</span><button type="button" class="t-text" data-act="edit-block" data-v="${i}" aria-expanded="${draft.edit === i}" aria-label="${draft.edit === i ? 'Close' : 'Change'} ${esc(b.name)}">${draft.edit === i ? 'Close' : 'Change'}</button></div>${draft.edit === i ? steppers(b, i, keysOf(b, i, n)) : ''}</div>`).join('')}
+      <section class="card t-phase">${w.blocks.map((b, i) => `<div><div class="t-pick">${demoButton(b.name)}<span><b>${esc(b.name)}</b><small>${esc(inWords(b))}</small>${tips[i] ? `<small class="t-tip">${esc(tips[i].text)} <b>${tips[i].next === tips[i].last.kg ? 'Same again today' : `Try ${loadText(tips[i].next)}`}.</b></small>` : ''}</span><button type="button" class="t-text" data-act="edit-block" data-v="${i}" aria-expanded="${draft.edit === i}" aria-label="${draft.edit === i ? 'Close' : 'Change'} ${esc(b.name)}">${draft.edit === i ? 'Close' : 'Change'}</button></div>${draft.edit === i ? steppers(b, i, keysOf(b, i, n)) : ''}</div>`).join('')}
       ${draft.changed && scale === 1 ? btn('save-override', 'Keep these numbers for next time', 'secondary', `data-id="${esc(id)}"`) : ''}${S.overrides[id] ? btn('reset-override', 'Back to the original numbers', 'quiet', `data-id="${esc(id)}"`) : ''}</section>
       ${tips.some(Boolean) ? '' : sug !== null ? `<p class="t-meta">From your last max hang test, start around <b>${loadText(sug)}</b>.</p>` : w.suggest ? `<p class="t-meta">Not sure how much weight? The <a href="${link('test/max-hang')}">max hang test</a> works it out.</p>` : ''}
       ${w.how ? `<h3>How to do it well</h3><ul>${w.how.map(h => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}
@@ -478,6 +538,7 @@
       startPlayer(playable(shortRun(s, +d.v), sessionName(s)), { sessionId: s.id, sessionDate: s.date, short: true });
       return false;
     },
+    demo: d => { showDemo(d.name); return false; },
     'start-timer': () => { const p = D.timerPresets[draft.preset]; startPlayer(playable([{ id: 'timer', name: p.name, cat: draft.preset < 2 ? 'fingers' : 'conditioning', effort: 5, blocks: structuredClone(draft.blocks) }]), {}); return false; },
     'resume-run': () => { startPlayer(S.run.workout.parts ? S.run.workout : playable([S.run.workout]), S.run.meta || {}, S.run); return false; },
     'drop-run': () => { S.run = null; save(); },
@@ -672,6 +733,7 @@
     if (d.act === 'toggle') { if (r.paused) { r.resume(now); keepAwake(true); } else { r.pause(now); keepAwake(false); store(); } enter(); }
     else if (d.act === 'done-set') { keepAwake(true); handle(r.finishManual(now)); }
     else if (d.act === 'menu') { P.menu = !P.menu; enter(); }
+    else if (d.act === 'demo') { showDemo(d.name); return; }
     else if (d.act === 'jump') { P.menu = false; keepAwake(true); handle(r.jump(r.steps.findIndex(x => x.block !== undefined && P.workout.blocks[x.block].part === +d.v), now, S.settings.prep)); }
     else if (d.act === 'skip') { keepAwake(true); handle(r.skip(now)); }
     else if (d.act === 'prev') { keepAwake(true); handle(r.back(now)); }
@@ -706,8 +768,9 @@
         <p class="t-word" ${copy ? '' : 'aria-live="polite"'}>${word}</p>
         <div class="t-digit-box"><p class="t-digits" data-q="digits" ${copy ? '' : 'role="timer"'} ${target ? `data-n="${String(P.reps ?? s.count).length}"` : ''}>${target ? P.reps ?? s.count : ''}</p></div>
         <h2>${resting && next ? 'Next: ' : ''}${esc(resting ? next?.name || '' : s.name)}</h2><p class="t-where">${esc(target ? [s.unit, where.replace('Set', 'set')].filter(Boolean).join(', ') : where) || '&nbsp;'}</p></div>`;
+    P.el.classList.toggle('t-shown', !!at && !P.ending && !!Demos.find(at.name));
     P.ridge = ridge(at ? at.set * 7 + at.rep : 0);
-    P.el.innerHTML = `<div class="t-pic">${face(false)}<div class="t-ink">${facets(P.ridge)}${face(true)}</div>${parts.length > 1 && !P.ending ? `<button type="button" class="t-part" data-act="menu" aria-expanded="${P.menu}">${esc(parts[block.part].name)}<small>${block.part + 1} of ${parts.length}</small></button>` : `<p class="t-part">${esc(parts[block.part].name)}</p>`}<button type="button" class="t-end" data-act="end" ${P.ending ? 'hidden' : ''}>End</button></div>
+    P.el.innerHTML = `<div class="t-pic">${face(false)}<div class="t-ink">${facets(P.ridge)}${face(true)}</div>${parts.length > 1 && !P.ending ? `<button type="button" class="t-part" data-act="menu" aria-expanded="${P.menu}">${esc(parts[block.part].name)}<small>${block.part + 1} of ${parts.length}</small></button>` : `<p class="t-part">${esc(parts[block.part].name)}</p>`}${at && !P.ending ? demoButton(at.name, 't-live') : ''}<button type="button" class="t-end" data-act="end" ${P.ending ? 'hidden' : ''}>End</button></div>
       <div class="t-dock">${P.ending ? `<h2>End this workout?</h2>${btn('keep', 'Keep going')}${P.worked || P.loads.length || P.climbs.length ? btn('end-save', 'End and save what I did', 'secondary') : ''}${btn('end-drop', 'End without saving', 'secondary')}` : P.menu ? `<h2>Go to</h2>${parts.map((x, i) => btn('jump', esc(x.name), i === block.part ? '' : 'secondary', `data-v="${i}"`)).join('')}${btn('menu', 'Close', 'quiet')}` : `
         ${s.type === 'manual' && s.unit === 'reps' ? stepper('reps', 'Reps done', P.reps ?? s.count) : ''}
         ${block.load ? stepper('kg', 'Weight', loadText(P.kg[b]), (loadAdvice(parts[block.part].id, block.name) || {}).short) : ''}
@@ -808,6 +871,7 @@
   function topOut(sets) {
     const pic = P.el.querySelector('.t-pic'), canvas = document.createElement('canvas'), n = Math.min(sets, 12);
     canvas.setAttribute('aria-hidden', 'true'); pic.prepend(canvas);
+    P.el.classList.remove('t-shown');
     P.el.classList.add('t-topout');
     /* The wall is 2 units wide. Holds go below the text, or beside it when the screen is wide. */
     const w = pic.clientWidth, half = pic.clientHeight / w, wide = half < 1, text = pic.querySelector('.t-facts').getBoundingClientRect().bottom - pic.getBoundingClientRect().top;

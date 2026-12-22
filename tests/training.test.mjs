@@ -121,3 +121,16 @@ test('a shortened session keeps the warm-up and the main workout', () => {
   assert.ok(total(E.shorten(ws, 20, total)) < total(cut));
   assert.equal(E.shorten(ws, 500, total).length, 3);
 });
+test('every exercise in the built-in workouts has a demo, and its files are there', () => {
+  const { existsSync } = require('node:fs'), files = f => existsSync(new URL('../static/training/' + f.split('?')[0], import.meta.url));
+  require('../static/training/demos.js');
+  const Demos = globalThis.TrainingDemos;
+  for (const w of D.workouts) for (const b of w.blocks) {
+    const d = Demos.find(b.name);
+    assert.ok(d, `${w.name}: ${b.name}`);
+    assert.ok(d.cues.length >= 2, b.name);
+  }
+  for (const [name, [loops]] of Object.entries(Demos.of)) for (const id of loops) assert.ok(Demos.versions[id], `${name}: ${id}`);
+  for (const f of Demos.files) assert.ok(files(f), f);
+  assert.equal(Demos.find('Something I made up'), null);
+});
