@@ -68,7 +68,7 @@ details[open]>summary::after{transform:rotate(225deg)}
 .scene::after{content:"";position:absolute;inset:auto 0 0;height:90px;background:linear-gradient(#0e061400,var(--bg));pointer-events:none}
 #view-home .scene{margin-top:calc(-1*env(safe-area-inset-top,0px));margin-bottom:-18px}
 #week-wall{position:absolute;left:0;bottom:20px;width:100%}
-.count{position:absolute;left:20px;top:calc(70px + env(safe-area-inset-top,0px));margin:0;max-width:62%;pointer-events:none;text-shadow:0 2px 18px #0e0614,0 0 4px #0e0614aa}
+.count{position:absolute;left:max(20px,calc(50% - 300px));top:calc(70px + env(safe-area-inset-top,0px));margin:0;max-width:62%;pointer-events:none;text-shadow:0 2px 18px #0e0614,0 0 4px #0e0614aa}
 .count b{display:block;font:900 clamp(104px,34vw,150px)/.8 var(--font-display);font-stretch:125%;letter-spacing:-.07em;margin-left:-.04em}
 .count span{display:block;margin-top:14px;font-size:19px;line-height:1.2;font-weight:750}
 .top.over{position:absolute;top:env(safe-area-inset-top,0px);left:0;right:0;max-width:640px;margin:10px auto;padding:0 18px;pointer-events:none}

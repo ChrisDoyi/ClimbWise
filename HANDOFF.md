@@ -181,3 +181,8 @@ Each entry records who, date, what changed, how to run, and what's next.
 - Pace: per move `rest_s` (still hips <0.15 body heights/s, both hands on, elbows >=150), `stall_s` (still otherwise), `active_s` = seconds - rest, `slow` if > 4 s. New finding `flow` ("Keep moving", drill "Two-second moves", workout `mileage`).
 - Compare: the coach card compares with your BEST try on the problem (topped, then highest move, then fastest), not just the last.
 - Photo cues: establishing cue on the first move; high step "start on straight arms with bent legs, foot only as high as you need"; high foot under a sloper -> flag/smear lower; sideways-pulling hold -> opposition foot on the other side. 75 tests pass. Clip testing on real footage is next (online clips, many climbers).
+
+## Claude, 2026-12-22 — Updates show up right away
+- Static files are sent with `Cache-Control: no-cache`, so browsers check for a new version on every load. Before, Chrome could keep showing the old page after an update.
+- When the offline copy finds a new version and nothing has been touched yet, the page reloads itself once. After a touch it only offers "Reload", because a timer may be running.
+- The 3D wall steps back on wide screens, so all holds fit on a computer too.

@@ -170,9 +170,13 @@ $('install-hide').onclick=()=>{store.set('installHidden',true); $('install').hid
 // ---------- offline copy. Needs https (or localhost); without it the app still runs online.
 if('serviceWorker' in navigator){
   navigator.serviceWorker.register('sw.js').catch(err=>console.warn('No offline copy:',err));
-  // Never reload by ourselves: a timer may be running.
+  // A new version shows at once if nothing was touched yet. After that only the person reloads: a timer may be running.
+  let touched=false;
+  for(const type of ['pointerdown','keydown']) addEventListener(type,()=>touched=true,{once:true,capture:true});
   navigator.serviceWorker.addEventListener('message',e=>{
-    if(e.data==='updated') toast('A new version is ready.',{label:'Reload',run:()=>location.reload()});
+    if(e.data!=='updated') return;
+    if(!touched) location.reload();
+    else toast('A new version is ready.',{label:'Reload',run:()=>location.reload()});
   });
 }
 navigator.storage?.persist?.();
