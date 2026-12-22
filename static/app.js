@@ -39,9 +39,10 @@ addEventListener('hashchange',route);
 // mount(el) once; optional summary(), activeDays() and mountHistory(el).
 const trainingReady=new Promise(done=>{
   const css=Object.assign(document.createElement('link'),{rel:'stylesheet',href:'training/training.css'});
-  const js=Object.assign(document.createElement('script'),{src:'training/training.js'});
-  js.onload=()=>done(window.Training||null); js.onerror=()=>done(null);
-  document.head.append(css,js);
+  const js=['data','engine','training'].map(n=>Object.assign(document.createElement('script'),{src:`training/${n}.js`,async:false}));   // run in order
+  for(const s of js) s.onerror=()=>done(null);
+  js.at(-1).onload=()=>done(window.Training||null);
+  document.head.append(css,...js);
 });
 let trainingMounted=false;
 async function showTraining(){

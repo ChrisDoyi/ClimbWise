@@ -27,6 +27,12 @@ def test_everything_the_page_loads_works_offline():
     assert loaded <= set(offline_files())
 
 
+def test_training_works_offline():
+    # app.js adds these with script tags, so the check above doesn't see them.
+    files = {f"training/{p.name}" for p in (STATIC / "training").iterdir() if p.suffix in (".js", ".css")}
+    assert files <= set(offline_files())
+
+
 def test_api_still_wins_over_the_static_app():
     assert client.get("/api/health").json() == {"ok": True}
     assert client.get("/manifest.webmanifest").headers["content-type"].startswith("application/manifest+json")

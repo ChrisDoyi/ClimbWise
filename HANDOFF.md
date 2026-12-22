@@ -153,3 +153,11 @@ Each entry records who, date, what changed, how to run, and what's next.
 - New `GET /api/health`. When it doesn't answer, Coach says the computer can't be reached.
 - Photo beta steps through moves one at a time; the video result plays the clip from the key mistake (part of Q15; the contact timeline is still open).
 - Checked in headless Chromium at 390 and 320 px, light and dark, and offline. Not yet checked on a real iPhone.
+
+## Claude, 2026-12-22 — Training: plans, workouts, timer, log
+- New `static/training/`: `data.js` (30 workouts, 6 plans, 4 self-tests, all our own wording), `engine.js` (no DOM: workout -> steps, timestamp-based clock, plan dates, stats), `training.js` (screens under `#/train/...` and the full-screen player), `training.css` (everything scoped to `.training` / `.t-*`). No build step, no server calls. `training/index.html` runs the tab alone for development.
+- State is one localStorage key, `training.v1`. Weights are always stored in kg. `clean()` in training.js guards loaded and imported data.
+- Easy weeks carry `scale` on the plan phase and `E.scaled()` cuts sets, reps or time. Sessions keep a date each, so moving one or sliding the plan just edits dates.
+- The clock catches up after a locked phone, but beeps can't play while locked, so the player holds a screen wake lock.
+- Drills can link straight to a workout, e.g. `#/train/workout/quiet-feet`, `straight-arms`, `flag-practice`.
+- Tests: `node --test tests/training.test.mjs` (also in CI). Checked in headless Chromium at phone sizes and offline. Not yet checked on a real iPhone (sound with silent mode, wake lock).
