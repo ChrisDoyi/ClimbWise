@@ -156,3 +156,11 @@ hand F1 on The Way Up, so it was not used). Hand-held test (a 600x1100 window dr
 over a real clip, true motion known): 1.1 px median error. Camera tilting up 700 px to follow the
 climber with a 500 px tall view: before, 13 of 120 frames were lost and some were off by up to 30 px;
 now all 120 align (median 1.0 px, worst 4.2 px) by chaining through the neighbouring frame.
+
+## 6. "This doesn't look like the route you tapped" (2026-12-22)
+A real run on Chris's Mac with a tap on the wrong color reported a fall at hold 1. Now, when the
+climber's hands stay put somewhere at least 4 times and under 40% of those places are holds of the
+tapped route, the key mistake says so instead (`attempt.off_route`). On The Way Up, each clip was
+checked against its own route and against the other route on the same wall: 0 of 22 false alarms
+(own route: 59-97% of hand holds on it), 21 of 22 wrong routes caught (8-42%). The 40% line was
+picked on these clips.

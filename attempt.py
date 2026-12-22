@@ -389,6 +389,57 @@ def find_contacts(frames: list[Frame], holds: list[Hold], px_per_cm: float) -> l
     return contacts
 
 
+DWELL_CM = 8          # a hand that stays within this radius for MIN_CONTACT_S is holding something
+OFF_ROUTE_FRAC = 0.4  # under this share of hand holds on the tapped route = probably another route.
+#   The Way Up: own route 0.59-0.97 (median 0.81), the other route on the same wall 0.08-0.42.
+
+
+def hand_dwells(frames: list[Frame], px_per_cm: float) -> list[tuple[str, float, float, float, float]]:
+    """Places a hand stayed still on the wall, route or not: (limb, x, y, t0, t1).
+
+    Hands hanging below the hips (standing before the climb, shaking out) don't count.
+    """
+    radius = DWELL_CM * px_per_cm
+    out = []
+    for limb in ("left_hand", "right_hand"):
+        run: list = []   # points of the current dwell: (t, x, y)
+
+        def close():
+            if run and run[-1][0] - run[0][0] >= MIN_CONTACT_S - 1e-6:
+                xs, ys = [p[1] for p in run], [p[2] for p in run]
+                out.append((limb, float(np.median(xs)), float(np.median(ys)), run[0][0], run[-1][0]))
+        for f in frames:
+            pt = limb_point(f.kp, limb)
+            hips = f.kp[[L_HIP, R_HIP]]
+            if pt is not None and hips[:, 2].min() >= MIN_VIS and pt[1] > hips[:, 1].mean():
+                pt = None   # hand below the hips
+            if pt is None:
+                if run and f.t - run[-1][0] > GAP_S_HAND:
+                    close()
+                    run = []
+                continue
+            if run and np.hypot(pt[0] - run[0][1], pt[1] - run[0][2]) <= radius and f.t - run[-1][0] <= GAP_S_HAND:
+                run.append((f.t, *pt))
+                continue
+            close()
+            run = [(f.t, *pt)]
+        close()
+    return sorted(out, key=lambda d: d[3])
+
+
+def off_route(frames: list[Frame], holds: list[Hold], px_per_cm: float) -> dict | None:
+    """When the climber held on to lots of things but few were on the tapped route, they were
+    probably on another route (a tap on the wrong color): say so instead of reporting a fall."""
+    dwells = hand_dwells(frames, px_per_cm)
+    if len(dwells) < 4:
+        return None
+    margin = CONTACT_MARGIN_CM * px_per_cm
+    on = sum(_hold_at((x, y), holds, margin) is not None for _, x, y, _, _ in dwells)
+    if on / len(dwells) >= OFF_ROUTE_FRAC:
+        return None
+    return {"hand_holds": len(dwells), "on_route": on}
+
+
 def route_from_contacts(holds: list[Hold], contacts: list[Contact]) -> set[int]:
     """Hold IDs on the route: tapped start/finish, every hold the climber used, and same-color
     holds close to the path start -> used hand holds (in time order) -> finish."""
@@ -863,6 +914,19 @@ def check_attempt(video_path: str, tap: tuple[float, float], wall_angle: float =
         contacts = find_contacts(poses, holds, ppc)
     moves = route["moves"]
     verdict = judge(poses, contacts, holds, moves, wall_angle)
+    away = off_route(poses, holds, ppc)
+    verdict["off_route"] = away
+    if away:
+        verdict["all_findings"] = [f for f in verdict["all_findings"] if f["key"] != "crux"]
+        verdict["key_mistake"] = asdict(Finding(
+            "off_route", "This doesn't look like the route you tapped",
+            f"Your hands held on {away['hand_holds']} times, but only {away['on_route']} of those were on "
+            "the holds you marked, so it can't tell how the climb went. Tap the start hold of the route "
+            "you climbed, plus a hold or two of its color, and check again.",
+            "", 1.0, None))
+        for m in verdict["per_move"]:
+            if m["status"] in ("came off", "not reached"):
+                m["status"] = "off route"
     t = (verdict["key_mistake"] or {}).get("t")
     shown = min(poses, key=lambda f: abs(f.t - t)) if t is not None else None
     return {"route": route, "contacts": contacts, "verdict": verdict,

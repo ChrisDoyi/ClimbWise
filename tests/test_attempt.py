@@ -356,3 +356,19 @@ def test_only_a_few_full_size_frames_are_kept(wall_video):
     assert len(small) == len(times) > 40
     assert 8 <= len(full) <= 12
     assert max(small[0].shape[:2]) <= attempt.SMALL_SIDE
+
+
+def test_climbing_another_route_is_not_called_a_fall():
+    """Tap on the wrong color: the climber holds lots of things, few on the marked route."""
+    holds = route()
+    side = {k: (x + 400, y) for k, (x, y) in H.items()}   # a parallel route 2 m to the right
+    seq = [(1.0, body(side[1], side[1], side[5], side[6])), (1.0, body(side[2], side[1], side[5], side[6])),
+           (1.0, body(side[2], side[3], side[7], side[6])), (1.0, body(side[4], side[3], side[7], side[6])),
+           (1.0, body(side[4], side[4], side[7], side[6]))]
+    away = attempt.off_route(timeline(seq), holds, PPC)
+    assert away and away["on_route"] == 0 and away["hand_holds"] >= 4
+
+
+def test_climbing_the_tapped_route_is_not_off_route():
+    assert attempt.off_route(climb(), route(), PPC) is None
+    assert attempt.off_route(climb(top=False), route(), PPC) is None

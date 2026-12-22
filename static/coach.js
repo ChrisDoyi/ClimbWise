@@ -388,7 +388,7 @@ $('vgo').onclick=async()=>{
     showHighPoint(v);
     $('vkey').innerHTML=k?`<h2>${esc(k.title)}</h2><p>${esc(k.detail)}</p>`+
         (k.t!=null?`<button type="button" class="btn" data-seek="${k.t}">Watch it at ${k.t.toFixed(1)} s</button>`:'')+
-        `<div class="drill"><b>Drill</b><p>${esc(k.drill)}</p>${window.Training&&DRILL_WORKOUT[k.key]?`<a class="btn" href="#/train/workout/${DRILL_WORKOUT[k.key]}">Open the workout</a>`:''}</div>`
+        (k.drill?`<div class="drill"><b>Drill</b><p>${esc(k.drill)}</p>${window.Training&&DRILL_WORKOUT[k.key]?`<a class="btn" href="#/train/workout/${DRILL_WORKOUT[k.key]}">Open the workout</a>`:''}</div>`:'')
       :'<p>No clear mistake found. Try a harder route, or film from straight behind so your arms and feet are visible.</p>';
     $('vgood').textContent=v.went_well;
     if(playerUrl) URL.revokeObjectURL(playerUrl);
@@ -442,7 +442,7 @@ function working(text){
 let climb=null;
 function highPoint(v){const m=/^(\d+) of (\d+)/.exec(v?.reached||''); return m?{got:Number(m[1]),of:Number(m[2])}:null;}
 function showHighPoint(v){
-  const h=highPoint(v);
+  const h=v.off_route?null:highPoint(v);   // wrong route tapped: no high point to show
   $('vscene').hidden=!h; climb?.destroy(); climb=null;
   if(!h) return;
   $('vreached').textContent=v.topped?'Sent':h.got;
