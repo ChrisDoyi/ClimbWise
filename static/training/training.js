@@ -741,7 +741,7 @@
     P.raf = requestAnimationFrame(run);
   }
   function close() {
-    clearInterval(P.timer); cancelAnimationFrame(P.raf); keepAwake(false); P.el.remove(); document.body.classList.remove('t-lock');
+    clearInterval(P.timer); cancelAnimationFrame(P.raf); keepAwake(false); (P.lights || []).forEach(clearTimeout); if (P.wall) P.wall.destroy(); P.el.remove(); document.body.classList.remove('t-lock');
     const o = P.opener; P = null; if (o && o.isConnected) o.focus();
   }
   function finish(whole) {   // saved straight away; the entry screen only edits it
@@ -760,7 +760,25 @@
       <p class="t-word" role="status">Done</p><div class="t-digit-box"><p class="t-digits" data-n="${String(e.minutes).length}">${e.minutes}</p></div><h2>${e.minutes === 1 ? 'minute' : 'minutes'}</h2>
       <div class="t-facts">${facts.map(([n, l]) => `<span><b>${n}</b>${l}</span>`).join('')}</div></div></div></div>
       <div class="t-dock">${next ? btn('leave', `Next: ${esc(workoutById(next).name)}`, '', `data-to="workout/${encodeURIComponent(next)}/${s.id}"`) : ''}${btn('leave', 'How did it feel?', next ? 'secondary' : '', `data-to="entry/${e.id}"`)}</div>`;
+    if (window.Wall) topOut(P.sets || 1);
     P.el.focus();
+  }
+  /* With wall.js loaded, the finish screen is the 3D wall: one hold per set, lit from the ground up. */
+  function topOut(sets) {
+    const pic = P.el.querySelector('.t-pic'), canvas = document.createElement('canvas'), n = Math.min(sets, 12);
+    canvas.setAttribute('aria-hidden', 'true'); pic.prepend(canvas);
+    P.el.classList.add('t-topout');
+    /* The wall is 2 units wide. Holds go below the text, or beside it when the screen is wide. */
+    const w = pic.clientWidth, half = pic.clientHeight / w, wide = half < 1, text = pic.querySelector('.t-facts').getBoundingClientRect().bottom - pic.getBoundingClientRect().top;
+    const size = clamp(((wide ? 2 * half : 2 * half - text * 2 / w) - 0.1) / (n + 1) * 0.72, 0.09, 0.23);
+    const low = -half + size + 0.04, top = Math.max(low, half - size - 0.08 - (wide ? 0 : text * 2 / w)), mid = wide ? 0.45 : 0, reach = wide ? 0.6 : 1;
+    const holds = Array.from({ length: n }, (_, i) => ({
+      x: mid + reach * (i % 2 ? 1 : -1) * (0.36 + 0.2 * Math.sin(i * 2.3 + 1)), y: n === 1 ? (low + top) / 2 : low + (top - low) * i / (n - 1),
+      size, rot: Math.sin(i * 4.1) * 0.35, type: [0, 3, 1, 4, 2][i % 5], color: ['#ff6d52', '#1fc0ab', '#ffc62e'][i % 3], lit: calm.matches ? 1 : 0,
+    }));
+    P.wall = Wall.create(canvas, { holds });
+    if (!P.wall) { canvas.remove(); P.el.classList.remove('t-topout'); return; }   // no WebGL: keep the flat picture
+    if (!calm.matches) P.lights = holds.map((_, i) => setTimeout(() => { P.wall.light(i, 1); P.wall.pop(i); }, 350 + i * Math.min(260, 2200 / n)));
   }
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && P && !P.over) { if (!P.run.paused) keepAwake(true); tick(); if (P && !P.over) animate(); }

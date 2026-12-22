@@ -24,10 +24,10 @@
 .t-bad{color:var(--bad,#b42318)}
 .t-caution{border-left:0;background:var(--c2);border-radius:14px;padding:12px 14px;margin-top:14px!important;font-size:.92rem}
 .t-back{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;font-weight:600}
-.t-head{display:flex;align-items:center;min-height:48px;margin:14px 0}.t-head h1{font:900 min(56px,15vw)/.9 var(--font-display,Archivo,system-ui);font-stretch:125%;letter-spacing:-.045em;margin:0}
+.t-head{display:flex;align-items:center;min-height:48px;margin:14px 0}.t-head h1{font:900 44px/1.1 var(--font-display,Archivo,system-ui);font-stretch:125%;letter-spacing:-.035em;margin:0}
 .t-tabs{display:flex;gap:4px;padding:4px;margin:0 0 14px;background:var(--c2);border-radius:14px}
 .t-tabs a{flex:1;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:11px;text-decoration:none;color:var(--m)!important;font-weight:600}
-.t-tabs a[aria-current]{background:var(--c);color:var(--t)!important}
+.t-tabs a[aria-current]{background:var(--t);color:var(--bg,#140b18)!important}
 .t-hero{background:var(--work);color:var(--night);border-radius:28px;padding:22px 20px 20px}
 .training .t-hero h2{font-size:min(2.7rem,11.5vw);line-height:.95;margin:10px 0 14px}
 .t-hero-num{display:flex;align-items:baseline;gap:8px;font:900 4.6rem/.85 var(--font-display,Archivo,system-ui);font-stretch:125%;letter-spacing:-.05em}
@@ -129,3 +129,7 @@ body.t-lock{overflow:hidden}
   .training.t-player{flex-direction:row}.t-dock{width:300px;max-height:none;align-self:stretch;display:flex;flex-direction:column;justify-content:safe center}.t-dock>*{width:100%;flex:none}
   .t-controls{flex-wrap:wrap;order:-1;margin:0 0 8px}.t-controls .t-go{flex:1 0 100%;order:-1}
 }
+.t-topout canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.t-topout .t-ink{background:none;color:#fbf3fc}.t-topout .t-facets{display:none}
+.t-topout .t-word{margin-top:4px;color:var(--ready)}.t-topout .t-digit-box{flex:0 1 26%}.t-topout .t-facts{margin:10px 0 0}
+@media (orientation:landscape) and (max-height:500px){.t-topout .t-face{align-items:flex-start}.t-topout .t-digit-box{width:46%;align-self:flex-start;place-items:center start}}
