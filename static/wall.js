@@ -2,7 +2,7 @@
 //
 //   const wall=Wall.create(canvas,{holds:[{x,y,size,rot,type,color:'#ff6d52',lit:0..1,now:0|1}],fit:true});   // null without WebGL 2
 //   wall.light(i,1)  wall.now(i)  wall.pop(i)  wall.puff(x,y)  wall.camera(x,y,{ms,from,done})
-//   wall.set({holds})  wall.toCss(x,y)  wall.destroy()
+//   wall.set({holds})  wall.toCss(x,y)  wall.picture()  wall.destroy()
 //
 // Units: 1 from the middle to the left and right edge; y is up. With fit:true the camera steps back (cam.z)
 // on a wide canvas, so that about the same height fits as on a phone. The wall plane never shifts on screen, only what sticks out
@@ -302,6 +302,12 @@ function create(canvas,opts){
     light(i,lit){if(holds[i]){holds[i].lit=lit; kick();}},
     now(i){holds.forEach((o,j)=>o.now=j===i?1:0); kick();},
     pop(i){const o=holds[i]; if(!o) return; o.popped=performance.now(); this.puff(o.x,o.y);},
+    picture(){   // a copy of the scene as it looks when every light has settled
+      if(!G||!ready) return null;
+      move=null; puff=null; holds.forEach(o=>{o.born=-1e9; o.popped=0; o.shown=o.lit;}); frame(performance.now(),true);
+      const copy=Object.assign(document.createElement('canvas'),{width:canvas.width,height:canvas.height});
+      copy.getContext('2d').drawImage(canvas,0,0); kick(); return copy;
+    },
     puff(x,y){puff={x,y,t0:performance.now()}; kick();},
     camera(x,y,{ms=1200,from,done}={}){move={a:from||{x:cam.x,y:cam.y},b:{x,y},t0:performance.now(),ms,done}; if(from) Object.assign(cam,from); decor=null; kick(ms+4000);},
     toCss(x,y){fit(); const k=w/2/cam.z; return [w/2+(x-cam.x)*k,h/2-(y-cam.y)*k];},
