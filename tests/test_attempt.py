@@ -324,3 +324,12 @@ def test_contact_survives_small_jitter_past_the_margin():
     frames = timeline([(0.6, body(H[1], H[1], H[5], H[6])), (0.3, near), (0.6, body(H[1], H[1], H[5], H[6]))])
     left = [c for c in find_contacts(frames, holds, PPC) if c.limb == "left_hand"]
     assert len(left) == 1 and left[0].t1 - left[0].t0 >= 1.3
+
+
+def test_way_up_label_parsing(tmp_path):
+    import sys
+    sys.path.insert(0, str(ROOT / "eval"))
+    import eval_twu
+    p = tmp_path / "x_holdUsage.csv"
+    p.write_text('p1,startFrame,endFrame,framesOccluded\nrh 2,50,100,"60-70"\nlh2,75,150,\nrf w,10,20,\nlf 0,0,25,\n')
+    assert eval_twu.load_truth(str(p)) == [("right_hand", 2, 2.0, 4.0), ("left_hand", 2, 3.0, 6.0), ("left_foot", 0, 0.0, 1.0)]

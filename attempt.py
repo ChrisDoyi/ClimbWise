@@ -45,9 +45,14 @@ SKELETON = [(11, 12), (11, 13), (13, 15), (12, 14), (14, 16), (11, 23), (12, 24)
             (23, 25), (25, 27), (24, 26), (26, 28), (27, 31), (28, 32)]
 
 MIN_CONTACT_S = 0.5      # dwell time that counts as using a hold
-GAP_S = 0.35             # short pose dropouts inside one contact are bridged
+GAP_S = 0.35             # foot dropouts inside one contact are bridged (short: a lifted foot is a re-placement)
+GAP_S_HAND = 0.7         # hands are often hidden behind the body, so bridge longer (tuned on The Way Up)
 CONTACT_MARGIN_CM = 6.0  # keypoints sit on the wrist/toe, a little off the hold itself
 MIN_VIS = 0.5
+# Filmed from behind, MediaPipe gives hands low visibility scores even when their position is
+# right: on The Way Up (22 clips, 15 climbers) the median hand score during a labelled contact
+# was 0.23, yet 60% of hand points were within 6 cm of the hold. See TESTING.md.
+HAND_MIN_VIS = 0.05
 KEEP_MARGIN = 1.6        # hysteresis: a contact starts within the margin, ends past 1.6x it
 UNSEEN_FRAC = 0.2        # a limb unseen in more than this share of a move's frames is "not seen"
 
@@ -271,8 +276,9 @@ def run_pose(frames: list[np.ndarray], times: list[float],
 
 # ------------------------------------------------------------ contacts
 def limb_point(kp: np.ndarray, limb: str) -> tuple[float, float] | None:
+    vis = HAND_MIN_VIS if limb.endswith("hand") else MIN_VIS
     for group in LIMBS[limb]:
-        idx = [i for i in group if kp[i, 2] >= MIN_VIS]
+        idx = [i for i in group if kp[i, 2] >= vis]
         if idx:
             return float(kp[idx, 0].mean()), float(kp[idx, 1].mean())
     return None
@@ -299,6 +305,7 @@ def find_contacts(frames: list[Frame], holds: list[Hold], px_per_cm: float) -> l
     by_id = {h.id: h for h in holds}
     contacts = []
     for limb in LIMBS:
+        gap = GAP_S_HAND if limb.endswith("hand") else GAP_S
         run: list = []   # [hold, t0, t_last]
 
         def close():
@@ -310,10 +317,10 @@ def find_contacts(frames: list[Frame], holds: list[Hold], px_per_cm: float) -> l
                 hold = run[0]   # still on it: a little jitter doesn't end the contact
             else:
                 hold = _hold_at(pt, holds, margin) if pt else None
-            if hold is not None and run and hold == run[0] and f.t - run[2] <= GAP_S:
+            if hold is not None and run and hold == run[0] and f.t - run[2] <= gap:
                 run[2] = f.t
                 continue
-            if hold is None and run and f.t - run[2] <= GAP_S:
+            if hold is None and run and f.t - run[2] <= gap:
                 continue
             close()
             run = [hold, f.t, f.t] if hold is not None else []
@@ -470,7 +477,10 @@ def judge(frames: list[Frame], contacts: list[Contact], holds: list[Hold], moves
             f"Move {worst['move']} took {worst['active_s']:.1f} s and your moves averaged {avg:.1f} s "
             f"({len(slow)} over {SLOW_MOVE_S:.0f} s). Aim for about 2 s a move: hanging around burns grip. "
             "Pauses on straight arms with your hips in count as rests, not stalls.",
-            DRILLS["flow"], min(1.0, 0.25 + len(slow) / max(1, len(reached_moves))) * 0.8,
+            # ~2 s a move is the coaching target, but slow climbers are common (labelled Way Up clips:
+            # median 3.8 s between new hand holds), so this only wins when the pace is clearly slow.
+            # Capped below clear form faults: slowness is often a symptom of them.
+            DRILLS["flow"], float(min(0.6, max(0.0, avg - 2.0) / 6.0 + len(slow) / max(1, len(reached_moves)) * 0.3)),
             round(worst["t"] - worst["seconds"], 1) if worst["t"] is not None else None))
     if readjust:
         rate = readjust / hand_moves
