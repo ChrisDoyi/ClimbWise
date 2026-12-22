@@ -348,9 +348,12 @@ function vbuttons(){
   layoutCoach();
 }
 $('vfile').onchange=async e=>{
-  const f=e.target.files[0]; e.target.value='';
-  if(!f) return;
+  let f=e.target.files[0];
+  if(!f){e.target.value=''; return;}
   if(f.size>MAX_VIDEO){toast('That video is '+Math.round(f.size/MB)+' MB and the limit is '+MAX_VIDEO/MB+' MB. Trim it to just the attempt.',OK); return;}
+  // Keep our own copy. Files from Photos and iCloud can change or vanish before the second upload.
+  working('Opening the video…');
+  try{f=new File([await readFile(f)],f.name,{type:f.type});}catch{toast(UNREADABLE,OK); return;}finally{e.target.value=''; working('');}
   vfile=f; vtap=null; vTaps.reset(); $('vout').hidden=true;
   $('vframe').removeAttribute('src'); $('v-status').textContent='Finding a steady view of the wall…'; vbuttons();
   try{
@@ -482,6 +485,13 @@ const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 })(0);
 
 const reveal=el=>el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+const UNREADABLE="The browser couldn't read that file. If it's in iCloud or Photos, save it to this device first, then choose it again.";
+async function readFile(f){   // the first read of an iCloud file can fail while it downloads
+  for(let left=2;;left--){
+    try{return await f.arrayBuffer();}
+    catch(err){if(!left) throw err; await new Promise(ok=>setTimeout(ok,1000));}
+  }
+}
 const OK={label:'OK',run:()=>$('toast').hidden=true};
 function failed(prefix,err){toast(err.sending?err.message:prefix+err.message,OK);}
 // POST a form. The browser gives the same vague error whether the file, the connection or the computer
@@ -491,7 +501,7 @@ async function send(path,body,upload){
   catch(err){
     const why=text=>Object.assign(Error(text),{sending:true});
     try{await upload.slice(0,1).arrayBuffer(); await upload.slice(-1).arrayBuffer();}
-    catch{throw why("The browser couldn't read that file. If it's in iCloud or Photos, save it to this device first, then choose it again.");}
+    catch{throw why(UNREADABLE);}
     if(await checkServer()) throw why('Your computer is on, but the connection dropped before it answered. Try again, or use a shorter clip.');
     throw why("Your computer isn't answering. Check that it's awake and online, then try again.");
   }
