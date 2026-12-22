@@ -12,6 +12,8 @@ The climber marks the route and the app does the measuring. A photo of a wall ca
 hidden incuts or friction, so the photo mode (holds, pull-direction guesses,
 hand-by-hand beta, V-grade estimate) is a rough first look, and every guess can be edited.
 
+<p><img src="docs/app.png" width="820" alt="Home, photo beta and video verdict screens on a phone (sample data)"></p>
+
 <p>
 <img src="docs/result-top.jpg" width="300" alt="Detected route with pull-direction arrows and grade">
 <img src="docs/moves.jpg" width="300" alt="Hand-by-hand moves with body-position cues">
@@ -36,6 +38,9 @@ coordinating through this repo (`HANDOFF.md`).
   sizes are measured instead of typed in. **Wall angle** from the phone's tilt sensor.
 - **Editable:** tap a hold to add/remove it, long-press to mark start / finish / foot,
   recalculate. Accepts camera shots, library uploads (incl. iPhone HEIC) and drag-and-drop.
+- **Training.** 30 workouts, 6 plans with real easy weeks, a plan and workout builder, and a
+  full-screen interval timer with beeps, weight per set and climb logging. Everything is saved
+  on the phone and works offline. Code in `static/training/`.
 - **Attempt check (video).** Upload a clip of your attempt and tap your route on a steady
   mid-clip view of the wall. The app lines up the frames (so a hand-held phone works), reads the route from a
   climber-free median frame, runs MediaPipe Pose, and counts a hand or foot as *on* a hold
@@ -85,11 +90,33 @@ CC BY-NC-SA dataset) or retrain with `download_detector_data.py` + `train_detect
 
 Video attempt check: the pose model downloads on first use, or run `python download_pose_model.py`.
 
-Tests: `pip install -r requirements-dev.txt && python -m pytest -q`
+Tests: `pip install -r requirements-dev.txt && python -m pytest -q`, and `node --test tests/training.test.mjs` for training
 
-### Use on your phone
+### Use it as a phone app
 
-To use **Measure with phone** in iPhone Safari, serve the app over HTTPS. With
+The app installs to the home screen and keeps an offline copy of itself, so training, timers
+and saved attempts open with no signal and with the computer off. Video and photo analysis
+run on the computer, so they need it on. Phones only allow an offline copy (and the tilt
+sensor) over HTTPS at a trusted address.
+
+**With Tailscale** (one address that works at home and at the gym; the Personal plan is free
+for non-commercial use):
+
+1. Install [Tailscale](https://tailscale.com/download) on the computer and the phone, and sign in
+   to the same account on both.
+2. On the computer, start the app with `uvicorn server:app --port 8000`, then run
+   `tailscale serve --bg 8000`. The first time, it asks you to turn on HTTPS. It prints your
+   address, like `https://my-mac.example.ts.net`. If the Mac says `tailscale` isn't found, use
+   `/Applications/Tailscale.app/Contents/MacOS/Tailscale serve --bg 8000`.
+3. Open that address in Safari on the phone, tap **Share**, then **Add to Home Screen**.
+   Open it once from the home screen while the computer is on, so it can save its offline copy.
+
+Attempts and training are stored on the phone under that address. Use **Your details > Backup**
+to keep a copy or to move to another address or phone.
+
+**On the same Wi-Fi, without an account:**
+
+Serve the app over HTTPS. With
 the app's Python environment active and OpenSSL available, connect the computer
 and iPhone to the same Wi-Fi. Find the computer's IPv4 address in its network
 settings and pass it to the script:
