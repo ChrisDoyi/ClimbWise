@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Climb</title>
 <meta name="description" content="Train, time your hangs and check your bouldering attempts.">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#140b18" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0e0614">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Climb">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -19,16 +20,18 @@
 <main>
 <!-- ---------- Home -->
 <section class="view" id="view-home" data-title="Home">
- <header class="top">
+ <div class="scene" id="week">
+  <canvas id="week-3d" aria-hidden="true"></canvas>
+  <svg id="week-wall" viewBox="0 0 360 190" aria-hidden="true" hidden></svg>
+  <div id="week-days"></div>
+  <p class="count"><b id="week-n"></b><span id="week-count" role="status"></span></p>
+ </div>
+ <header class="top over">
   <h1>Climb</h1>
   <button type="button" class="icon-btn" id="open-profile" aria-label="Your details">
    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.4 3.8-7 8-7s7.4 2.6 8 7"/></svg>
   </button>
  </header>
- <div class="hero">
-  <p class="hero-count" id="week-count"></p>
-  <svg id="week-wall" viewBox="0 0 360 190" role="img" aria-labelledby="week-count"></svg>
- </div>
  <a class="card next" id="home-training" href="#/train">
   <span><b id="home-training-title">Training</b><span class="muted" id="home-training-detail">Timers, workouts and plans</span></span>
   <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
@@ -68,6 +71,12 @@
 
  <div id="coach-video">
   <div class="card">
+   <svg class="finder" viewBox="0 0 320 250" aria-hidden="true">
+    <g class="fholds"><path d="M-17-11C-6-19 14-14 18-3S9 16-4 15-20 10-21 1-20-9-17-11Z" transform="translate(196 44)"/><path d="M-22 4C-24-10-8-16 6-14S26-4 22 6 4 15-8 14-21 12-22 4Z" transform="translate(122 84) scale(.9)"/><path d="M-15-14C-3-20 15-13 17 0S8 18-5 16-19 6-19-3-18-12-15-14Z" transform="translate(206 122) scale(.8)"/><path d="M-25-3C-20-13-2-11 9-10S27-3 24 5-2 11-12 10-28 5-25-3Z" transform="translate(120 196) scale(.8)"/><path d="M-23 0C-19-14 0-13 11-12S26 0 21 8-3 12-13 12-25 8-23 0Z" transform="translate(198 206) scale(.8)"/></g>
+    <g class="climber"><circle r="11"/><polyline/><polyline/><polyline/><polyline/><polyline/></g>
+    <path class="corners" d="M14 44V24a10 10 0 0 1 10-10h20M276 14h20a10 10 0 0 1 10 10v20M306 206v20a10 10 0 0 1-10 10h-20M44 236H24a10 10 0 0 1-10-10v-20"/>
+    <circle class="rec" cx="34" cy="34" r="6"/>
+   </svg>
    <h2>Film one attempt</h2>
    <p class="muted">Prop your phone behind you with the whole route and your whole body in view.</p>
    <label for="vproblem">Problem name</label>
@@ -128,8 +137,11 @@
 
  <!-- video result -->
  <div id="vout" hidden>
+  <div class="scene" id="vscene">
+   <canvas id="v3d" aria-hidden="true"></canvas>
+   <p class="count"><b id="vreached"></b><span id="vreached-of"></span></p>
+  </div>
   <div class="hero verdict">
-   <p id="vreached" class="hero-count"></p>
    <div id="vkey"></div>
   </div>
   <video id="vplayer" controls playsinline preload="metadata"></video>
@@ -166,12 +178,14 @@
    <p class="muted" id="edit-help">Tap a hold to add or remove it. Press and hold (or Shift+Enter) to change its role.</p>
    <div id="editor">
     <img id="result" alt="Climbing wall with route overlays">
+    <svg id="beta" aria-hidden="true"></svg>
     <svg id="hit-areas" xmlns="http://www.w3.org/2000/svg" aria-label="Editable holds" aria-describedby="edit-help"></svg>
    </div>
    <p class="keys"><span style="--k:#42e069">Start</span><span style="--k:#ff5151">Finish</span><span style="--k:#4ee7fa">Foot</span><span style="--k:#e63ce6">Pull direction</span></p>
    <div id="step-box">
     <div class="stepper"><button type="button" class="btn secondary" id="step-prev">Back</button><b id="step-count" aria-live="polite"></b><button type="button" class="btn secondary" id="step-next">Next</button></div>
     <div id="step-cue"></div>
+    <button type="button" class="btn" id="step-play">Play the beta</button>
    </div>
    <p id="edit-status" class="muted" role="status"></p>
    <button type="button" class="btn secondary" id="apply" disabled>Recalculate route</button>
@@ -195,6 +209,7 @@
 </main>
 
 <nav class="tabbar" aria-label="Main">
+ <svg id="tab-blob" viewBox="-30 -24 60 48" aria-hidden="true"><path d="M-25-3C-23-18-6-21 9-19S30-9 27 6 8 21-9 19-27 13-25-3Z"/></svg>
  <a href="#/home" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5.5v-6h-5v6H4z"/></svg>Home</a>
  <a href="#/train" data-tab="train"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M9.5 3h5"/></svg>Train</a>
  <a href="#/coach" data-tab="coach"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12.5" height="12" rx="3"/><path d="m15.5 11 5.5-3v8l-5.5-3"/></svg>Coach</a>
@@ -231,6 +246,7 @@
  </details>
 </dialog>
 
+<script src="wall.js"></script>
 <script src="app.js"></script>
 <script src="coach.js"></script>
 </body>

@@ -161,3 +161,9 @@ Each entry records who, date, what changed, how to run, and what's next.
 - The clock catches up after a locked phone, but beeps can't play while locked, so the player holds a screen wake lock.
 - Drills can link straight to a workout, e.g. `#/train/workout/quiet-feet`, `straight-arms`, `flag-practice`.
 - Tests: `node --test tests/training.test.mjs` (also in CI). Checked in headless Chromium at phone sizes and offline. Not yet checked on a real iPhone (sound with silent mode, wake lock).
+
+## Claude, 2026-12-22 — Bold visual pass
+- One dark palette (no light theme). Variable names in `static/app.css` are unchanged; `--coral`, `--yellow` and `--teal` are the hold colours. The tab bar floats and `--tabbar-h` is the total height it covers.
+- `static/wall.js`: a real-time 3D climbing wall in one WebGL shader, no library, offline. The header comment has the API. It drops resolution on slow phones, stops drawing when off screen or after about 9 s without a touch, and draws a still frame with reduced motion. `Wall.create` returns null without WebGL; Home then shows a flat drawing and the video result hides the canvas.
+- Home: one hold per weekday, lit on days climbed. Video result: one hold per hand hold, lit to the high point. Photo beta: arcs drawn on the photo and "Play the beta". Progress: a column of holds per attempt.
+- Checked in headless Chromium with software rendering at 390 and 320 px, with reduced motion and offline. Frame rate on a real iPhone isn't measured yet.
