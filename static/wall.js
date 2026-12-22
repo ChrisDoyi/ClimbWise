@@ -128,7 +128,7 @@ function create(canvas,opts){
   const gl=canvas.getContext('webgl',{antialias:false,alpha:false,powerPreference:'low-power'});
   if(!gl) return null;
   let u, raf=0, scale=opts.scale||Math.min(devicePixelRatio||1,2)*.8, slow=0, last=0, wake=0, visible=true, dead=false;
-  let holds=[], cam={x:0,y:0,z:opts.zoom||1}, move=null, puff=null;
+  let holds=[], cam={x:0,y:0,z:1}, move=null, puff=null;
   const eye={x:0,y:0,tx:.12,ty:.1}, lamp={x:-.35,y:.7,tx:-.35,ty:.7}; let touched=0;
 
   function build(){
@@ -163,6 +163,7 @@ function create(canvas,opts){
     const calm=still.matches, w=canvas.clientWidth, h=canvas.clientHeight;
     if(!w||!h) return;
     // Phones that can't keep up get fewer pixels instead of a stutter.
+    cam.z=Math.max(1,1.1*w/h);   // on a wide screen, step back so the holds still fit
     const dt=now-last; last=now;
     if(dt<250){slow=slow*.9+dt*.1; if(slow>26&&scale>.6&&!opts.scale){scale*=.85; slow=16;}}
     const s=resting===true?Math.min(devicePixelRatio||1,3):scale, W=Math.round(w*s), T=Math.round(h*s);
@@ -187,7 +188,7 @@ function create(canvas,opts){
       K.set([...o.rgb,o.shown],i*4);
       M.set([o.type,i*1.7+1,o.now*(calm?1:.75+.25*Math.sin(now/420)),calm?0:now/500],i*4);
     });
-    gl.uniform2f(u.R,W,T); gl.uniform2f(u.E,eye.x,eye.y); gl.uniform2f(u.L,cam.x+lamp.x,cam.y+lamp.y*Math.max(1,h/w));
+    gl.uniform2f(u.R,W,T); gl.uniform2f(u.E,eye.x,eye.y); gl.uniform2f(u.L,cam.x+lamp.x*(touched?cam.z:1),cam.y+lamp.y*Math.max(1,h/w)*(touched?Math.min(cam.z,1.6):1));
     gl.uniform3f(u.C,cam.x,cam.y,cam.z);
     gl.uniform4fv(u.H,H); gl.uniform4fv(u.K,K); gl.uniform4fv(u.M,M);
     const age=puff?(now-puff.t0)/1100:1; if(age>=1) puff=null;
@@ -216,7 +217,7 @@ function create(canvas,opts){
     pop(i){const h=holds[i]; if(!h) return; h.popped=performance.now(); this.puff(h.x,h.y);},
     puff(x,y){puff={x,y,t0:performance.now()}; kick();},
     camera(x,y,{ms=1200,from,done}={}){move={a:from||{x:cam.x,y:cam.y},b:{x,y},t0:performance.now(),ms,done}; if(from) Object.assign(cam,from); kick(ms+4000);},
-    toCss(x,y){const w=canvas.clientWidth/2; return [w+(x-cam.x)/cam.z*w,canvas.clientHeight/2-(y-cam.y)/cam.z*w];},
+    toCss(x,y){const w=canvas.clientWidth/2; cam.z=Math.max(1,1.1*canvas.clientWidth/(canvas.clientHeight||1)); return [w+(x-cam.x)/cam.z*w,canvas.clientHeight/2-(y-cam.y)/cam.z*w];},
     destroy(){dead=true; cancelAnimationFrame(raf); seen.disconnect(); sized.disconnect(); document.removeEventListener('visibilitychange',shown);
       area.removeEventListener('pointermove',follow); area.removeEventListener('pointerdown',follow); gl.getExtension('WEBGL_lose_context')?.loseContext();},
   };

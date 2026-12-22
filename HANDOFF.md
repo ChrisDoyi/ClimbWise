@@ -174,3 +174,8 @@ Each entry records who, date, what changed, how to run, and what's next.
 - Home: one hold per weekday, lit on days climbed. Video result: one hold per hand hold, lit to the high point. Photo beta: arcs drawn on the photo and "Play the beta". Progress: a column of holds per attempt.
 - Checked in headless Chromium with software rendering at 390 and 320 px, with reduced motion and offline. Frame rate on a real iPhone isn't measured yet.
 - Finish screen: `topOut()` builds the 3D wall from `wall.js` with one hold per set (12 at most), below the text or beside it in landscape. Without WebGL it stays the flat yellow picture.
+
+## Claude, 2026-12-22 — Updates show up right away
+- Static files are sent with `Cache-Control: no-cache`, so browsers check for a new version on every load. Before, Chrome could keep showing the old page after an update.
+- When the offline copy finds a new version and nothing has been touched yet, the page reloads itself once. After a touch it only offers "Reload", because a timer may be running.
+- The 3D wall steps back on wide screens, so all holds fit on a computer too.
