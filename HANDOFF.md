@@ -161,3 +161,9 @@ Each entry records who, date, what changed, how to run, and what's next.
 - The clock catches up after a locked phone, but beeps can't play while locked, so the player holds a screen wake lock.
 - Drills can link straight to a workout, e.g. `#/train/workout/quiet-feet`, `straight-arms`, `flag-practice`.
 - Tests: `node --test tests/training.test.mjs` (also in CI). Checked in headless Chromium at phone sizes and offline. Not yet checked on a real iPhone (sound with silent mode, wake lock).
+
+## Claude, 2026-12-22 — Training: bold look
+- Coral = work, teal = rest, yellow = get ready, on every training screen.
+- Player: the readout is drawn twice, light on the dark wall and dark on the colour. The colour copy (`.t-ink`) is clipped to a rocky edge that falls with the time left (`level()`). Steps of 30 s or less redraw every frame, longer ones 10 times a second. Reduced motion moves the edge once a second.
+- `rhythm(workout)` and `skyline(plan)` draw strips from the real steps and minutes, so they stay right when a workout is edited.
+- A finished workout shows a summary screen (already saved) before the log entry.
