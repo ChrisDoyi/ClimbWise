@@ -167,3 +167,9 @@ Each entry records who, date, what changed, how to run, and what's next.
 - `static/wall.js`: a real-time 3D climbing wall in one WebGL shader, no library, offline. The header comment has the API. It drops resolution on slow phones, stops drawing when off screen or after about 9 s without a touch, and draws a still frame with reduced motion. `Wall.create` returns null without WebGL; Home then shows a flat drawing and the video result hides the canvas.
 - Home: one hold per weekday, lit on days climbed. Video result: one hold per hand hold, lit to the high point. Photo beta: arcs drawn on the photo and "Play the beta". Progress: a column of holds per attempt.
 - Checked in headless Chromium with software rendering at 390 and 320 px, with reduced motion and offline. Frame rate on a real iPhone isn't measured yet.
+
+## Claude, 2026-12-22 — Training: bold look
+- Coral = work, teal = rest, yellow = get ready, on every training screen.
+- Player: the readout is drawn twice, light on the dark wall and dark on the colour. The colour copy (`.t-ink`) is clipped to a rocky edge that falls with the time left (`level()`). Steps of 30 s or less redraw every frame, longer ones 10 times a second. Reduced motion moves the edge once a second.
+- `rhythm(workout)` and `skyline(plan)` draw strips from the real steps and minutes, so they stay right when a workout is edited.
+- A finished workout shows a summary screen (already saved) before the log entry.
