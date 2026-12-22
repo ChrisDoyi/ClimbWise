@@ -15,6 +15,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+from label import level_of  # noqa: E402
 from shots import SHOTS  # noqa: E402
 
 STATIC = os.path.join(HERE, "..", "..", "static", "training")
@@ -28,8 +29,8 @@ def effort(Q):
     rows = []
     for text, _, what, _, _, kind in Q.labels:
         if isinstance(what, str):
-            rows.append([text, kind, [round(100 * float(Q.effort(order[n][0] / Q.fps, order[n][1])[what.rsplit(".", 1)[0]])) for n in at]])
-    back = next(n for n, (_, b) in enumerate(order) if b)
+            rows.append([text, kind, [round(100 * float(level_of(Q.effort(order[n][0] / Q.fps, order[n][1]), what))) for n in at]])
+    back = next((n for n, (_, b) in enumerate(order) if b), None)
     phases = [[name, round((back if t is None else next(n for n, (i, _) in enumerate(order) if i / Q.fps >= t)) / len(order), 3)] for name, t in Q.phases]
     return {"phases": phases, "rows": rows}
 
@@ -45,7 +46,9 @@ if __name__ == "__main__":
         if only and name not in only or not os.path.isdir(folder):
             continue
         subprocess.run([sys.executable, os.path.join(HERE, "label.py"), name, folder, f"{out}/{name}.mp4"], check=True)
-        still, box = Q.still
+        still, box = Q.thumb()
+        with open(f"{folder}/same.json") as f:
+            still = json.load(f)[still]
         Image.open(f"{folder}/{still}.jpg").crop(box).resize((240, 240), Image.LANCZOS).save(f"{out}/{name}.webp", quality=80, method=6)
         data = b"".join(open(f"{out}/{name}.{x}", "rb").read() for x in ("mp4", "webp"))
         versions[name] = {"v": hashlib.sha1(data).hexdigest()[:8], "w": Q.size[0], "h": Q.size[1], "effort": effort(Q)}

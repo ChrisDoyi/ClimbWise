@@ -16,7 +16,7 @@ import scene as S
 from body import unit
 
 IDLE, PALE, BONE, SKIN = "#a99db3", "#e9e2ea", "#ded3c6", "#6f6180"
-MAIN, HELP = "#ff4a2e", "#ffb02e"
+MAIN, HELP, LONG = "#ff4a2e", "#ffb02e", "#22c7ba"          # works most, helps, gets stretched
 
 # the atlas names the trapezius parts the other way up
 GROUPS = {
@@ -25,13 +25,23 @@ GROUPS = {
     "front delts": r"Clavicular part of deltoid", "rotator cuff": r"Infraspinatus|Teres minor|Supraspinatus|Subscapularis", "serratus": r"Serratus anterior",
     "chest": r"ectoralis major|Pectoralis minor", "biceps": r"biceps brachii", "brachialis": r"Brachialis", "triceps": r"triceps brachii|Anconeus",
     "brachioradialis": r"Brachioradialis", "finger flexors": r"flexor digitorum superficialis|Flexor digitorum profundus", "wrist flexors": r"[Ff]lexor carpi|Palmaris longus",
-    "extensors": r"Extensor digitorum\.|Extensor carpi radialis|extensor carpi ulnaris|Extensor digiti minimi|Extensor indicis", "forearm turners": r"[Pp]ronator|Supinator",
-    "thumb": r"pollicis", "hand": r"of hand", "abs": r"Rectus abdominis", "obliques": r"abdominal oblique", "deep core": r"Transversus abdominis",
+    "extensors": r"Extensor digitorum\.|Extensor carpi radialis|extensor carpi ulnaris|Extensor digiti minimi|Extensor indicis", "pronators": r"[Pp]ronator", "supinator": r"Supinator",
+    "thumb": r"[Ff]lexor pollicis|Opponens pollicis|Abductor pollicis brevis|adductor pollicis",
+    "hand": r"(interossei|Lumbrical|digiti minimi).*of hand", "abs": r"Rectus abdominis", "obliques": r"abdominal oblique", "deep core": r"Transversus abdominis",
     "back extensors": r"Longissimus|Iliocostalis|Spinalis|Multifidus", "glutes": r"Gluteus maximus", "side glutes": r"Gluteus medius|Gluteus minimus|Tensor fasciae",
     "hip flexors": r"Psoas|Iliacus|Rectus femoris|Sartorius", "quads": r"Vastus|Rectus femoris", "hamstrings": r"[Bb]iceps femoris|Semitendinosus|Semimembranosus",
     "adductors": r"[Aa]dductor (longus|brevis|magnus|minimus)|Gracilis|Pectineus", "calves": r"gastrocnemius|Soleus|Plantaris", "shins": r"Tibialis anterior|Extensor (digitorum|hallucis) longus",
     "ankle": r"Fibularis|Tibialis posterior",
 }
+
+
+def group(name):
+    """A test for whether a muscle belongs to this group; `calves` means both sides, `calves.l` only the left."""
+    name, _, side = name.partition(".")
+    r = re.compile(GROUPS[name])
+    return lambda k: bool(r.search(k)) and (not side or k.endswith("." + side))
+
+
 SHEETS = re.compile(r"Latissimus|ectoralis|Teres major|Serratus anterior|Subscapularis|Descending part of trap")   # pulled straight, they do not bulge
 FLAT = re.compile(r"trapezius|Rhomboid|Infraspinatus|Teres|abdominal|abdominis|Gluteus medius")
 HIDDEN = re.compile(r"ntercostal|nterspinal|ntertransvers|Rotatores|Levatores|Transversus thoracis|capitis|Transversalis|Coccyx")
@@ -257,15 +267,17 @@ class Ecorche:
             at = {i: n for n, i in enumerate(ids)}
             self.eyes.append((S.mesh("eye", b.v[ids], [[at[i] for i in f] for f in g], m, sub=1, attrs={"cut": np.ones(len(ids))}), b.v[ids], f"eye.{q.upper()}"))
 
-    def work(self, main=(), help=()):
+    def work(self, main=(), help=(), stretch=()):
         """Say which muscle groups work. Returns their objects by group."""
-        self.on = {}
-        for names, colour in ((help, HELP), (main, MAIN)):
+        self.on, self.long = {}, set()
+        for names, colour in ((help, HELP), (main, MAIN), (stretch, LONG)):
             for g in names:
-                r = re.compile(GROUPS[g])
+                mine = group(g)
                 for k, (o, _) in self.objects.items():
-                    if r.search(k):
+                    if mine(k):
                         o.color = (*S.lin(colour)[:3], 0)
+                        if colour == LONG:
+                            self.long.add(k)
                         self.on.setdefault(g, []).append(k)
                         if k not in self.bellies:
                             x, d = self.parts[k], self.objects[k][1]
@@ -305,7 +317,7 @@ class Ecorche:
         for names, d, ends, blend in self.batches():
             for k, part in zip(names, np.split(blend(d, p), ends)):
                 if k in self.bellies:
-                    part = self.bellies[k].swell(part, self.level.get(k, 0))
+                    part = self.bellies[k].swell(part, 0 if k in self.long else self.level.get(k, 0))   # a stretched muscle only thins
                 S.move(self.objects[k][0], part)
         return v
 
@@ -318,7 +330,7 @@ def studio(at, floor, look, warm=1.):
     t = np.linspace(0, 1, 40)
     prof = [(-6 + 9 * x, floor) for x in t[:20] * 2 * .9] + [(2.1 + 1.6 * np.sin(q), floor + 1.6 - 1.6 * np.cos(q)) for q in np.linspace(0, np.pi / 2, 20)] + [(3.7, floor + 7)]
     v = [np.asarray(at) * [1, 1, 0] + d * a + side * w + [0, 0, z] for a, z in prof for w in (-16, 16)]
-    S.mesh("backdrop", v, [[2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2] for i in range(len(prof) - 1)], m)
+    S.mesh("backdrop", v, [[2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2] for i in range(len(prof) - 1)], m).matrix_world = S.leaning()
     at = np.asarray(at, float)
     up = np.array([0, 0, 1.])
     S.lamp(at - d * 1.7 + side * 2.0 + up * 1.9, at, 1.3, 95 * warm, (1, .93, .88))

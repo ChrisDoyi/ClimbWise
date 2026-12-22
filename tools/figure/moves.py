@@ -178,18 +178,20 @@ class QuietFeet(Move):
     views = {"main": ((-2.15, 2.75, .62), (-.05, .02, .56), 49, (600, 800)), "detail": ((-1.05, .62, .02), (-.33, -.06, -.13), 60, (400, 400))}
     LOW, HIGH, STAY = np.array([-.17, 0, -.40]), np.array([-.37, 0, -.10]), np.array([.19, 0, -.36])
     HANDS = {"L": np.array([.33, 0, 1.55]), "R": np.array([-.25, 0, 1.575])}
-    WALL = -.16
+    WALL, LEAN = -.16, 0
 
     def set(self):
         w = S.wall(self.WALL)
         S.rubber_floor(-1.05)
-        self.lip = .070
+        self.gear(w)
+        lights((0, .1, .6), -1)
+        self.thumbs = {}
+
+    def gear(self, w):
         for at, c, turn in ((self.LOW, S.TEAL, 0), (self.HIGH, S.YELLOW, 8), (self.STAY, S.TEAL, -6)):
             S.hold("chip", (-at[0], at[2] - .017), .052, c, w, turn)
         for at in self.HANDS.values():
             S.hold("jug", (-at[0], at[2] - .022), .088, S.CORAL, w)
-        lights((0, .1, .6), -1)
-        self.thumbs = {}
 
     def pose(self, t):
         look = ease(t, 0, .6)

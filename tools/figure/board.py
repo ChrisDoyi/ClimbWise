@@ -157,6 +157,34 @@ class GripMiddle2(Grip):
     kind = "middle2"
 
 
+class OpenHang(HalfCrimpHang):
+    """The hang of moves.py on a draped hand."""
+    kind = "open"
+    drape = Grip.drape
+
+    def body(self, z, on, up, breath):
+        c = self.c
+        c.start((0, .205 - .02 * up, z), pitch=1 + 3 * up)
+        c.spine(bend=3 + 3 * up + .4 * breath, neck=-6, nod=-3 + 1 * on)
+        for s, m in SIDES:
+            c.shoulder(s, lift=27 - 13 * on + .3 * breath, forward=5 - 4 * on, cup=32 - 4 * on)
+            self.drape(s)
+            c.reach(s, [.02 * m, -.10, 1], [0, -1, 0], [m * .75, .28, .9], contact=lambda p, s=s: p.tail(f"finger3-3.{s}"), point=[m * .195, -.066, self.EDGE + .0065])
+        return c.extent
+
+
+class Front3Hang(OpenHang):
+    kind = "front3"
+
+
+class Front2Hang(OpenHang):
+    kind = "front2"
+
+
+class Middle2Hang(OpenHang):
+    kind = "middle2"
+
+
 class Pinch(Home):
     """Squeeze the block, then stand up with a straight arm and level shoulders."""
     mat = False

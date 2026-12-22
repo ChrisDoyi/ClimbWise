@@ -26,6 +26,7 @@ class Mat:
     def __init__(self, name, color, rough=.6, **kw):
         self.m = m = bpy.data.materials.new(name)
         m.use_nodes = True
+        m.cycles.emission_sampling = "NONE"               # glowing muscles are not lamps
         self.t = m.node_tree
         self.b = next(n for n in self.t.nodes if n.type == "BSDF_PRINCIPLED")
         self.set("Base Color", lin(color) if isinstance(color, str) else color)
@@ -239,6 +240,7 @@ def scene(w, h, samples=24):
     s.cycles.samples = samples
     s.cycles.use_denoising = True
     s.cycles.max_bounces = 4
+    s.cycles.use_light_tree = False                       # four lamps do not need sorting; a third faster
     s.cycles.use_adaptive_sampling = True
     s.cycles.adaptive_threshold = .03
     s.render.use_persistent_data = True
@@ -306,12 +308,15 @@ def wall(y=0, tile=2.4, yaw=0):
     nm = m.node("NormalMap", {"Color": cb.outputs[0], "Strength": .8})
     m.set("Normal", nm.outputs[0])
     o = mesh("wall", [[-6, -6, 0], [6, -6, 0], [6, 6, 0], [-6, 6, 0]], [[0, 1, 2, 3]], m)
-    # x right as the viewer sees it, y up, z toward the climber
+    r = o.matrix_world = on_wall(y, yaw)
+    return r
+
+
+def on_wall(y, yaw=0):
+    """Wall-to-world matrix: x right as the viewer sees it, y up, z toward the climber."""
     r = mathutils.Matrix(((-1, 0, 0), (0, 0, 1), (0, 1, 0))).to_4x4()
     r.translation = (0, y, 0)
-    r = mathutils.Matrix.Rotation(math.radians(yaw), 4, "Z") @ r
-    o.matrix_world = r
-    return r
+    return mathutils.Matrix.Rotation(math.radians(yaw), 4, "Z") @ r
 
 
 def rubber_floor(z):

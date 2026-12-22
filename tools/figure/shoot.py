@@ -2,7 +2,6 @@
 import argparse
 import json
 import os
-import re
 import sys
 
 import numpy as np
@@ -31,7 +30,8 @@ for s in Q.ghost:
     f.ghost(s)
 q = Q(f)
 S.lean(getattr(q.m, "LEAN", 0))
-f.work(q.main, q.help)
+f.work(q.main, q.help, q.stretch)
+S.camera((1, 1, 1), (0, 0, 0), 50)                                     # some moves look for one
 q.m.pose(q.last / q.fps / 2)
 pos, at, lens = q.camera(q.last / q.fps / 2)
 A.studio(at, q.floor, np.asarray(pos))
@@ -42,6 +42,7 @@ cam = S.camera(pos, at, lens)
 def pose(t, back=False):
     global cam
     q.m.pose(t)
+    q.m.after()
     f.heat(q.effort(t, back))
     f.pose(q.m.c.p)
     bpy.data.objects.remove(cam)
@@ -75,10 +76,9 @@ def anchors():
     rng, sets = np.random.default_rng(1), []
     for text, small, what, *_ in q.labels:
         tendon = isinstance(what, tuple)
-        group, side = (what[1] if tendon else what).rsplit(".", 1)
-        r, pts = re.compile(A.GROUPS[group]), []
+        mine, pts = A.group(what[1] if tendon else what), []
         for k, (ob, _) in f.objects.items():
-            if r.search(k) and k.endswith("." + side):
+            if mine(k):
                 pale = np.zeros(len(ob.data.polygons), np.float32)
                 ob.data.attributes["pale"].data.foreach_get("value", pale)
                 ok = np.unique([i for p in ob.data.polygons if (pale[p.index] > .5) == tendon for i in p.vertices])
@@ -109,7 +109,18 @@ if o.times:
     jobs = [(f"t{t}", float(t.strip("d")), t.endswith("d")) for t in o.times.split(",")]
 else:
     k, n = map(int, o.part.split("/"))
-    jobs = [(f"{i:04d}{'d' * back}", i / q.fps, back) for i, back in sorted(set(q.order()))][k::n]
+    first, same = {}, {}                                    # frames that would come out the same are drawn once
+    for i, back in sorted(set(q.order())):
+        q.m.pose(i / q.fps)
+        p, name = q.m.c.p, f"{i:04d}{'d' * back}"
+        look = [*(x for k in sorted(p.P) for x in (p.P[k], p.R[k])), *q.camera(i / q.fps), list(q.effort(i / q.fps, back).values())]
+        key = np.concatenate([np.ravel(x) for x in look]).round(5).tobytes()
+        same[name] = first.setdefault(key, name)
+    with open(os.path.join(o.out, f"same{k}"), "w") as g:
+        json.dump(same, g)
+    os.replace(g.name, os.path.join(o.out, "same.json"))
+    jobs = [(x, float(x.strip("d")) / q.fps, x.endswith("d")) for x in first.values()][k::n]
+    print("frames", len(first), "of", len(same))
 for name, t, back in jobs:
     path = os.path.join(o.out, name)
     if os.path.exists(path + ".json") and not o.times:

@@ -215,29 +215,36 @@
   const demoUrl = (id, ext) => new URL(Demos.file(id, ext), HERE).href;
   const demoButton = (name, cls = '') => { const d = Demos.find(name); return d ? `<button type="button" class="t-look ${cls}" data-act="demo" data-name="${esc(name)}" aria-label="See how: ${esc(name)}"><img src="${demoUrl(d.loops[0], 'webp')}" alt="" width="60" height="60" loading="lazy"></button>` : ''; };
   /* How hard each muscle works through the loop, as small hills with a line that follows the video. Drag to look around. */
+  const KINDS = { main: 'Main muscles', help: 'Helping', stretch: 'Getting longer' };
   function effortChart(e, basis) {
+    const long = e.rows.every(r => r[1] === 'stretch'), some = e.rows.some(r => r[1] === 'stretch');
     const hill = pts => { const n = pts.length - 1; return `M0 26${pts.map((p, i) => `L${(i / n * 100).toFixed(1)} ${(25 - p * .22).toFixed(1)}`).join('')}L100 26Z`; };
-    return `<h3>When each muscle works hardest</h3><div class="t-effort"><div class="t-hills">
+    return `<h3>When each muscle ${long ? 'is longest' : some ? 'works or stretches most' : 'works hardest'}</h3><div class="t-effort"><div class="t-hills">
       ${e.phases.map(([n, at], i) => `<span class="t-stage" style="left:${at * 100}%;width:${((e.phases[i + 1] || [0, 1])[1] - at) * 100}%">${esc(n)}</span>`).join('')}
       ${e.rows.map(([n, kind, pts]) => `<div class="${kind}"><b>${esc(n)}</b><svg viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"><path d="${hill(pts)}"/></svg><i style="left:${pts.indexOf(Math.max(...pts)) / (pts.length - 1) * 100}%"></i></div>`).join('')}
-      <em></em></div><p>Taller means closer to that muscle's hardest moment, marked with a dot. ${esc(basis)} The exact shape is an estimate.</p></div>`;
+      <em></em></div><p>Taller means closer to that muscle's ${long ? 'longest' : some ? 'strongest' : 'hardest'} moment, marked with a dot. ${esc(basis || 'The order follows from how the move loads your joints.')} The exact shape is an estimate.</p></div>`;
+  }
+  function whatWorks(w) {
+    const list = (title, kinds) => {
+      const rows = kinds.flatMap(k => (w[k] || []).map(([n, how]) => `<li class="${k}"><b>${esc(n)}</b>${esc(how)}</li>`));
+      return rows.length ? `<h3>${title}</h3><ul class="t-works">${rows.join('')}</ul>` : '';
+    };
+    return `<p class="t-focus"><b>Focus</b>${esc(w.focus)}</p>${list('What should stretch', ['stretch'])}${list('What should work', ['main', 'help'])}
+      <p class="t-key">${Object.keys(KINDS).filter(k => w[k]?.length).map(k => `<i class="${k}"></i>${KINDS[k]}`).join('')}</p><p>${esc(w.feel)}</p>`;
   }
 
   function showDemo(name) {
     const d = Demos.find(name), box = document.createElement('dialog');
     if (!d) return;
-    const w = d.work, item = main => ([n, how]) => `<li class="${main}"><b>${esc(n)}</b>${esc(how)}</li>`;
     box.className = 'training t-demo';
     box.setAttribute('aria-label', name);
     box.innerHTML = `<div class="t-screen" tabindex="-1" autofocus></div>
       ${d.loops.length > 1 ? `<div class="t-chips">${d.loops.map((id, i) => `<button type="button" data-loop="${id}" aria-pressed="${!i}">${esc(Demos.label(id))}</button>`).join('')}</div>` : ''}
       <h2>${esc(name)}</h2>
-      ${w ? `<div data-effort></div><p class="t-focus"><b>Focus</b>${esc(w.focus)}</p>
-        <h3>What should work</h3><ul class="t-works">${w.main.map(item('main')).join('')}${w.help.map(item('help')).join('')}</ul>
-        <p class="t-key"><i class="main"></i>Main muscles<i></i>Helping</p><p>${esc(w.feel)}</p><h3>How to do it</h3>` : ''}
+      <div data-effort></div><div data-work></div><h3>How to do it</h3>
       <ul>${d.cues.map(c => `<li>${esc(c)}</li>`).join('')}</ul>
       ${d.real ? `<a class="t-row" href="${esc(d.real.url)}" target="_blank" rel="noopener"><span><b>Watch it explained</b><small>${esc(d.real.title)}, on YouTube. Needs a signal.</small></span></a>` : ''}
-      ${w ? '<p class="t-credit">Anatomy: <a href="https://www.z-anatomy.com" target="_blank" rel="noopener">Z-Anatomy</a>, CC BY-SA 4.0, from BodyParts3D, The Database Center for Life Science, CC BY-SA 2.1 Japan. The muscle loops are shared under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p>' : ''}
+      <p class="t-credit">Anatomy: <a href="https://www.z-anatomy.com" target="_blank" rel="noopener">Z-Anatomy</a>, CC BY-SA 4.0, from BodyParts3D, The Database Center for Life Science, CC BY-SA 2.1 Japan. The muscle loops are shared under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p>
       <button type="button" class="btn secondary" data-close>Close</button>`;
     const screen = box.firstElementChild;
     let blob, turn = 0, frame;
@@ -248,9 +255,9 @@
       screen.style.aspectRatio = `${v.w} / ${v.h}`;
       screen.style.setProperty('--shape', v.w / v.h);
       screen.innerHTML = `<img src="${demoUrl(id, 'webp')}" alt="">`;
-      if (chart) {
-        chart.innerHTML = v.effort ? effortChart(v.effort, w.basis) : '';
-      }
+      const w = d.work[d.loops.indexOf(id)];
+      chart.innerHTML = v.effort ? effortChart(v.effort, w.basis) : '';
+      box.querySelector('[data-work]').innerHTML = whatWorks(w);
       try {
         const got = await fetch(demoUrl(id, 'mp4'));
         if (!got.ok) throw Error(got.status);
@@ -261,7 +268,7 @@
         video.setAttribute('aria-label', `${name}, animated`);
         video.addEventListener('playing', () => { screen.style.background = 'none'; screen.querySelector('img')?.remove(); }, { once: true });
         screen.append(video);
-        const line = chart?.querySelector('em'), hills = chart?.querySelector('.t-hills');
+        const line = chart.querySelector('em'), hills = chart.querySelector('.t-hills');
         const follow = () => {                                 // the line moves with the video
           if (line && video.duration) line.style.left = video.currentTime / video.duration * 100 + '%';
           frame = requestAnimationFrame(follow);

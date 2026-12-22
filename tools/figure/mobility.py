@@ -241,7 +241,7 @@ class ForearmStretch(Home):
         palm = np.array([-np.sin(roll), 0, -np.cos(roll)])
         palm = palm if a > .999 and d < .001 else unit(palm + (BACK * (1 - a) - 0) * 6 * (1 - b) + FWD * d * 6)
         w = sho + unit([-.40, -1, -.08]) * .505
-        self.arm("L", w, tip, palm, sho + [.8, 0, -.7])
+        self.arm("L", w, tip, palm, sho + mix([.8, 0, -.7], [-.5, 0, -1], b))      # the whole arm turns with the palm
         free = np.sin(np.pi * np.clip((t - .1) / 2.2, 0, 1)) ** .7
         L = c.p
         k = (L.P["finger3-1.L"] + L.tail("finger3-1.L")) / 2
