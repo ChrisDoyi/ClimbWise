@@ -3,10 +3,11 @@
 // the cache changes only if every file arrived, so versions never mix.
 const CACHE='climb-shell-v1';
 const FILES=[
-  './','app.css','wall.js','app.js','coach.js','manifest.webmanifest','fonts/archivo.woff2',
+  './','app.css','wall.js','app.js','projects.js','coach.js','manifest.webmanifest','fonts/archivo.woff2',
   'icons/icon-180.png','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png',
   'wall/panel.webp','wall/panel-n.webp','wall/jug.webp','wall/sloper.webp','wall/crimp.webp',
   'wall/pinch.webp','wall/pocket.webp','wall/flake.webp','wall/chip.webp','wall/volume.webp',
+  'wall/hold-0.webp','wall/hold-1.webp','wall/hold-2.webp','wall/hold-3.webp','wall/hold-4.webp','wall/hold-5.webp',
   'training/training.css','training/data.js','training/engine.js','training/training.js',
 ];
 

@@ -206,3 +206,12 @@ Each entry records who, date, what changed, how to run, and what's next.
 - Weighted exercises show the last weight and what to try next, on the workout page and beside the weight in the timer. `Engine.nextLoad` goes up one step only after every set was done and it felt moderate or easier, repeats after a hard day, and drops a step after an all-out day or four weeks away. It never raises finger loads for climbers under two years, or in a week that is already a big jump. The timer still starts on the last weight, so nothing goes up without a tap.
 - Beating an earlier weight or boulder grade says "New best" on the finish screen, and Progress lists "Your best weights". New set entries carry `w` (workout id) and `of` (planned sets); older entries still count.
 - "Move, skip or shorten" offers one or two shorter versions of today's session. `Engine.shorten` drops the extras first, then trims sets, and keeps the warm-up and main workout. Finishing one marks the day done.
+
+- Video speed/memory (2026-12-22): alignment on 480 px copies (`SMALL_SIDE`), ~40 full-size frames kept (`FULL_KEEP`), pose streams the clip (`iter_frames`). Server caches (times, homographies, wall image) by the clip's sha256 from `/api/attempt/frame`, so `/api/attempt` only runs pose. Frames that barely overlap the reference are chained through the neighbour (`STRONG_MATCH`). 60 s clip: 67 s -> 34 s total, 2.3 GB -> 0.7 GB. TESTING.md section 5. Prompted by a real run on Chris's Mac (crowded wall, moving camera) that also found only 1 hand hold used: not reproduced yet, the clip couldn't be downloaded here.
+
+## Claude, 2026-12-22 — Projects
+- `static/projects.js`: the climbs being worked on, saved in localStorage `projects` (`{name, grade, note, photo, tries:[ISO], sent, made}`). No server calls, so it works with the computer off. Video attempts (`attempts`) with the same problem name join the project and count as tries; a topped video marks it sent.
+- Home shows the latest unsent project with "Add a try" and "I sent it" (both can be undone). Progress lists projects first; `#/progress/<name>` is one project with notes, tries per day, and its videos and comparison (moved there from the old Attempts list).
+- "I sent it" opens a full-screen wall with one hold per try (12 at most) and can share it as a picture (`Wall.picture()`).
+- Projects without a photo use `static/wall/hold-0..5.webp`, stills of the 3D wall.
+- Tries count as climbing days on Home.

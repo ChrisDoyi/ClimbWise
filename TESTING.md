@@ -141,3 +141,18 @@ Coaching on the same clips: the key mistake was "Keep moving" on 13, straight ar
 came off on 1, none on 2. These are mostly onsight route climbers: labelled time between new hand holds
 has a median of 3.8 s (45% over 4 s). "Keep moving" is capped below clear form faults, because slowness
 is often a symptom of them. None of this has been checked against a coach's judgement.
+
+## 5. Video speed, memory and a moving camera (2026-12-22)
+60 s clip (The Way Up p1, 720x1280, 25 fps), this container (4 CPUs), MediaPipe pose included:
+
+| | Wall view (`/api/attempt/frame`) | Check (`/api/attempt`) | Peak memory |
+|---|---|---|---|
+| Before | 21 s | 46 s (aligned the clip again) | 2.3 GB |
+| Now | 11 s | 23 s (reuses the alignment from the first call) | 0.7 GB |
+
+Alignment runs on 480 px copies with 800 ORB features; only ~40 full-size frames are kept for the
+wall image, and pose streams through the clip at full size (pose on 480 px copies lost ~5 points of
+hand F1 on The Way Up, so it was not used). Hand-held test (a 600x1100 window drifting and rotating
+over a real clip, true motion known): 1.1 px median error. Camera tilting up 700 px to follow the
+climber with a 500 px tall view: before, 13 of 120 frames were lost and some were off by up to 30 px;
+now all 120 align (median 1.0 px, worst 4.2 px) by chaining through the neighbouring frame.

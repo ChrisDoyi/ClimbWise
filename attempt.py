@@ -116,8 +116,12 @@ DRILLS = {
 
 
 # ------------------------------------------------------------ video and pose
-def read_frames(path: str, fps: float = 10.0, max_s: float = 90.0) -> tuple[list[np.ndarray], list[float]]:
-    """Sample frames at about `fps`, scaled like analyze.working_image."""
+SMALL_SIDE = 480    # alignment runs on small copies (pose doesn't: it loses ~5 points of hand F1 at 480)
+FULL_KEEP = 40      # full-size frames kept for the wall image (the rest are dropped to save memory)
+
+
+def iter_frames(path: str, fps: float = 10.0, max_s: float = 90.0):
+    """Yield (index, time, frame) sampled at about `fps`, frames at analyze.working_image size."""
     cap = cv2.VideoCapture(path)
     if not cap.isOpened():
         raise ValueError("Could not read that video. Try an MP4 or MOV clip.")
@@ -125,21 +129,42 @@ def read_frames(path: str, fps: float = 10.0, max_s: float = 90.0) -> tuple[list
     if not 1 <= src_fps <= 480:
         src_fps = 30.0
     step = max(1, round(src_fps / fps))
-    frames, times, i = [], [], 0
-    while True:
-        ok = cap.grab()
-        if not ok or i / src_fps > max_s:
-            break
-        if i % step == 0:
-            ok, frame = cap.retrieve()
-            if ok:
-                frames.append(working_image(frame))
-                times.append(i / src_fps)
-        i += 1
-    cap.release()
-    if len(frames) < 3:
+    total = cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0
+    iter_frames.expected = min(total, max_s * src_fps) / step if total > 0 else 0
+    i = n = 0
+    try:
+        while True:
+            ok = cap.grab()
+            if not ok or i / src_fps > max_s:
+                break
+            if i % step == 0:
+                ok, frame = cap.retrieve()
+                if ok:
+                    yield n, i / src_fps, working_image(frame)
+                    n += 1
+            i += 1
+    finally:
+        cap.release()
+
+
+def read_frames(path: str, fps: float = 10.0, max_s: float = 90.0, keep_full: int = FULL_KEEP):
+    """Every sampled frame at SMALL_SIDE (for alignment), their times, and about `keep_full`
+    evenly spread frames at full working size, {index: frame}, to read the route from.
+
+    Holding every frame at full size took 2+ GB on a one-minute clip.
+    """
+    small, times, full, every = [], [], {}, None
+    for n, t, work in iter_frames(path, fps, max_s):
+        if every is None:
+            exp = iter_frames.expected
+            every = max(1, int(exp // keep_full)) if keep_full and exp else 1
+        if keep_full and n % every == 0:
+            full[n] = work
+        small.append(working_image(work, SMALL_SIDE))
+        times.append(t)
+    if len(small) < 3:
         raise ValueError("That video is too short or could not be decoded.")
-    return frames, times
+    return small, times, full
 
 
 FAILED = "failed"   # align_frames marker: this frame couldn't be lined up (e.g. phone pointing at the floor)
@@ -149,7 +174,7 @@ def _sharpness(im: np.ndarray) -> float:
     return float(cv2.Laplacian(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var())
 
 
-def pick_reference(frames: list[np.ndarray]) -> int:
+def pick_reference(frames: list[np.ndarray], candidates=None) -> int:
     """The frame to read the route from and tap on: sharp and steady, from the middle of the clip.
 
     Clips usually start and end with the phone being set up or picked up (blurry, pointing at
@@ -158,7 +183,11 @@ def pick_reference(frames: list[np.ndarray]) -> int:
     n = len(frames)
     lo, hi = (int(n * 0.15), max(int(n * 0.85), int(n * 0.15) + 1)) if n >= 10 else (0, n)
     best, best_score = lo, -1.0
-    for i in np.linspace(lo, hi - 1, min(hi - lo, 30)).astype(int):
+    pool = np.linspace(lo, hi - 1, min(hi - lo, 30)).astype(int)
+    if candidates:
+        inside = [i for i in sorted(candidates) if lo <= i < hi]
+        pool = inside or sorted(candidates)
+    for i in pool:
         j = min(n - 1, i + 1) if i + 1 < n else max(0, i - 1)
         small = [cv2.resize(frames[k], (160, 120)).astype(np.float32) for k in (i, j)]
         motion = float(np.abs(small[0] - small[1]).mean())
@@ -168,58 +197,89 @@ def pick_reference(frames: list[np.ndarray]) -> int:
     return best
 
 
-def align_frames(frames: list[np.ndarray], ref_index: int = 0) -> list:
-    """Homography from each frame to the reference frame.
+def _match(kf, df, kr, dr, matcher, scale: float):
+    """Homography from one frame's ORB features to another's (small pixels) and its inlier count."""
+    if df is None or dr is None or len(kf) < 20 or len(kr) < 20:
+        return None, 0
+    matches = sorted(matcher.match(df, dr), key=lambda m: m.distance)[:300]
+    if len(matches) < 20:
+        return None, 0
+    src = np.float32([kf[m.queryIdx].pt for m in matches])
+    dst = np.float32([kr[m.trainIdx].pt for m in matches])
+    H, inliers = cv2.findHomography(src, dst, cv2.RANSAC, 4.0 / max(1.0, scale) ** 0.5)
+    if H is None or inliers.sum() < 15:
+        return None, 0
+    return H, int(inliers.sum())
+
+
+STRONG_MATCH = 60   # inliers; below this, also try going through the neighbouring frame
+
+
+def align_frames(frames: list[np.ndarray], ref_index: int = 0, scale: float = 1.0) -> list:
+    """Homography from each frame to the reference frame, in full-size pixels (`scale` = full/small).
 
     None = same view as the reference (fixed camera), a 3x3 array = camera moved,
     FAILED = no reliable match (the frame is left out of pose and background).
+    Frames are worked outward from the reference. When a frame barely overlaps the reference
+    (the phone tilted up to follow the climber), it is matched to its already-aligned neighbour
+    and the two homographies are chained.
     """
-    orb = cv2.ORB_create(1500)
-    ref = cv2.cvtColor(frames[ref_index], cv2.COLOR_BGR2GRAY)
-    kr, dr = orb.detectAndCompute(ref, None)
+    orb = cv2.ORB_create(800)   # at SMALL_SIDE: ~1 px error on a handheld test, half the time of 1500
     matcher = cv2.BFMatcher(cv2.NORM_HAMMING, crossCheck=True)
+    feats = [orb.detectAndCompute(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), None) for f in frames]
+    kr, dr = feats[ref_index]
+    n = len(frames)
+    small_h: list = [None] * n          # frame -> reference, small pixels; None = not aligned
+    small_h[ref_index] = np.eye(3)
+    if dr is None or len(kr) < 20:
+        return [None] * n
+    for order in (range(ref_index + 1, n), range(ref_index - 1, -1, -1)):
+        prev = ref_index
+        for i in order:
+            kf, df = feats[i]
+            H, inl = _match(kf, df, kr, dr, matcher, scale)
+            if inl < STRONG_MATCH and prev != ref_index:
+                Hn, inl_n = _match(kf, df, *feats[prev], matcher, scale)
+                if Hn is not None and inl_n > max(inl, 30):
+                    H, inl = small_h[prev] @ Hn, inl_n
+            if H is not None:
+                small_h[i], prev = H, i
+    S = np.diag([scale, scale, 1.0])
     out: list = []
-    for i, f in enumerate(frames):
-        if i == ref_index or dr is None or len(kr) < 20:
+    for i, (f, H) in enumerate(zip(frames, small_h)):
+        if i == ref_index:
             out.append(None)
             continue
-        kf, df = orb.detectAndCompute(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), None)
-        if df is None or len(kf) < 20:
+        if H is None:
             out.append(FAILED)
             continue
-        matches = sorted(matcher.match(df, dr), key=lambda m: m.distance)[:300]
-        if len(matches) < 20:
-            out.append(FAILED)
-            continue
-        src = np.float32([kf[m.queryIdx].pt for m in matches])
-        dst = np.float32([kr[m.trainIdx].pt for m in matches])
-        H, inliers = cv2.findHomography(src, dst, cv2.RANSAC, 4.0)
-        if H is None or inliers.sum() < 15:
-            out.append(FAILED)
-            continue
+        H = S @ H @ np.linalg.inv(S)
         # Ignore sub-pixel jitter: treat a near-identity homography as a fixed camera.
-        corners = np.float32([[0, 0], [f.shape[1], 0], [0, f.shape[0]], [f.shape[1], f.shape[0]]])
+        fw, fh = f.shape[1] * scale, f.shape[0] * scale
+        corners = np.float32([[0, 0], [fw, 0], [0, fh], [fw, fh]])
         moved = cv2.perspectiveTransform(corners[None], H)[0]
         shift = np.abs(moved - corners).max()
-        if shift > 0.6 * max(f.shape[:2]):   # wildly warped: a bad match, not a real view
-            out.append(FAILED)
+        quad = moved[[0, 1, 3, 2]]
+        area = abs(cv2.contourArea(quad)) / (fw * fh)
+        if shift > 1.5 * max(fw, fh) or not 0.33 < area < 3 or not cv2.isContourConvex(quad):
+            out.append(FAILED)   # wildly warped: a bad match, not a real view
         else:
             out.append(None if shift < 2 else H)
     return out
 
 
-def background_frame(frames: list[np.ndarray], homs: list, ref_index: int = 0) -> np.ndarray:
-    """Median of aligned frames: the moving climber disappears, the wall stays."""
-    h, w = frames[ref_index].shape[:2]
-    good = [i for i, H in enumerate(homs) if not (isinstance(H, str) and H == FAILED)]
+def background_frame(full: dict, homs: list, ref_index: int) -> np.ndarray:
+    """Median of the aligned full-size frames: the moving climber disappears, the wall stays."""
+    ref = full[ref_index]
+    h, w = ref.shape[:2]
+    good = [i for i in sorted(full) if not (isinstance(homs[i], str) and homs[i] == FAILED)]
     idx = [good[k] for k in np.linspace(0, len(good) - 1, min(len(good), 25)).astype(int)]
-    stack = [frames[i] if homs[i] is None else cv2.warpPerspective(frames[i], homs[i], (w, h),
-                                                                     borderMode=cv2.BORDER_REPLICATE)
+    stack = [full[i] if homs[i] is None else cv2.warpPerspective(full[i], homs[i], (w, h),
+                                                                   borderMode=cv2.BORDER_REPLICATE)
              for i in idx]
     med = np.median(np.stack(stack), axis=0).astype(np.uint8)
 
     # A badly aligned median comes out blurry; fall back to the reference frame then.
-    ref = frames[ref_index]
     return med if len(idx) >= 3 and _sharpness(med) > 0.5 * _sharpness(ref) else ref
 
 
@@ -757,19 +817,27 @@ def draw_overlay(base: np.ndarray, frame: Frame | None, contacts: list[Contact],
 
 # ------------------------------------------------------------ entry point
 def reference_view(video_path: str):
-    """Frames, times, homographies, and the clean wall image the user taps on."""
-    frames, times = read_frames(video_path)
-    ref = pick_reference(frames)
-    homs = align_frames(frames, ref)
-    return frames, times, homs, background_frame(frames, homs, ref)
+    """Small frames, times, homographies (full-size pixels), and the clean wall image to tap on."""
+    small, times, full = read_frames(video_path)
+    ref = pick_reference(small, candidates=list(full))
+    scale = full[ref].shape[1] / small[ref].shape[1]
+    homs = align_frames(small, ref, scale)
+    return small, times, homs, background_frame(full, homs, ref)
 
 
 def check_attempt(video_path: str, tap: tuple[float, float], wall_angle: float = 0.0,
                   climber_height_cm: float = 175.0, ape_index_cm: float = 0.0,
                   route_height_m: float = 0.0, pose_fn=run_pose,
-                  marks: list[tuple[float, float, str]] | None = None) -> dict:
-    """tap and marks are in 0..1 on the image returned by reference_view (/api/attempt/frame)."""
-    frames, times, homs, bg = reference_view(video_path)
+                  marks: list[tuple[float, float, str]] | None = None, view=None) -> dict:
+    """tap and marks are in 0..1 on the image returned by reference_view (/api/attempt/frame).
+
+    `view` = (times, homs, bg) kept from that earlier call, so the clip isn't aligned twice.
+    Pose then streams through the clip at full size without holding every frame in memory.
+    """
+    if view is None:
+        _, times, homs, bg = reference_view(video_path)
+    else:
+        times, homs, bg = view
     h, w = bg.shape[:2]
     px_marks = [(int(x * w), int(y * h), role) for x, y, role in marks] if marks else None
     has_finish = bool(px_marks) and any(role == "finish" for _, _, role in px_marks)
@@ -781,7 +849,9 @@ def check_attempt(video_path: str, tap: tuple[float, float], wall_angle: float =
     if not holds:
         raise ValueError(route.get("warning") or "No route found at that tap.")
     keep = [i for i, H in enumerate(homs) if not (isinstance(H, str) and H == FAILED)]
-    poses = pose_fn([frames[i] for i in keep], [times[i] for i in keep], [homs[i] for i in keep])
+    wanted = set(keep)
+    stream = (f for n, _, f in iter_frames(video_path) if n in wanted)
+    poses = pose_fn(stream, [times[i] for i in keep], [homs[i] for i in keep])
     if len(poses) < 5:
         raise ValueError("Couldn't see the climber in this clip. Film from behind with your whole body in view.")
     contacts = find_contacts(poses, holds, ppc)
@@ -796,8 +866,8 @@ def check_attempt(video_path: str, tap: tuple[float, float], wall_angle: float =
     t = (verdict["key_mistake"] or {}).get("t")
     shown = min(poses, key=lambda f: abs(f.t - t)) if t is not None else None
     return {"route": route, "contacts": contacts, "verdict": verdict,
-            "frames_with_pose": len(poses), "frames": len(frames),
-            "frames_skipped": len(frames) - len(keep),
+            "frames_with_pose": len(poses), "frames": len(times),
+            "frames_skipped": len(times) - len(keep),
             "camera_moved": any(isinstance(H, np.ndarray) for H in homs),
             "image": draw_overlay(route["image"], shown, contacts, holds),
             "background": bg}

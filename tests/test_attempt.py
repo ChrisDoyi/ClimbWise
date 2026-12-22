@@ -333,3 +333,26 @@ def test_way_up_label_parsing(tmp_path):
     p = tmp_path / "x_holdUsage.csv"
     p.write_text('p1,startFrame,endFrame,framesOccluded\nrh 2,50,100,"60-70"\nlh2,75,150,\nrf w,10,20,\nlf 0,0,25,\n')
     assert eval_twu.load_truth(str(p)) == [("right_hand", 2, 2.0, 4.0), ("left_hand", 2, 3.0, 6.0), ("left_foot", 0, 0.0, 1.0)]
+
+
+def test_attempt_reuses_alignment_from_frame_call(wall_video, monkeypatch):
+    """The phone sends the same clip twice; the second call shouldn't align it again."""
+    from server import app
+    monkeypatch.setattr(attempt, "run_pose", fake_pose)
+    calls = []
+    real = attempt.reference_view
+    monkeypatch.setattr(attempt, "reference_view", lambda p: calls.append(p) or real(p))
+    data = wall_video.read_bytes()
+    with TestClient(app) as client:
+        assert client.post("/api/attempt/frame", files={"video": ("a.mp4", data, "video/mp4")}).status_code == 200
+        r = client.post("/api/attempt", files={"video": ("a.mp4", data, "video/mp4")},
+                        data={"tap_x": 0.5, "tap_y": 0.9})
+    assert r.status_code == 200, r.text
+    assert len(calls) == 1
+
+
+def test_only_a_few_full_size_frames_are_kept(wall_video):
+    small, times, full = attempt.read_frames(str(wall_video), keep_full=10)
+    assert len(small) == len(times) > 40
+    assert 8 <= len(full) <= 12
+    assert max(small[0].shape[:2]) <= attempt.SMALL_SIDE
