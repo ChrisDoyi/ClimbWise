@@ -26,6 +26,7 @@ function route(){
   const name=TABS.includes(tab)?tab:'home';
   for(const t of TABS) $('view-'+t).hidden=t!==name;
   document.querySelectorAll('[data-tab]').forEach(a=>a.dataset.tab===name?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  $('tab-blob').style.setProperty('--i',TABS.indexOf(name));
   document.title=$('view-'+name).dataset.title+' · Climb';
   if(name==='train') showTraining();
   if(name==='home') renderHome();
@@ -104,24 +105,29 @@ const HOLDS=[
   ['M-24 2C-23-12-6-17 7-16S28-7 24 6 6 17-9 15-24 11-24 2Z','#ff6d52'],
 ];
 const SPOTS=[[36,142],[84,108],[130,134],[180,86],[228,110],[276,58],[322,34]];
+const WEEK_3D=[[-.72,-.80,.19,1,.2],[-.42,-.36,.19,0,-.2],[-.06,-.74,.21,2,.12],[.16,-.12,.2,3,.4],[.62,-.42,.2,4,-.1],[.44,.24,.2,0,.25],[.72,.72,.22,1,-.3]];
+let week=null;   // the 3D wall; stays null without WebGL and the flat drawing shows instead
 async function renderHome(){
   await trainingReady;
   const today=new Date(), monday=new Date(today); monday.setDate(today.getDate()-(today.getDay()+6)%7);
   const attempts=store.get('attempts',[]);
   const active=new Set([...attempts.map(a=>dayKey(new Date(a.when))),...(askTraining('activeDays')||[])]);
-  let count=0, holds='';
-  for(let i=0;i<7;i++){
-    const d=new Date(monday); d.setDate(monday.getDate()+i);
-    const on=active.has(dayKey(d)), now=dayKey(d)===dayKey(today), [x,y]=SPOTS[i], [path,color]=HOLDS[i];
-    count+=on;
-    holds+=`<g transform="translate(${x} ${y})">`+(on
-      ?`<path d="${path}" fill="#0005" transform="translate(3 6)"/><path d="${path}" fill="${color}"/><path d="${path}" fill="#fff" opacity=".3" transform="translate(-2 -3) scale(.72 .5)"/><circle r="3.5" fill="#0007"/>`
-      :`<path d="${path}" fill="#fff" fill-opacity=".09" stroke="#fff" stroke-opacity="${now?1:.38}" stroke-width="${now?2.5:1.5}"/>`)+
-      `<text y="34"${now?' style="font-weight:850;text-decoration:underline"':''}>${d.toLocaleDateString([],{weekday:'short'})}</text></g>`;
-  }
-  let bolts=''; for(let x=12;x<360;x+=28) for(let y=8;y<190;y+=28) bolts+=`<circle cx="${x}" cy="${y}" r="1.6"/>`;
-  $('week-wall').innerHTML=`<g fill="#0006">${bolts}</g>${holds}`;
-  $('week-count').textContent=count?`${count} climbing day${count>1?'s':''} this week`:'No climbing days yet this week';
+  const days=HOLDS.map((_,i)=>{const d=new Date(monday); d.setDate(monday.getDate()+i);
+    return {date:d,on:active.has(dayKey(d)),now:dayKey(d)===dayKey(today),tries:attempts.filter(a=>dayKey(new Date(a.when))===dayKey(d)).length};});
+  const count=days.filter(d=>d.on).length;
+  $('week-n').textContent=count;
+  $('week-count').textContent=`climbing day${count===1?'':'s'} this week`;
+  $('week-days').innerHTML=days.map(({date,on,now})=>`<button type="button" class="${now?'now ':''}${on?'on':''}" aria-label="${esc(date.toLocaleDateString([],{weekday:'long'}))}, ${on?'climbed':'no climbing'}">${esc(date.toLocaleDateString([],{weekday:'short'}))}</button>`).join('');
+  const holds=WEEK_3D.map(([x,y,size,type,rot],i)=>({x,y,size,type,rot,color:HOLDS[i][1],lit:days[i].on?1:0,now:days[i].now?1:0,delay:120+i*110}));
+  if(week) week.set({holds}); else week=window.Wall?.create($('week-3d'),{holds,area:$('week')})||null;
+  $('week-3d').hidden=!week; $('week-wall').toggleAttribute('hidden',!!week);
+  if(!week) $('week-wall').innerHTML=days.map(({on,now},i)=>`<g transform="translate(${SPOTS[i]})"><path d="${HOLDS[i][0]}" fill="${on?HOLDS[i][1]:'#fff2'}" stroke="#fff" stroke-width="${now?2.5:0}"/></g>`).join('');
+  placeDays();
+  [...$('week-days').children].forEach((b,i)=>b.onclick=()=>{
+    week?.pop(i);
+    const {date,on,tries}=days[i], name=date.toLocaleDateString([],{weekday:'long'});
+    $('week-count').textContent=name+': '+(tries?`${tries} attempt${tries>1?'s':''} checked`:on?'trained':date>today?'still to come':'no climbing logged');
+  });
 
   const next=askTraining('summary');
   if(next){
@@ -135,6 +141,15 @@ async function renderHome(){
     `<span><b>${esc(last.problem)}</b><br><span class="muted">${last.verdict?.topped?'Sent':'Reached '+esc(last.verdict?.reached)}</span>`+
     (fix?`<br>Work on: ${esc(fix.title)}`:'')+'</span></a>';
 }
+
+function placeDays(){
+  const box=$('week');
+  [...$('week-days').children].forEach((b,i)=>{
+    const [x,y]=week?week.toCss(WEEK_3D[i][0],WEEK_3D[i][1]):[SPOTS[i][0]/360*box.clientWidth,box.clientHeight-(190-SPOTS[i][1])/360*box.clientWidth];
+    b.style.transform=`translate(${x}px,${y}px) translate(-50%,-32px)`;
+  });
+}
+addEventListener('resize',placeDays);
 
 // ---------- install to home screen
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;

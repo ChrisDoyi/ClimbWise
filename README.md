@@ -12,7 +12,7 @@ The climber marks the route and the app does the measuring. A photo of a wall ca
 hidden incuts or friction, so the photo mode (holds, pull-direction guesses,
 hand-by-hand beta, V-grade estimate) is a rough first look, and every guess can be edited.
 
-<p><img src="docs/app.png" width="820" alt="Home, photo beta and video verdict screens on a phone (sample data)"></p>
+<p><img src="docs/app.png" width="820" alt="Home, video result, progress and training screens on a phone (sample data)"></p>
 
 <p>
 <img src="docs/result-top.jpg" width="300" alt="Detected route with pull-direction arrows and grade">

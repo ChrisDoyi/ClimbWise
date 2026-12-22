@@ -78,6 +78,27 @@
     return t ? E.suggestLoad(t.value, S.settings.bodyweight, w.suggest.pct) : null;
   }
 
+  // ---------------------------------------------------------------- drawings, all made from the real data
+  /* A workout as a strip: tall blocks are work, low ones are rest, widths are to scale. */
+  function rhythm(w, cls = '') {
+    const steps = E.buildSteps(w).slice(1), total = E.totalSecs(steps);
+    let x = 0, on = '', off = '';
+    for (const st of steps) {
+      const len = (st.type === 'manual' ? st.est : st.secs) / total * 1000;
+      if (st.type === 'rest') off += `M${x.toFixed(1)} 40v-9h${len.toFixed(1)}v9z`; else on += `M${x.toFixed(1)} 40v-40h${Math.max(2, len).toFixed(1)}v40z`;
+      x += len;
+    }
+    return `<svg class="t-rhythm ${cls}" viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden="true"><path class="gap" d="${off}"/><path class="on" d="${on}"/></svg>`;
+  }
+  /* A plan as a skyline: one block per session, height is minutes, easy weeks in teal. */
+  function skyline(p, cls = '') {
+    const days = p.phases.flatMap(ph => Array.from({ length: ph.weeks }, () => ({ easy: ph.scale < 1, mins: (ph.days || Object.values(ph.byWeekday).filter(d => d.length)).map(ids => minsOf(ids, ph.scale)) })));
+    const max = Math.max(1, ...days.flatMap(d => d.mins)), wk = 100 / days.length;
+    const col = easy => days.map((d, i) => d.easy !== easy ? '' : d.mins.map((m, k) => {
+      const w = wk * 0.86 / d.mins.length, h = m / max * 40; return `M${(i * wk + k * w).toFixed(2)} 40v-${h.toFixed(1)}h${(w * 0.88).toFixed(2)}v${h.toFixed(1)}z`; }).join('')).join('');
+    return `<svg class="t-rhythm ${cls}" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path class="on" d="${col(false)}"/><path class="easy" d="${col(true)}"/></svg>`;
+  }
+
   // ---------------------------------------------------------------- screens
   let root = null, historyRoot = null, draft = null, filter = 'all', picked = null, chartPick = null, note = '';
   const go = path => { const h = '#/train' + (path ? '/' + path : ''); if (location.hash === h) render(); else location.hash = h; };
@@ -93,7 +114,7 @@
     return `<header class="t-head"><h1>Train</h1></header><nav class="t-tabs" aria-label="Training">${t.map(([p, l]) => `<a href="${link(p)}" ${on === p ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
   }
   const row = (href, title, sub, right = '') => `<a class="t-row" href="${href}"><span><b>${esc(title)}</b><small>${esc(sub)}</small></span><span class="t-right">${right}</span></a>`;
-  const workoutRow = (w, path) => row(link(path || 'workout/' + encodeURIComponent(w.id)), w.name, w.summary || D.categories[w.cat] || '', `${E.minutes(tuned(w.id) || w)} min`);
+  const workoutRow = w => { const t = tuned(w.id) || w, m = E.minutes(t); return `<a class="t-row t-work" href="${link('workout/' + encodeURIComponent(w.id))}"><span class="t-top-line"><b>${esc(w.name)}</b><span class="t-num">${m}<small>min</small></span></span><small>${esc(w.summary || D.categories[w.cat] || '')}</small>${rhythm(t)}</a>`; };
 
   const runCard = () => S.run && !P ? `<section class="card t-note"><b>${esc(S.run.workout.name)} is not finished.</b><div class="t-actions">${btn('resume-run', 'Carry on')}${btn('drop-run', 'Discard', 'secondary')}</div></section>` : '';
   function todayView() {
@@ -104,7 +125,7 @@
       hero = `<section class="t-hero">
         <p>${esc(a.name)}, week ${s.week} of ${a.weeks}${s.scale < 1 ? ' (easy week)' : ''}</p>
         <h2>${esc(sessionName(s))}</h2>
-        <p>${now ? 'Today' : esc(niceDate(s.date))}, about ${minsOf(s.workouts, s.scale)} min</p>
+        <p class="t-hero-num">${minsOf(s.workouts, s.scale)}<small>min, ${now ? 'today' : esc(niceDate(s.date)).replace('Tomorrow', 'tomorrow')}</small></p>
         <a class="btn" href="${link('session/' + s.id)}">${now ? 'Open session' : 'See session'}</a></section>`;
     } else if (a) {
       hero = `<section class="t-hero"><p>${esc(a.name)}</p><h2>Plan finished</h2><p>Nothing left on the calendar. Repeat a self-test to see what changed, then pick what is next.</p><a class="btn" href="${link('plans')}">Choose a plan</a></section>`;
@@ -115,7 +136,7 @@
       <div class="t-actions">${btn('shift-plan', 'Move plan to today')}${btn('skip-missed', late.length > 1 ? 'Skip them' : 'Skip it', 'secondary')}</div></section>` : '';
     return tabs('') + hero + lateCard + (a ? weekStrip() : '') + `
       <h3>Timer</h3>
-      <div class="t-presets">${D.timerPresets.map((p, i) => `<a class="t-preset" href="${link('timer/' + i)}"><b>${p.name}</b><small>${p.rest ? `${p.work}:${p.rest}` : secsText(p.work)}${p.reps > 1 ? ` × ${p.reps}` : ''}${p.sets > 1 ? `, ${p.sets} sets` : ''}</small></a>`).join('')}</div>
+      <div class="t-presets">${D.timerPresets.map((p, i) => `<a class="t-preset c${i}" href="${link('timer/' + i)}"><b>${p.name}</b><span class="t-preset-num">${p.rest ? `${p.work}:${p.rest}` : p.work}${p.rest ? '' : '<small>s</small>'}</span><small>${[p.reps > 1 && `${p.reps} reps`, p.sets > 1 && `${p.sets} sets`].filter(Boolean).join(', ')}</small>${rhythm({ blocks: [p] })}</a>`).join('')}</div>
       <div class="t-links">
         ${row(link('build'), 'Make your own workout', 'Any mix of hangs, reps and rests')}
         ${row(link('entry/new'), 'Log a climbing session', 'Grades, time and how hard it felt')}
@@ -196,6 +217,7 @@
       <h2>${esc(w.name)}</h2>
       <p class="t-meta">${esc([D.categories[w.cat], `${E.minutes(w)} min`, w.place, w.effort && `effort ${w.effort} of 10`].filter(Boolean).join(', '))}</p>
       ${scale < 1 ? '<p class="t-meta">Easy week: volume is already cut for you.</p>' : ''}
+      ${rhythm(w, 'big')}
       <p>${esc(w.summary)}</p>
       ${ask ? experienceCard() : ''}
       ${wait ? '' : btn('start', 'Start', S.settings.experience === 'new' && ask ? 'secondary' : '', `data-id="${esc(id)}" data-s="${esc(sessionId || '')}"`)}
@@ -218,7 +240,7 @@
     }
     const n = draft.blocks.length, total = E.minutes(draft);
     return back('', 'Today') + `<h2>${kind === 'timer' ? 'Timer' : draft.id ? 'Edit workout' : 'Your workout'}</h2>
-      <p class="t-meta">About ${total} min</p>
+      <p class="t-meta">About ${total} min</p>${rhythm(draft, 'big')}
       ${kind === 'timer' ? btn('start-draft', 'Start') : ''}
       ${draft.blocks.map((b, i) => blockEditor(b, i, n, true)).join('')}
       <p>${btn('block-add', 'Add exercise', 'secondary')}</p>
@@ -231,7 +253,7 @@
   function plansView() {
     const a = S.active;
     return tabs('plans') + (a ? `<h3>Your plan</h3><div class="t-links">${row(link('active'), a.name, `${a.sessions.filter(E.sessionDone).length} of ${a.sessions.length} sessions done`, 'Calendar')}</div>` : '') + `
-      <h3>${a ? 'Other plans' : 'Plans'}</h3><div class="t-links">${allPlans().map(p => row(link('plan/' + encodeURIComponent(p.id)), p.name, p.summary, `${E.planWeeks(p)} wk`)).join('')}</div>
+      <h3>${a ? 'Other plans' : 'Plans'}</h3><div class="t-plans">${allPlans().map(p => `<a class="t-plan" href="${link('plan/' + encodeURIComponent(p.id))}"><span class="t-top-line"><b>${esc(p.name)}</b><span class="t-num">${E.planWeeks(p)}<small>wk</small></span></span><small>${esc(p.level)}, ${plural(p.perWeek, 'day')} a week</small>${skyline(p)}</a>`).join('')}</div>
       <p><a class="btn secondary" href="${link('plan-build')}">Build your own plan</a></p>`;
   }
   function planView(id) {
@@ -241,7 +263,7 @@
     const ready = p.custom || picked.days.length === p.perWeek;
     const heavy = !p.custom && picked.days.some(d => picked.days.includes((d + 1) % 7));
     let w = 0;
-    return back('plans', 'Plans') + `<h2>${esc(p.name)}</h2><p class="t-meta">${esc(p.level)}, ${plural(E.planWeeks(p), 'week')}, ${plural(p.perWeek, 'day')} a week</p><p>${esc(p.goal || p.summary)}</p>
+    return back('plans', 'Plans') + `<h2>${esc(p.name)}</h2><p class="t-meta">${esc(p.level)}, ${plural(E.planWeeks(p), 'week')}, ${plural(p.perWeek, 'day')} a week</p>${skyline(p, 'big')}<p>${esc(p.goal || p.summary)}</p>
       ${p.id === 'finger-strength' ? experienceCard() : ''}
       <section class="card"><label class="t-field">Start date<input type="date" data-in="plan-start" value="${picked.start}"></label>
       ${p.custom ? '' : `<p class="t-lab">Training days (pick ${p.perWeek})</p><div class="t-chips t-days">${DAYS.map((d, i) => `<button type="button" data-act="plan-day" data-v="${i}" aria-pressed="${picked.days.includes(i)}">${d}</button>`).join('')}</div>`}
@@ -586,7 +608,7 @@
     P = { workout, meta, run: new E.Runner(steps, saved && saved.i < steps.length ? saved : null), kg: saved?.kg || workout.blocks.map((b, i) => known[i] ?? sug ?? 0),
       loads: saved?.loads || [], climbs: saved?.climbs || [], grade: null, reps: null, ending: false, el: document.createElement('div'), noLock: !('wakeLock' in navigator), opener: document.activeElement };
     P.el.className = 'training t-player'; P.el.setAttribute('role', 'dialog'); P.el.setAttribute('aria-modal', 'true'); P.el.setAttribute('aria-label', workout.name);
-    P.el.tabIndex = -1;
+    P.el.tabIndex = -1; P.level = 0; P.entered = Date.now();
     P.el.addEventListener('click', playerClick);
     document.body.append(P.el); document.body.classList.add('t-lock'); P.el.focus();
     if (!saved) P.run.resume(Date.now());
@@ -606,21 +628,22 @@
           if (b.load) l.kg = P.kg[s.block];
           P.loads.push(l);
         }
-        P.worked = true;
+        P.worked = true; P.sets = (P.sets || 0) + (s.rep === s.reps ? 1 : 0); P.tension = (P.tension || 0) + (s.secs || 0);
       } else if (ev.type === 'enter') {
         const t = ev.step.type;
-        P.reps = null;
+        P.reps = null; P.entered = Date.now();
         sound.play(t === 'rest' ? (ev.step.long ? 'set' : 'rest') : 'work');
         if (t === 'rest' && ev.step.long) { const n = P.run.steps[P.run.i + 1]; if (n) sound.say(`Rest. Next, ${n.name}`); }
         enter(); store();
-      } else if (ev.type === 'count' || ev.type === 'warn') sound.play(ev.type);
-      else if (ev.type === 'done') { sound.play('done'); finish(); return; }
+      } else if (ev.type === 'count' || ev.type === 'warn') { sound.play(ev.type); beat(); }
+      else if (ev.type === 'done') { sound.play('done'); finish(true); return; }
     }
   }
-  function tick() { if (!P) return; handle(P.run.tick(Date.now())); if (P) paint(); }
+  function tick() { if (!P || P.over) return; handle(P.run.tick(Date.now())); if (P) paint(); }
   function playerClick(ev) {
     const el = ev.target.closest('[data-act]'); if (!el || !P) return;
     const d = el.dataset, now = Date.now(), r = P.run;
+    if (P.over) { const to = d.to; close(); go(to); return; }
     sound.unlock();
     if (d.act === 'toggle') { if (r.paused) { r.resume(now); keepAwake(true); } else { r.pause(now); keepAwake(false); store(); } enter(); }
     else if (d.act === 'done-set') { keepAwake(true); handle(r.finishManual(now)); }
@@ -646,51 +669,121 @@
     const where = at ? [at.sets > 1 && `Set ${at.set} of ${at.sets}`, at.side || (at.reps > 1 && `rep ${at.rep} of ${at.reps}`)].filter(Boolean).join(', ') : '';
     const word = r.paused && !P.ending ? 'Paused' : { prep: 'Get ready', rest: 'Rest', work: 'Go', manual: 'Go' }[s.type];
     P.el.dataset.phase = r.paused ? 'paused' : s.type;
-    const stepper = (act, label, out, x = '') => `<div class="t-step"><span>${label}</span><button type="button" data-act="${act}" data-d="-1" ${x} aria-label="Less: ${label}">−</button><output>${out}</output><button type="button" data-act="${act}" data-d="1" ${x} aria-label="More: ${label}">+</button></div>`;
+    const stepper = (act, label, out) => `<div class="t-step"><span>${label}</span><button type="button" data-act="${act}" data-d="-1" aria-label="Less: ${label}">−</button><output>${out}</output><button type="button" data-act="${act}" data-d="1" aria-label="More: ${label}">+</button></div>`;
     const focused = document.activeElement && P.el.contains(document.activeElement) ? document.activeElement.dataset : null;
-    P.el.innerHTML = `<div class="t-top"><span>${esc(P.workout.name)}</span><span id="t-left"></span><button type="button" data-act="end">End</button></div>
-      <div class="t-progress"><i id="t-bar"></i></div>
-      ${P.ending ? `<div class="t-main"><h2>End this workout?</h2>${btn('keep', 'Keep going')}${P.worked || P.loads.length || P.climbs.length ? btn('end-save', 'End and save what I did', 'secondary') : ''}${btn('end-drop', 'End without saving', 'secondary')}</div>` : `
-      <div class="t-main"><p class="t-phase-name" aria-live="polite">${word}</p>
-        ${s.type === 'manual' && s.count > 1 ? `<p class="t-digits t-target">${P.reps ?? s.count}</p><p class="t-unit">${esc(s.unit)}</p>` : '<p class="t-digits" id="t-digits" role="timer"></p>'}
-        <h2>${resting && next ? 'Next: ' : ''}${esc(resting ? next?.name || '' : s.name)}</h2><p>${esc(where)}</p>
-        ${s.type === 'manual' && (s.unit === 'reps') ? stepper('reps', 'Reps done', P.reps ?? s.count) : ''}
+    const target = s.type === 'manual' && s.count > 1;
+    /* The readout is drawn twice: light on the dark wall, and dark on the colour. The colour copy is
+       clipped to the level, so everything on screen flips where the edge passes through it. */
+    const face = copy => `<div class="t-face" ${copy ? 'aria-hidden="true"' : ''}>
+        <div class="t-name"><b>${esc(P.workout.name)}</b><span data-q="left"></span></div>
+        ${at && at.sets > 1 ? `<div class="t-pips">${Array.from({ length: at.sets }, (_, i) => `<i class="${i + 1 < at.set ? 'done' : i + 1 === at.set ? 'now' : ''}"></i>`).join('')}</div>` : '<div class="t-pips"></div>'}
+        <p class="t-word" ${copy ? '' : 'aria-live="polite"'}>${word}</p>
+        <div class="t-digit-box"><p class="t-digits" data-q="digits" ${copy ? '' : 'role="timer"'} ${target ? `data-n="${String(P.reps ?? s.count).length}"` : ''}>${target ? P.reps ?? s.count : ''}</p></div>
+        <h2>${resting && next ? 'Next: ' : ''}${esc(resting ? next?.name || '' : s.name)}</h2><p class="t-where">${esc(target ? [s.unit, where.replace('Set', 'set')].filter(Boolean).join(', ') : where) || '&nbsp;'}</p></div>`;
+    P.ridge = ridge(at ? at.set * 7 + at.rep : 0);
+    P.el.innerHTML = `<div class="t-pic">${face(false)}<div class="t-ink">${facets(P.ridge)}${face(true)}</div><button type="button" class="t-end" data-act="end" ${P.ending ? 'hidden' : ''}>End</button></div>
+      <div class="t-dock">${P.ending ? `<h2>End this workout?</h2>${btn('keep', 'Keep going')}${P.worked || P.loads.length || P.climbs.length ? btn('end-save', 'End and save what I did', 'secondary') : ''}${btn('end-drop', 'End without saving', 'secondary')}` : `
+        ${s.type === 'manual' && s.unit === 'reps' ? stepper('reps', 'Reps done', P.reps ?? s.count) : ''}
         ${block.load ? stepper('kg', 'Weight', loadText(P.kg[b])) : ''}
-        ${P.workout.climbs && s.type !== 'prep' ? `<div class="t-tally">${tally(P.climbs, P.grade, P.workout)}</div>` : ''}
+        ${P.workout.climbs && s.type !== 'prep' ? tally(P.climbs, P.grade, P.workout) : ''}
         ${P.noLock && s.type === 'prep' ? '<p class="t-hint">This browser cannot keep the screen on. Set auto-lock to Never while you train: beeps stop when the phone locks.</p>' : ''}
-      </div>
-      <div class="t-controls"><button type="button" data-act="prev" aria-label="Back">⏮</button>
+        <div class="t-controls"><button type="button" data-act="prev" aria-label="Back">${ICON.prev}</button>
         ${s.type === 'manual' && !r.paused ? '<button type="button" class="t-go" data-act="done-set">Done</button>' : `<button type="button" class="t-go" data-act="toggle">${r.paused ? 'Resume' : 'Pause'}</button>`}
-        <button type="button" data-act="skip" aria-label="Skip">⏭</button>
-        <button type="button" data-act="more" ${s.type === 'rest' ? '' : 'disabled'} aria-label="Add 15 seconds">+15</button></div>`}`;
+        <button type="button" data-act="skip" aria-label="Skip">${ICON.skip}</button>
+        <button type="button" data-act="more" ${s.type === 'rest' ? '' : 'disabled'} aria-label="Add 15 seconds">+15</button></div>`}</div>`;
+    P.ink = P.el.querySelector('.t-ink'); P.rock = P.el.querySelector('.t-facets');
     if (focused) { const f = [...P.el.querySelectorAll('[data-act]')].find(x => x.dataset.act === focused.act && x.dataset.d === focused.d) || P.el; f.focus(); }
-    paint();
+    paint(); animate();
   }
+  const ICON = {
+    prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h3v14H5zM20 5v14L9 12z"/></svg>',
+    skip: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h3v14h-3zM4 5v14l11-7z"/></svg>',
+  };
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  /* The top edge of the colour is a line of rock facets, different for every rep. x and y in %. */
+  function ridge(seed) {
+    const rnd = i => { const v = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
+    return [0, 1, 2, 3, 4, 5].map(i => [i === 0 ? 0 : i === 5 ? 100 : i * 20 - 7 + rnd(i) * 14, (i % 2 ? 0 : 5) + rnd(i + 9) * 4]);
+  }
+  function facets(top) {
+    const low = top.map(([x], i) => [clamp(x + (i % 2 ? 9 : -9), 0, 100), 20 + (i * 37 % 23)]), tri = [];
+    for (let i = 0; i < 5; i++) tri.push([top[i], top[i + 1], low[i], i % 3], [top[i + 1], low[i], low[i + 1], (i + 1) % 3], [low[i], low[i + 1], [i * 25, 100], (i + 2) % 3]);
+    return `<svg class="t-facets" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${tri.map(t => `<polygon class="f${t[3]}" points="${t.slice(0, 3).map(q => q.map(n => n.toFixed(1)).join()).join(' ')}"/>`).join('')}</svg>`;
+  }
+  function beat() { if (P && !calm.matches) P.el.querySelectorAll('[data-q=digits]').forEach(d => d.animate([{ transform: 'scale(1.14)' }, { transform: 'scale(1)' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' })); }
   function paint() {
-    const now = Date.now(), r = P.run, total = E.totalSecs(r.steps), left = r.timeLeft(now), q = id => P.el.querySelector('#' + id);
-    const put = (el, t) => { if (el && el.textContent !== t) el.textContent = t; };
-    const text = r.step.type === 'manual' ? clock(Math.floor(r.elapsed(now) / 1000)) : clock(r.remaining(now) / 1000), digits = q('t-digits');   // climbs count up
-    put(digits, text);
-    if (digits) digits.dataset.n = text.length;
-    put(q('t-left'), `${Math.ceil(left / 60)} min left`);
-    q('t-bar').style.transform = `scaleX(${clamp(1 - left / total, 0, 1)})`;
+    const now = Date.now(), r = P.run, left = r.timeLeft(now), each = (k, f) => P.el.querySelectorAll(`[data-q=${k}]`).forEach(f);
+    const text = r.step.type === 'manual' ? clock(Math.floor(r.elapsed(now) / 1000)) : clock(r.remaining(now) / 1000);   // climbs count up
+    if (!(r.step.type === 'manual' && r.step.count > 1)) each('digits', d => { if (d.textContent !== text) { d.textContent = text; d.dataset.n = text.length; } });
+    const mins = `${Math.ceil(left / 60)} min left`;
+    each('left', d => { if (d.textContent !== mins) d.textContent = mins; });
+    level(now);
+  }
+  function level(now) {
+    const r = P.run, timed = r.step.type !== 'manual';
+    let f = timed ? clamp(r.remaining(now) / (r.step.secs * 1000), 0, 1) : 1;
+    if (calm.matches) f = timed ? Math.ceil(r.remaining(now) / 1000) / r.step.secs : 1;
+    else { const t = clamp((now - P.entered) / 450, 0, 1); f *= 1 - (1 - t) ** 3; }   // each phase floods in
+    const y = (1 - Math.min(1, f)) * 109 - 9;   // % of the picture; -9 hides the ridge when full
+    P.ink.style.clipPath = `polygon(${P.ridge.map(([a, b]) => `${a.toFixed(1)}% ${(b + y).toFixed(2)}%`).join()},100% 101%,0 101%)`;
+    P.rock.style.transform = `translateY(${y.toFixed(2)}%)`;
+  }
+  /* Short steps move visibly, so draw them every frame. Long rests get by on the 10-a-second tick. */
+  function animate() {
+    if (!P || P.over || P.raf) return;
+    const run = () => {
+      P && (P.raf = 0);
+      if (!P || P.over || document.hidden) return;
+      const now = Date.now(), r = P.run;
+      level(now);
+      if (!calm.matches && (now - P.entered < 500 || (!r.paused && r.step.secs <= 30))) P.raf = requestAnimationFrame(run);
+    };
+    P.raf = requestAnimationFrame(run);
   }
   function close() {
-    clearInterval(P.timer); keepAwake(false); P.el.remove(); document.body.classList.remove('t-lock');
+    clearInterval(P.timer); cancelAnimationFrame(P.raf); keepAwake(false); (P.lights || []).forEach(clearTimeout); if (P.wall) P.wall.destroy(); P.el.remove(); document.body.classList.remove('t-lock');
     const o = P.opener; P = null; if (o && o.isConnected) o.focus();
   }
-  function finish() {   // saved straight away; the entry screen only edits it
+  function finish(whole) {   // saved straight away; the entry screen only edits it
     P.run.pause(Date.now());
     const w = P.workout, e = { id: uid(), ts: Date.now(), date: today(), workoutId: w.id, name: w.name, cat: w.cat, minutes: Math.max(1, Math.round(P.run.activeMs / 60000)), effort: w.effort || 6, loads: P.loads, climbs: P.climbs, notes: '', ...P.meta };
     S.log.push(e);
     if (w.id !== 'timer') S.loads[w.id] = Object.fromEntries(P.kg.map((k, i) => [i, k]).filter(([i]) => w.blocks[i].load));
     const s = P.meta.sessionId && S.active && S.active.sessions.find(x => x.id === P.meta.sessionId && x.date === P.meta.sessionDate);
     if (s && !s.done.includes(w.id)) s.done.push(w.id);
-    S.run = null; save(); close(); go('entry/' + e.id);
+    S.run = null; save();
+    if (!whole) { close(); go('entry/' + e.id); return; }
+    const next = s && s.workouts.find(x => !s.done.includes(x) && workoutById(x)), sent = P.climbs.filter(c => c.sent).length;
+    const facts = [[P.sets || 0, P.sets === 1 ? 'set' : 'sets'], P.tension ? [clock(P.tension), P.tension < 60 ? 'seconds of work' : 'of work'] : null, sent ? [sent, 'sent'] : null].filter(Boolean);
+    clearInterval(P.timer); keepAwake(false); P.over = true; P.el.dataset.phase = 'done';
+    P.el.innerHTML = `<div class="t-pic"><div class="t-ink">${facets(ridge(3))}<div class="t-face"><div class="t-name"><b>${esc(w.name)}</b></div>
+      <p class="t-word" role="status">Done</p><div class="t-digit-box"><p class="t-digits" data-n="${String(e.minutes).length}">${e.minutes}</p></div><h2>${e.minutes === 1 ? 'minute' : 'minutes'}</h2>
+      <div class="t-facts">${facts.map(([n, l]) => `<span><b>${n}</b>${l}</span>`).join('')}</div></div></div></div>
+      <div class="t-dock">${next ? btn('leave', `Next: ${esc(workoutById(next).name)}`, '', `data-to="workout/${encodeURIComponent(next)}/${s.id}"`) : ''}${btn('leave', 'How did it feel?', next ? 'secondary' : '', `data-to="entry/${e.id}"`)}</div>`;
+    if (window.Wall) topOut(P.sets || 1);
+    P.el.focus();
+  }
+  /* With wall.js loaded, the finish screen is the 3D wall: one hold per set, lit from the ground up. */
+  function topOut(sets) {
+    const pic = P.el.querySelector('.t-pic'), canvas = document.createElement('canvas'), n = Math.min(sets, 12);
+    canvas.setAttribute('aria-hidden', 'true'); pic.prepend(canvas);
+    P.el.classList.add('t-topout');
+    /* The wall is 2 units wide. Holds go below the text, or beside it when the screen is wide. */
+    const w = pic.clientWidth, half = pic.clientHeight / w, wide = half < 1, text = pic.querySelector('.t-facts').getBoundingClientRect().bottom - pic.getBoundingClientRect().top;
+    const size = clamp(((wide ? 2 * half : 2 * half - text * 2 / w) - 0.1) / (n + 1) * 0.72, 0.09, 0.23);
+    const low = -half + size + 0.04, top = Math.max(low, half - size - 0.08 - (wide ? 0 : text * 2 / w)), mid = wide ? 0.45 : 0, reach = wide ? 0.6 : 1;
+    const holds = Array.from({ length: n }, (_, i) => ({
+      x: mid + reach * (i % 2 ? 1 : -1) * (0.36 + 0.2 * Math.sin(i * 2.3 + 1)), y: n === 1 ? (low + top) / 2 : low + (top - low) * i / (n - 1),
+      size, rot: Math.sin(i * 4.1) * 0.35, type: [0, 3, 1, 4, 2][i % 5], color: ['#ff6d52', '#1fc0ab', '#ffc62e'][i % 3], lit: calm.matches ? 1 : 0,
+    }));
+    P.wall = Wall.create(canvas, { holds });
+    if (!P.wall) { canvas.remove(); P.el.classList.remove('t-topout'); return; }   // no WebGL: keep the flat picture
+    if (!calm.matches) P.lights = holds.map((_, i) => setTimeout(() => { P.wall.light(i, 1); P.wall.pop(i); }, 350 + i * Math.min(260, 2200 / n)));
   }
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && P) { if (!P.run.paused) keepAwake(true); tick(); }
+    if (!document.hidden && P && !P.over) { if (!P.run.paused) keepAwake(true); tick(); if (P && !P.over) animate(); }
   });
+  window.addEventListener('resize', () => { if (P && !P.over) paint(); });
 
   // ---------------------------------------------------------------- public
   function attach(el) {
