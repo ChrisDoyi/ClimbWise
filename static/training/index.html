@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Climb training</title>
+<!-- The Train tab on its own, for development. The app loads the same files from static/index.html. -->
+<link rel="stylesheet" href="training.css">
+<style>body{margin:0 auto;max-width:640px;padding:16px;background:#f1f3f5}</style>
+</head><body>
+<main id="app"></main>
+<script src="data.js"></script><script src="engine.js"></script><script src="training.js"></script>
+<script>if(!location.hash.startsWith('#/train')) location.hash='#/train'; Training.mount(document.getElementById('app'));</script>
+</body></html>

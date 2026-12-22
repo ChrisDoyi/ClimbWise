@@ -5,7 +5,7 @@ const CACHE='climb-shell-v1';
 const FILES=[
   './','app.css','app.js','coach.js','manifest.webmanifest','fonts/archivo.woff2',
   'icons/icon-180.png','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png',
-  // training (add every file in static/training/ the app loads)
+  'training/training.css','training/data.js','training/engine.js','training/training.js',
 ];
 
 const url=file=>new URL(file,self.registration.scope).href;

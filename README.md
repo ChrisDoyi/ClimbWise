@@ -38,6 +38,9 @@ coordinating through this repo (`HANDOFF.md`).
   sizes are measured instead of typed in. **Wall angle** from the phone's tilt sensor.
 - **Editable:** tap a hold to add/remove it, long-press to mark start / finish / foot,
   recalculate. Accepts camera shots, library uploads (incl. iPhone HEIC) and drag-and-drop.
+- **Training.** 30 workouts, 6 plans with real easy weeks, a plan and workout builder, and a
+  full-screen interval timer with beeps, weight per set and climb logging. Everything is saved
+  on the phone and works offline. Code in `static/training/`.
 - **Attempt check (video).** Upload a clip of your attempt and tap your route on a steady
   mid-clip view of the wall. The app lines up the frames (so a hand-held phone works), reads the route from a
   climber-free median frame, runs MediaPipe Pose, and counts a hand or foot as *on* a hold
@@ -87,7 +90,7 @@ CC BY-NC-SA dataset) or retrain with `download_detector_data.py` + `train_detect
 
 Video attempt check: the pose model downloads on first use, or run `python download_pose_model.py`.
 
-Tests: `pip install -r requirements-dev.txt && python -m pytest -q`
+Tests: `pip install -r requirements-dev.txt && python -m pytest -q`, and `node --test tests/training.test.mjs` for training
 
 ### Use it as a phone app
 
