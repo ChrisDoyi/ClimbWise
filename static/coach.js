@@ -311,7 +311,7 @@ async function requestAnalysis(isEdit){
     fd.append('marks',JSON.stringify(photoTaps.marks));
   }
   try{
-    const r=await fetch(isEdit?'api/reanalyze':'api/analyze',{method:'POST',body:fd});
+    const r=await send(isEdit?'api/reanalyze':'api/analyze',fd,file);
     const d=await r.json();
     if(!r.ok) throw Error(typeof d.detail==='string'?d.detail:'Check the photo and analysis settings.');
     if(version!==revision) return;
@@ -339,6 +339,7 @@ $('apply').onclick=()=>requestAnalysis(true);
 
 // ---------- attempt check (video)
 let vfile=null, vtap=null, vbusy=false;
+const MB=1024*1024, MAX_VIDEO=200*MB;   // same limit as server.py
 function vbuttons(){
   $('vgo').disabled=vbusy||!vfile||!vtap;
   $('vgo').textContent=!vtap?'Tap your start hold first':'Check attempt';
@@ -349,11 +350,12 @@ function vbuttons(){
 $('vfile').onchange=async e=>{
   const f=e.target.files[0]; e.target.value='';
   if(!f) return;
+  if(f.size>MAX_VIDEO){toast('That video is '+Math.round(f.size/MB)+' MB and the limit is '+MAX_VIDEO/MB+' MB. Trim it to just the attempt.',OK); return;}
   vfile=f; vtap=null; vTaps.reset(); $('vout').hidden=true;
   $('vframe').removeAttribute('src'); $('v-status').textContent='Finding a steady view of the wall…'; vbuttons();
   try{
     const fd=new FormData(); fd.append('video',f);
-    const r=await fetch('api/attempt/frame',{method:'POST',body:fd});
+    const r=await send('api/attempt/frame',fd,f);
     if(!r.ok) throw Error((await r.json()).detail||'unreadable video');
     const blob=await r.blob();
     if(vfile!==f) return;   // another video was picked meanwhile
@@ -375,7 +377,7 @@ $('vgo').onclick=async()=>{
   fd.append('wall_angle',$('angle').value); fd.append('height_cm',$('height').value);
   fd.append('ape_cm',$('ape').value); fd.append('route_height_m',$('rh').value||0);
   try{
-    const r=await fetch('api/attempt',{method:'POST',body:fd});
+    const r=await send('api/attempt',fd,clip);
     const text=await r.text();
     let d; try{d=JSON.parse(text);}catch{throw Error(`server error ${r.status}: ${text.slice(0,200)}`);}
     if(!r.ok) throw Error(typeof d.detail==='string'?d.detail:'Check the video and settings.');
@@ -480,10 +482,19 @@ const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 })(0);
 
 const reveal=el=>el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
-function failed(prefix,err){
-  // fetch throws TypeError when the server can't be reached at all
-  if(err instanceof TypeError){checkServer(); toast("Couldn't reach your computer.");}
-  else toast(prefix+err.message,{label:'OK',run:()=>$('toast').hidden=true});
+const OK={label:'OK',run:()=>$('toast').hidden=true};
+function failed(prefix,err){toast(err.sending?err.message:prefix+err.message,OK);}
+// POST a form. The browser gives the same vague error whether the file, the connection or the computer
+// failed, so find out which before telling anyone.
+async function send(path,body,upload){
+  try{return await fetch(path,{method:'POST',body});}
+  catch(err){
+    const why=text=>Object.assign(Error(text),{sending:true});
+    try{await upload.slice(0,1).arrayBuffer(); await upload.slice(-1).arrayBuffer();}
+    catch{throw why("The browser couldn't read that file. If it's in iCloud or Photos, save it to this device first, then choose it again.");}
+    if(await checkServer()) throw why('Your computer is on, but the connection dropped before it answered. Try again, or use a shorter clip.');
+    throw why("Your computer isn't answering. Check that it's awake and online, then try again.");
+  }
 }
 async function checkServer(){
   let up=false;
@@ -491,6 +502,7 @@ async function checkServer(){
   try{up=(await fetch('api/health',{signal:stop.signal,cache:'no-store'})).ok;}catch{}
   clearTimeout(timer);
   $('server-off').hidden=up;
+  return up;
 }
 $('server-retry').onclick=checkServer;
 document.addEventListener('tabshow',e=>{
