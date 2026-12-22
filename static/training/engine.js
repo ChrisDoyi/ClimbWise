@@ -216,5 +216,40 @@
     return w[3].load > 1.5 * before.reduce((t, x) => t + x.load, 0) / 3;
   }
 
-  return { PREP, dateKey, parseKey, addDays, daysBetween, scaled, buildSteps, totalSecs, minutes, Runner, planWeeks, schedule, customPlan, sessionDone, defaultDays, suggestLoad, score, weekly, rampedUp };
+  /* The most recent day an exercise was logged with weight: top weight, how many sets, how hard it felt. */
+  const loadsOf = (l, id, name) => (l.loads || []).filter(x => x.kg !== undefined && x.name === name && (x.w || l.workoutId) === id);
+  function lastLoad(log, id, name) {
+    const l = log.filter(x => loadsOf(x, id, name).length).sort((a, b) => a.date === b.date ? (b.ts || 0) - (a.ts || 0) : a.date < b.date ? 1 : -1)[0];
+    if (!l) return null;
+    const ls = loadsOf(l, id, name);
+    return { date: l.date, effort: l.effort, kg: Math.max(...ls.map(x => x.kg)), sets: new Set(ls.map(x => x.set)).size, of: ls[0].of || 0 };
+  }
+  /* What to try next. Up one step only after every set was done and it felt moderate or easier;
+     one step down after an all-out day or four weeks away; otherwise the same again. */
+  function nextLoad(last, step, date, hold) {
+    if (daysBetween(last.date, date) > 28 || last.effort >= 9) return last.kg - step;
+    return !hold && last.effort <= 6 && last.sets >= last.of ? last.kg + step : last.kg;
+  }
+  /* Heaviest weight per exercise, keyed by workout and exercise name. */
+  function bestLoads(log) {
+    const out = {};
+    log.forEach(l => (l.loads || []).forEach(x => {
+      if (x.kg === undefined) return;
+      const id = x.w || l.workoutId, k = id + '|' + x.name;
+      if (!out[k] || x.kg > out[k].kg) out[k] = { id, name: x.name, kg: x.kg, date: l.date };
+    }));
+    return out;
+  }
+  /* Cut a list of workouts to about `mins`: drop the extras from the end first, then trim sets.
+     The warm-up and the main workout always stay. */
+  function shorten(ws, mins, total) {
+    const main = ws.find(w => w.cat !== 'warmup') || ws[0];
+    let keep = [...ws];
+    while (total(keep) > mins && keep.some(w => w !== main && w.cat !== 'warmup')) keep.splice(keep.findLastIndex(w => w !== main && w.cat !== 'warmup'), 1);
+    let out = keep;
+    for (let k = 0.9; total(out) > mins && k > 0.25; k -= 0.1) out = keep.map(w => scaled(w, k));
+    return out;
+  }
+
+  return { lastLoad, nextLoad, bestLoads, shorten, PREP, dateKey, parseKey, addDays, daysBetween, scaled, buildSteps, totalSecs, minutes, Runner, planWeeks, schedule, customPlan, sessionDone, defaultDays, suggestLoad, score, weekly, rampedUp };
 });

@@ -89,6 +89,15 @@
     return t ? E.suggestLoad(t.value, S.settings.bodyweight, w.suggest.pct) : null;
   }
 
+  /* "Last time 5 kg, moderate. Try 7.5 kg." Null until the exercise has been logged with weight. */
+  function loadAdvice(id, name) {
+    const last = E.lastLoad(S.log, id, name), w = workoutById(id);
+    if (!last) return null;
+    const hold = (w && w.cat === 'fingers' && S.settings.experience === 'new') || E.rampedUp(S.log, today());
+    const next = clamp(E.nextLoad(last, loadStep(), today(), hold), -100, 200);
+    return { last, next, text: `Last time ${loadText(last.kg)}, ${effortWord(last.effort).toLowerCase()}.`, short: `Last ${loadText(last.kg)}, ${next === last.kg ? 'same again' : 'try ' + loadText(next)}` };
+  }
+
   // ---------------------------------------------------------------- screens
   let root = null, historyRoot = null, draft = null, day = null, picked = null, chartPick = null, allLogs = false, note = '';
   const go = path => { const h = '#/train' + (path ? '/' + path : ''); if (location.hash === h) render(); else location.hash = h; };
@@ -133,6 +142,8 @@
         const st = trained ? 'done' : s && !s.skipped ? 'plan' : 'none', word = { done: 'trained', plan: 'session planned', none: 'nothing planned' }[st];
         return `<button type="button" data-act="day" data-v="${k}" class="t-day ${st}" aria-pressed="${k === at}" aria-label="${k === today() ? 'Today' : DAYS[i]} ${E.parseKey(k).getDate()}, ${word}"><small>${DAYS[i]}</small><b>${E.parseKey(k).getDate()}</b><i>${st === 'done' ? '✓' : ''}</i></button>`; }).join('')}</div>`;
   }
+  const sessionRun = s => s.workouts.filter(x => !s.done.includes(x) && workoutById(x)).map(x => structuredClone(E.scaled(tuned(x), s.scale)));
+  const shortRun = (s, mins) => E.shorten(sessionRun(s), mins, ws => E.minutes(playable(ws)));
   const whenText = k => k === today() ? 'Today' : niceDate(k);
   function dayCard() {
     const at = day || today(), a = S.active, s = a.sessions.find(x => x.date === at), late = missed();
@@ -143,6 +154,7 @@
         : `<p class="t-when">${whenText(at)}</p><h2>Rest day</h2>${next ? `<p>Next is ${esc(sessionName(next))}. <button type="button" class="t-text" data-act="day" data-v="${next.date}">${esc(whenText(next.date))}</button></p>` : ''}`}${missedLine}</section>`;
     }
     const done = s.workouts.every(x => s.done.includes(x)), started = s.done.length > 0, ask = s.workouts.map(workoutById).filter(Boolean).some(needsExperience);
+    const short = started || at !== today() || (ask && !S.settings.experience) ? [] : [35, 20].map(m => [m, E.minutes(playable(shortRun(s, m)))]).filter(([, n], i, all) => n < minsOf(s.workouts, s.scale) - 4 && n !== all[i - 1]?.[1]);
     const label = started ? 'Continue session' : at === today() ? 'Start session' : at < today() ? 'Do it now' : 'Start it early';
     return `<section class="card t-daycard"><p class="t-when">${whenText(at)}${s.scale < 1 ? ', easy week' : ''}</p>
       <div class="t-title"><h2>${esc(sessionName(s))}</h2><span>${minsOf(started && !done ? s.workouts.filter(x => !s.done.includes(x)) : s.workouts, s.scale)} min${started && !done ? ' left' : ''}</span></div>
@@ -150,7 +162,7 @@
         return `<li><a href="${link(`workout/${encodeURIComponent(x)}/${s.id}`)}"><i class="${ok ? 'done' : ''}">${ok ? '✓' : i + 1}</i><span>${esc(w.name)}</span><small>${ok ? 'Done' : E.minutes(E.scaled(w, s.scale)) + ' min'}</small></a></li>`; }).join('')}</ol>
       ${done ? '<p class="t-ok">Session done.</p>' : s.skipped ? `<p class="t-meta">Skipped.</p>${btn('skip-session', 'Put it back', 'secondary', `data-id="${s.id}"`)}`
         : `${ask ? experienceCard() : ''}${ask && !S.settings.experience ? '' : btn('start-session', label, at === today() || started ? '' : 'secondary', `data-id="${s.id}"`)}
-          <details class="t-more"><summary>Move or skip</summary><label class="t-field">Move to<input type="date" data-in="move-session" data-id="${s.id}" value="${s.date}"></label>${btn('skip-session', 'Skip this session', 'secondary', `data-id="${s.id}"`)}</details>`}
+          <details class="t-more"><summary>Move, skip or shorten</summary>${short.length ? `<p class="t-lab">Short on time?</p><div class="t-chips">${short.map(([m, n]) => `<button type="button" data-act="start-short" data-id="${s.id}" data-v="${m}">Do it in ${n} min</button>`).join('')}</div>` : ''}<label class="t-field">Move to<input type="date" data-in="move-session" data-id="${s.id}" value="${s.date}"></label>${btn('skip-session', 'Skip this session', 'secondary', `data-id="${s.id}"`)}</details>`}
       ${missedLine}</section>`;
   }
 
@@ -202,15 +214,15 @@
     if (!w0) return back('', 'Train') + '<p>That workout no longer exists.</p>';
     const s = sessionId && S.active && session(sessionId), scale = s ? s.scale : 1;
     if (!draft || draft.for !== location.hash) draft = { for: location.hash, edit: null, changed: false, blocks: structuredClone(E.scaled(tuned(id), scale).blocks) };
-    const w = { ...w0, blocks: draft.blocks }, n = w.blocks.length, sug = suggested(w0), ask = needsExperience(w0);
+    const w = { ...w0, blocks: draft.blocks }, n = w.blocks.length, sug = suggested(w0), ask = needsExperience(w0), tips = w.blocks.map(b => b.load ? loadAdvice(id, b.name) : null);
     return (s ? back('session/' + s.id, whenText(s.date)) : w0.custom ? back('goal/mine', 'My workouts') : back('goal/' + w.cat, D.categories[w.cat])) + `
       <h2>${esc(w.name)}</h2>
       <p class="t-meta">${esc([`${E.minutes(w)} min`, w.effort && effortWord(w.effort).toLowerCase(), w.place].filter(Boolean).join(', '))}${scale < 1 ? '. Cut down for your easy week' : ''}</p>
       <p>${esc(w0.custom ? '' : w.summary)}</p>${ask ? experienceCard() : ''}
       <h3>What you do</h3>
-      <section class="card t-phase">${w.blocks.map((b, i) => `<div><div class="t-pick"><span><b>${esc(b.name)}</b><small>${esc(inWords(b))}</small></span><button type="button" class="t-text" data-act="edit-block" data-v="${i}" aria-expanded="${draft.edit === i}" aria-label="${draft.edit === i ? 'Close' : 'Change'} ${esc(b.name)}">${draft.edit === i ? 'Close' : 'Change'}</button></div>${draft.edit === i ? steppers(b, i, keysOf(b, i, n)) : ''}</div>`).join('')}
+      <section class="card t-phase">${w.blocks.map((b, i) => `<div><div class="t-pick"><span><b>${esc(b.name)}</b><small>${esc(inWords(b))}</small>${tips[i] ? `<small class="t-tip">${esc(tips[i].text)} <b>${tips[i].next === tips[i].last.kg ? 'Same again today' : `Try ${loadText(tips[i].next)}`}.</b></small>` : ''}</span><button type="button" class="t-text" data-act="edit-block" data-v="${i}" aria-expanded="${draft.edit === i}" aria-label="${draft.edit === i ? 'Close' : 'Change'} ${esc(b.name)}">${draft.edit === i ? 'Close' : 'Change'}</button></div>${draft.edit === i ? steppers(b, i, keysOf(b, i, n)) : ''}</div>`).join('')}
       ${draft.changed && scale === 1 ? btn('save-override', 'Keep these numbers for next time', 'secondary', `data-id="${esc(id)}"`) : ''}${S.overrides[id] ? btn('reset-override', 'Back to the original numbers', 'quiet', `data-id="${esc(id)}"`) : ''}</section>
-      ${sug !== null ? `<p class="t-meta">From your last max hang test, start around <b>${loadText(sug)}</b>.</p>` : w.suggest ? `<p class="t-meta">Not sure how much weight? The <a href="${link('test/max-hang')}">max hang test</a> works it out.</p>` : ''}
+      ${tips.some(Boolean) ? '' : sug !== null ? `<p class="t-meta">From your last max hang test, start around <b>${loadText(sug)}</b>.</p>` : w.suggest ? `<p class="t-meta">Not sure how much weight? The <a href="${link('test/max-hang')}">max hang test</a> works it out.</p>` : ''}
       ${w.how ? `<h3>How to do it well</h3><ul>${w.how.map(h => `<li>${esc(h)}</li>`).join('')}</ul>` : ''}
       ${w.caution ? `<p class="t-caution">${esc(w.caution)}</p>` : ''}
       ${w.why ? `<h3>Why it helps</h3><p>${esc(w.why)}</p>` : ''}
@@ -346,6 +358,7 @@
     S.log.forEach(l => (l.climbs || []).forEach(c => { if (c.sent && V.includes(c.g)) sent[c.g] = (sent[c.g] || 0) + 1; }));
     const gl = Object.entries(sent).sort((a, b) => V.indexOf(b[0]) - V.indexOf(a[0])), gm = Math.max(1, ...gl.map(c => c[1]));
     const bars = (list, m, name, val) => `<div class="t-bars">${list.map(([k, v]) => `<div><span>${esc(name(k))}</span><i><b style="width:${Math.max(2, v / m * 100)}%"></b></i><span>${val(v)}</span></div>`).join('')}</div>`;
+    const bests = Object.values(E.bestLoads(S.log)).filter(b => b.kg > 0 && workoutById(b.id)).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 5);
     const recent = [...S.log].sort((a, b) => a.date === b.date ? (b.ts || 0) - (a.ts || 0) : a.date < b.date ? 1 : -1);
     return `${E.rampedUp(S.log, t) ? '<section class="card t-note"><b>Big jump this week</b><small>The last 7 days are well above your usual load. An easier few days will help it sink in.</small></section>' : ''}
       <section class="card"><p class="t-lab">Training time, last 8 weeks</p>
@@ -353,6 +366,7 @@
         <div class="t-chart">${W.map((w, i) => `<button type="button" data-act="week" data-v="${i}" aria-pressed="${sel === w}" aria-label="${short(w.start)} to ${short(w.end)}: ${w.minutes} minutes, ${plural(w.sessions, 'session')}" title="${short(w.start)} to ${short(w.end)}: ${w.minutes} min"><i style="height:${w.minutes ? Math.max(3, w.minutes / max * 100) : 0}%"></i></button>`).join('')}</div>
         <div class="t-axis"><span>${short(W[0].start)}</span><span>Today</span></div></section>
       ${cl.length ? `<section class="card"><p class="t-lab">Where it went, last 4 weeks</p>${bars(cl, cm, k => D.categories[k] || k, v => `${v} min`)}</section>` : ''}
+      ${bests.length ? `<h3>Your best weights</h3><div class="t-links">${bests.map(b => row(link('workout/' + encodeURIComponent(b.id)), (workoutById(b.id) || b).name, `${niceDate(b.date)}${workoutById(b.id)?.blocks.length > 1 ? ', ' + b.name.toLowerCase() : ''}`, loadText(b.kg))).join('')}</div>` : ''}
       ${gl.length ? `<section class="card"><p class="t-lab">Boulders sent, by grade</p>${bars(gl, gm, k => k, v => v)}</section>` : ''}
       ${testsHtml()}
       <h3>Sessions</h3><div class="t-links">${recent.slice(0, allLogs ? 500 : 8).map(l => row(link('entry/' + encodeURIComponent(l.id)), l.name, `${niceDate(l.date)}, ${effortWord(l.effort).toLowerCase()}${(l.climbs || []).length ? `, ${plural(l.climbs.length, 'climb')}` : ''}`, `${l.minutes} min`)).join('')}</div>
@@ -455,8 +469,13 @@
       return false;
     },
     'start-session': d => {   // one Start runs everything that is left of the day
-      const s = session(d.id), ws = s.workouts.filter(x => !s.done.includes(x) && workoutById(x)).map(x => structuredClone(E.scaled(tuned(x), s.scale)));
+      const s = session(d.id), ws = sessionRun(s);
       startPlayer(playable(ws, sessionName({ workouts: ws.map(w => w.id) })), { sessionId: s.id, sessionDate: s.date });
+      return false;
+    },
+    'start-short': d => {
+      const s = session(d.id);
+      startPlayer(playable(shortRun(s, +d.v), sessionName(s)), { sessionId: s.id, sessionDate: s.date, short: true });
       return false;
     },
     'start-timer': () => { const p = D.timerPresets[draft.preset]; startPlayer(playable([{ id: 'timer', name: p.name, cat: draft.preset < 2 ? 'fingers' : 'conditioning', effort: 5, blocks: structuredClone(draft.blocks) }]), {}); return false; },
@@ -627,7 +646,7 @@
       if (ev.type === 'complete') {
         const s = ev.step, b = P.workout.blocks[s.block];
         if (s.type === 'manual' ? !s.unit || s.unit === 'reps' : s.load && (s.rep === s.reps || s.side)) {
-          const l = { name: s.name, block: s.block, set: s.set };
+          const l = { name: s.name, block: s.block, set: s.set, of: s.sets, w: P.workout.parts[b.part].id };
           if (s.side) l.side = s.side;
           if (s.type === 'manual') l.reps = P.reps ?? s.count;
           if (b.load) l.kg = P.kg[s.block];
@@ -676,7 +695,7 @@
     const where = at ? [at.sets > 1 && `Set ${at.set} of ${at.sets}`, at.side || (at.reps > 1 && `rep ${at.rep} of ${at.reps}`)].filter(Boolean).join(', ') : '';
     const word = r.paused && !P.ending ? 'Paused' : { prep: 'Get ready', rest: 'Rest', work: 'Go', manual: 'Go' }[s.type];
     P.el.dataset.phase = r.paused ? 'paused' : s.type;
-    const stepper = (act, label, out) => `<div class="t-step"><span>${label}</span><button type="button" data-act="${act}" data-d="-1" aria-label="Less: ${label}">−</button><output>${out}</output><button type="button" data-act="${act}" data-d="1" aria-label="More: ${label}">+</button></div>`;
+    const stepper = (act, label, out, hint) => `<div class="t-step"><span>${label}${hint ? `<small>${esc(hint)}</small>` : ''}</span><button type="button" data-act="${act}" data-d="-1" aria-label="Less: ${label}">−</button><output>${out}</output><button type="button" data-act="${act}" data-d="1" aria-label="More: ${label}">+</button></div>`;
     const focused = document.activeElement && P.el.contains(document.activeElement) ? document.activeElement.dataset : null;
     const target = s.type === 'manual' && s.count > 1;
     /* The readout is drawn twice: light on the dark wall, and dark on the colour. The colour copy is
@@ -691,7 +710,7 @@
     P.el.innerHTML = `<div class="t-pic">${face(false)}<div class="t-ink">${facets(P.ridge)}${face(true)}</div>${parts.length > 1 && !P.ending ? `<button type="button" class="t-part" data-act="menu" aria-expanded="${P.menu}">${esc(parts[block.part].name)}<small>${block.part + 1} of ${parts.length}</small></button>` : `<p class="t-part">${esc(parts[block.part].name)}</p>`}<button type="button" class="t-end" data-act="end" ${P.ending ? 'hidden' : ''}>End</button></div>
       <div class="t-dock">${P.ending ? `<h2>End this workout?</h2>${btn('keep', 'Keep going')}${P.worked || P.loads.length || P.climbs.length ? btn('end-save', 'End and save what I did', 'secondary') : ''}${btn('end-drop', 'End without saving', 'secondary')}` : P.menu ? `<h2>Go to</h2>${parts.map((x, i) => btn('jump', esc(x.name), i === block.part ? '' : 'secondary', `data-v="${i}"`)).join('')}${btn('menu', 'Close', 'quiet')}` : `
         ${s.type === 'manual' && s.unit === 'reps' ? stepper('reps', 'Reps done', P.reps ?? s.count) : ''}
-        ${block.load ? stepper('kg', 'Weight', loadText(P.kg[b])) : ''}
+        ${block.load ? stepper('kg', 'Weight', loadText(P.kg[b]), (loadAdvice(parts[block.part].id, block.name) || {}).short) : ''}
         ${block.climbs && s.type !== 'prep' ? tally(P.climbs, P.grade, block.climbs) : ''}
         ${P.noLock && s.type === 'prep' ? '<p class="t-hint">This browser cannot keep the screen on. Set auto-lock to Never while you train: beeps stop when the phone locks.</p>' : ''}
         <div class="t-controls"><button type="button" data-act="prev" aria-label="Back">${ICON.prev}</button>
@@ -761,20 +780,29 @@
       grades: w.blocks.find(b => b.climbs)?.climbs, ...P.meta };
     const did = whole ? w.parts.map((_, i) => i) : P.did;
     e.parts = w.parts.map((x, i) => ({ id: x.id, cat: x.cat, minutes: Math.round((P.spent[i] || 0) / 60000) })).filter((_, i) => did.includes(i));
+    const best = newBest(S.log, e);
     S.log.push(e);
     w.blocks.forEach((b, i) => { const id = w.parts[b.part].id; if (b.load && id !== 'timer') (S.loads[id] = S.loads[id] || {})[b.src] = P.kg[i]; });
     const s = P.meta.sessionId && S.active && S.active.sessions.find(x => x.id === P.meta.sessionId && x.date === P.meta.sessionDate);
+    if (s && P.meta.short && whole) s.done = [...s.workouts];   // a shortened session still counts as the day's session
     if (s) e.parts.forEach(x => { if (!s.done.includes(x.id)) s.done.push(x.id); });
     S.run = null; save();
     const sent = P.climbs.filter(c => c.sent).length;
-    const facts = [[P.sets, P.sets === 1 ? 'set' : 'sets'], P.tension ? [clock(P.tension), P.tension < 60 ? 'seconds of work' : 'of work'] : null, sent ? [sent, 'sent'] : null].filter(Boolean);
+    const facts = [best, [P.sets, P.sets === 1 ? 'set' : 'sets'], P.tension ? [clock(P.tension), P.tension < 60 ? 'seconds of work' : 'of work'] : null, sent ? [sent, 'sent'] : null].filter(Boolean);
     clearInterval(P.timer); keepAwake(false); P.over = true; P.el.dataset.phase = 'done';
     P.el.innerHTML = `<div class="t-pic"><div class="t-ink">${facets(ridge(3))}<div class="t-face"><div class="t-name"><b>${esc(w.name)}</b></div>
-      <p class="t-word" role="status">${whole ? 'Done' : 'Saved'}</p><div class="t-digit-box"><p class="t-digits" data-n="${String(e.minutes).length}">${e.minutes}</p></div><h2>${e.minutes === 1 ? 'minute' : 'minutes'}</h2>
+      <p class="t-word" role="status">${best ? 'New best' : whole ? 'Done' : 'Saved'}</p><div class="t-digit-box"><p class="t-digits" data-n="${String(e.minutes).length}">${e.minutes}</p></div><h2>${e.minutes === 1 ? 'minute' : 'minutes'}</h2>
       <div class="t-facts">${facts.map(([n, l]) => `<span><b>${n}</b>${l}</span>`).join('')}</div></div></div></div>
       <div class="t-dock"><h2>How hard was it?</h2><div class="t-rate">${EFFORT.map(([v, l]) => btn('rate', l, 'secondary', `data-v="${v}"`)).join('')}</div>${btn('leave', 'Add notes', 'quiet')}</div>`;
     if (window.Wall) topOut(P.sets || 1);
     P.el.focus();
+  }
+  /* Beating an earlier weight or grade. The first time something is logged is not a best. */
+  function newBest(log, e) {
+    const was = E.bestLoads(log), now = Object.values(E.bestLoads([e])).find(x => was[x.id + '|' + x.name] && x.kg > was[x.id + '|' + x.name].kg);
+    if (now) return [loadText(now.kg), (workoutById(now.id) || now).name];
+    const top = ls => Math.max(-1, ...ls.flatMap(l => (l.climbs || []).filter(c => c.sent).map(c => V.indexOf(c.g))));
+    return top(log) >= 0 && top([e]) > top(log) ? [V[top([e])], 'first send'] : null;
   }
   /* With wall.js loaded, the finish screen is the 3D wall: one hold per set, lit from the ground up. */
   function topOut(sets) {

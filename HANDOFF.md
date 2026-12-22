@@ -201,3 +201,8 @@ Each entry records who, date, what changed, how to run, and what's next.
 - Finishing asks one question, how hard it was (Easy 3, Moderate 5, Hard 8, All out 10). "Add notes" opens the full entry. Log entries can now carry `parts` (minutes per workout) and `grades`; older entries still load.
 - Ending early saves the workouts that were started and offers "Continue session" for the rest.
 - Next: check on a real iPhone that beeps play over music and the screen stays on.
+
+## Claude, 2026-12-22 — Training: next weight, bests, short sessions
+- Weighted exercises show the last weight and what to try next, on the workout page and beside the weight in the timer. `Engine.nextLoad` goes up one step only after every set was done and it felt moderate or easier, repeats after a hard day, and drops a step after an all-out day or four weeks away. It never raises finger loads for climbers under two years, or in a week that is already a big jump. The timer still starts on the last weight, so nothing goes up without a tap.
+- Beating an earlier weight or boulder grade says "New best" on the finish screen, and Progress lists "Your best weights". New set entries carry `w` (workout id) and `of` (planned sets); older entries still count.
+- "Move, skip or shorten" offers one or two shorter versions of today's session. `Engine.shorten` drops the extras first, then trims sets, and keeps the warm-up and main workout. Finishing one marks the day done.
