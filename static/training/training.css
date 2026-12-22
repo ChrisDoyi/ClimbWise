@@ -41,8 +41,8 @@
 .t-preset.c0{--p:var(--rest)}.t-preset.c1{--p:var(--ready)}.t-preset.c2{--p:#f7eff8}.t-preset.c3{--p:var(--work)}
 .training .t-preset small{color:inherit}
 .t-preset-num{font:900 min(3rem,11.5vw)/1 var(--font-display,Archivo,system-ui);font-stretch:100%;letter-spacing:-.04em;margin-top:4px}.training .t-preset-num small{display:inline;font-size:1.3rem;font-weight:800;letter-spacing:0}
-.training .t-preset .t-rhythm{margin:auto -16px -16px;width:calc(100% + 32px);height:34px}.training .t-preset .on{fill:var(--night)}.training .t-preset .off{fill:var(--night);opacity:.35}
-.t-rhythm{display:block;width:100%;height:22px;margin-top:10px}.t-rhythm .on{fill:var(--work)}.t-rhythm .off,.t-rhythm .easy{fill:var(--rest)}
+.training .t-preset .t-rhythm{margin:auto -16px -16px;width:calc(100% + 32px);height:34px}.training .t-preset .on{fill:var(--night)}.training .t-preset .gap{fill:var(--night);opacity:.35}
+.t-rhythm{display:block;width:100%;height:22px;margin-top:10px}.t-rhythm .on{fill:var(--work)}.t-rhythm .gap,.t-rhythm .easy{fill:var(--rest)}
 .t-rhythm.big{height:84px;margin:16px 0 18px}
 .t-top-line{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .t-top-line b{font-size:1.15rem;font-weight:750;font-stretch:108%}
@@ -87,7 +87,7 @@
 
 /* Player. The colour fills the screen and drains with the time left; see enter() and level(). */
 body.t-lock{overflow:hidden}
-.training.t-player{--ink:#b9a8bf;position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;outline:none;color:#f7eff8;background:var(--night)}
+.training.t-player{--ink:#b9a8bf;--t:#f7eff8;--m:#b9a8bf;--c2:#33213e;--b:#402d4b;--a:#ff6d52;--oa:#260903;position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;outline:none;color:#f7eff8;background:var(--night)}
 .t-player[data-phase=prep],.t-player[data-phase=done]{--ink:var(--ready)}
 .t-player[data-phase=work],.t-player[data-phase=manual]{--ink:var(--work)}
 .t-player[data-phase=rest]{--ink:var(--rest)}

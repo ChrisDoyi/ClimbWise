@@ -88,7 +88,7 @@
       if (st.type === 'rest') off += `M${x.toFixed(1)} 40v-9h${len.toFixed(1)}v9z`; else on += `M${x.toFixed(1)} 40v-40h${Math.max(2, len).toFixed(1)}v40z`;
       x += len;
     }
-    return `<svg class="t-rhythm ${cls}" viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden="true"><path class="off" d="${off}"/><path class="on" d="${on}"/></svg>`;
+    return `<svg class="t-rhythm ${cls}" viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden="true"><path class="gap" d="${off}"/><path class="on" d="${on}"/></svg>`;
   }
   /* A plan as a skyline: one block per session, height is minutes, easy weeks in teal. */
   function skyline(p, cls = '') {
