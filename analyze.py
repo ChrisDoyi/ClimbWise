@@ -406,6 +406,22 @@ def _foot_cues(feet: list[Hold], stay: Hold, target: Hold, dx: float, span: floa
                 break
     if span > 0.85:
         hints.append("near your full span: turn your shoulders so they point at the hold")
+    below = [f for f in feet if f.y > stay.y]
+    if stay.kind.startswith("sloper") and below:
+        # Feet too high push you off slopers; flag or smear low and let gravity load the hand.
+        leg_px = 0.47 * wingspan_cm * px_per_cm
+        high = min(below, key=lambda f: f.y)
+        if high.y - stay.y < 0.4 * leg_px:
+            hints.append(f"foothold {high.id} sits high under a sloper and will push you off it: "
+                         "flag or smear lower and let your weight hang on the hand")
+    px_pull = stay.pull[0]
+    if abs(px_pull) > 0.5 and below:
+        # Opposition: the foot pushes against the hand's sideways pull.
+        side = [f for f in below if (f.x - stay.x) * px_pull < 0]
+        if side and push not in {f.id for f in side}:
+            f = min(side, key=lambda f: abs(f.y - stay.y))
+            hints.append(f"your {'right' if px_pull > 0 else 'left'}-pulling hold wants opposition: "
+                         f"push your foot on foothold {f.id} against it")
     return push, hints
 
 
@@ -473,7 +489,8 @@ def _move_advice(move_hand: str, stay: Hold, target: Hold, dx: float, dy: float,
         balance = "hips first: both feet on, sink your hips low, then drive through the legs and catch the hold at the top of the motion"
     elif span > 0.55:
         technique = "high step" if style != "roof" else "toe hook"
-        balance = (f"hips first: bring a foot up high (your {M} foot under the {M} hand works well), "
+        balance = (f"hips first: start on straight arms with bent legs, bring a foot up only as high as you need "
+                   f"(your {M} foot under the {M} hand works well), "
                    "pull with your arms first, then stand up on the foot (doing both at once pushes you off "
                    "the wall)" if style != "roof" else
                    "hook a toe or heel to keep your feet from cutting, then pull in")
@@ -519,6 +536,8 @@ def build_moves(holds: list[Hold], px_per_cm: float, wingspan_cm: float,
                                                  px_per_cm=px_per_cm)
         feet = [h for h in holds if h.role == "foot"]
         push, foot_hints = _foot_cues(feet, stay, target, dx, span, style, px_per_cm, wingspan_cm)
+        if not moves:   # establishing is the first move
+            foot_hints = ["before pulling on, set your ground foot under the start holds so you don't swing in"] + foot_hints
         extra = extra + foot_hints
         if not matching:
             balance = f"shift your weight onto your {_other(hand)} hand. " + balance[0].upper() + balance[1:]

@@ -284,3 +284,43 @@ def test_move_status_skipped_vs_came_off():
     v = verdict(climb(top=False))
     status = [m["status"] for m in v["per_move"]]
     assert status == ["done", "done", "came off"]
+
+
+def slow_climb(bent):
+    return timeline([(1.5, body(H[1], H[1], H[5], H[6], bent)), (6.0, body(H[2], H[1], H[5], H[6], bent)),
+                     (6.0, body(H[2], H[3], H[7], H[6], bent)), (1.5, body(H[4], H[3], H[7], H[6], bent)),
+                     (1.0, body(H[4], H[4], H[7], H[6], bent))])
+
+
+def test_long_bent_arm_pauses_are_stalls_and_flag_pace():
+    v = verdict(slow_climb(bent=True))
+    m3 = v["per_move"][2]
+    assert m3["stall_s"] > 4 and m3["slow"]
+    assert any(f["key"] == "flow" for f in v["all_findings"])
+    assert "Two-second" in next(f for f in v["all_findings"] if f["key"] == "flow")["drill"]
+
+
+def test_long_straight_arm_pauses_are_rests_not_slow():
+    v = verdict(slow_climb(bent=False))
+    m3 = v["per_move"][2]
+    assert m3["rest_s"] > 4 and not m3["slow"]
+    assert all(f["key"] != "flow" for f in v["all_findings"])
+
+
+def test_says_when_it_cannot_see_the_feet():
+    frames = climb(fidget=True)
+    for f in frames:
+        f.kp = f.kp.copy()
+        f.kp[[27, 28, 29, 30, 31, 32], 2] = 0.0   # feet out of frame
+    v = verdict(frames)
+    assert v["unseen"]["left foot"] == 1.0 and "left foot" in v["visibility_note"]
+    assert all("left foot" in m["unseen"] for m in v["per_move"] if m["reached"])
+
+
+def test_contact_survives_small_jitter_past_the_margin():
+    holds = route()
+    x, y = H[1]
+    near = body((x + 12 + 6 * PPC + 3, y), H[1], H[5], H[6])   # just outside the 6 cm margin
+    frames = timeline([(0.6, body(H[1], H[1], H[5], H[6])), (0.3, near), (0.6, body(H[1], H[1], H[5], H[6]))])
+    left = [c for c in find_contacts(frames, holds, PPC) if c.limb == "left_hand"]
+    assert len(left) == 1 and left[0].t1 - left[0].t0 >= 1.3

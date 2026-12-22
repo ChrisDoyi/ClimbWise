@@ -33,11 +33,13 @@ from analyze import Hold, Move, analyze, order_hand_holds, reanalyze, wall_style
 L_SHOULDER, R_SHOULDER, L_ELBOW, R_ELBOW, L_WRIST, R_WRIST = 11, 12, 13, 14, 15, 16
 L_PINKY, R_PINKY, L_INDEX, R_INDEX, L_HIP, R_HIP = 17, 18, 19, 20, 23, 24
 L_ANKLE, R_ANKLE, L_HEEL, R_HEEL, L_TOE, R_TOE = 27, 28, 29, 30, 31, 32
+# Contact points, best first: fingertips (index + pinky) then wrist; toe then heel.
+# Fingertips and toes touch the hold; the wrist and ankle sit 10-20 cm away (research, Dec 21).
 LIMBS = {
-    "left_hand": (L_WRIST, L_PINKY, L_INDEX),
-    "right_hand": (R_WRIST, R_PINKY, R_INDEX),
-    "left_foot": (L_TOE, L_HEEL),
-    "right_foot": (R_TOE, R_HEEL),
+    "left_hand": ((L_INDEX, L_PINKY), (L_WRIST,)),
+    "right_hand": ((R_INDEX, R_PINKY), (R_WRIST,)),
+    "left_foot": ((L_TOE,), (L_HEEL,)),
+    "right_foot": ((R_TOE,), (R_HEEL,)),
 }
 SKELETON = [(11, 12), (11, 13), (13, 15), (12, 14), (14, 16), (11, 23), (12, 24), (23, 24),
             (23, 25), (25, 27), (24, 26), (26, 28), (27, 31), (28, 32)]
@@ -46,6 +48,8 @@ MIN_CONTACT_S = 0.5      # dwell time that counts as using a hold
 GAP_S = 0.35             # short pose dropouts inside one contact are bridged
 CONTACT_MARGIN_CM = 6.0  # keypoints sit on the wrist/toe, a little off the hold itself
 MIN_VIS = 0.5
+KEEP_MARGIN = 1.6        # hysteresis: a contact starts within the margin, ends past 1.6x it
+UNSEEN_FRAC = 0.2        # a limb unseen in more than this share of a move's frames is "not seen"
 
 POSE_MODEL_URL = ("https://storage.googleapis.com/mediapipe-models/pose_landmarker/"
                   "pose_landmarker_full/float16/latest/pose_landmarker_full.task")
@@ -99,6 +103,8 @@ DRILLS = {
               "before grabbing it. Slow, controlled reaches build static strength.",
     "weight shift": "Hips side to side: on an easy slab or vertical wall, before each move shift your hips fully "
                     "over the foot you will stand on, then move. Exaggerate it.",
+    "flow": "Two-second moves: on a route two grades below your max, count \"one, two\" for every move and grab "
+            "the next hold by two. Rest only on straight arms with your hips in. Three routes, then try your project.",
     "toe hook": "Toe-hook hangs: on a steep wall, set a toe hook beside your hands and practise pulling with the "
                 "top of your foot while you move one hand.",
 }
@@ -265,10 +271,16 @@ def run_pose(frames: list[np.ndarray], times: list[float],
 
 # ------------------------------------------------------------ contacts
 def limb_point(kp: np.ndarray, limb: str) -> tuple[float, float] | None:
-    idx = [i for i in LIMBS[limb] if kp[i, 2] >= MIN_VIS]
-    if not idx:
-        return None
-    return float(kp[idx, 0].mean()), float(kp[idx, 1].mean())
+    for group in LIMBS[limb]:
+        idx = [i for i in group if kp[i, 2] >= MIN_VIS]
+        if idx:
+            return float(kp[idx, 0].mean()), float(kp[idx, 1].mean())
+    return None
+
+
+def _near_hold(pt, hold: Hold, margin_px: float) -> bool:
+    poly = np.asarray(hold.contour, np.float32).reshape(-1, 1, 2)
+    return cv2.pointPolygonTest(poly, pt, True) >= -margin_px
 
 
 def _hold_at(pt, holds: list[Hold], margin_px: float) -> int | None:
@@ -284,6 +296,7 @@ def _hold_at(pt, holds: list[Hold], margin_px: float) -> int | None:
 def find_contacts(frames: list[Frame], holds: list[Hold], px_per_cm: float) -> list[Contact]:
     """Runs of frames where a limb stays on one hold for >= MIN_CONTACT_S."""
     margin = CONTACT_MARGIN_CM * px_per_cm
+    by_id = {h.id: h for h in holds}
     contacts = []
     for limb in LIMBS:
         run: list = []   # [hold, t0, t_last]
@@ -293,7 +306,10 @@ def find_contacts(frames: list[Frame], holds: list[Hold], px_per_cm: float) -> l
                 contacts.append(Contact(limb, run[0], round(run[1], 2), round(run[2], 2)))
         for f in frames:
             pt = limb_point(f.kp, limb)
-            hold = _hold_at(pt, holds, margin) if pt else None
+            if pt and run and _near_hold(pt, by_id[run[0]], KEEP_MARGIN * margin):
+                hold = run[0]   # still on it: a little jitter doesn't end the contact
+            else:
+                hold = _hold_at(pt, holds, margin) if pt else None
             if hold is not None and run and hold == run[0] and f.t - run[2] <= GAP_S:
                 run[2] = f.t
                 continue
@@ -434,14 +450,35 @@ def judge(frames: list[Frame], contacts: list[Contact], holds: list[Hold], moves
     hips = hips_outside_feet(static_frames(frames, contacts, need_feet=2))
     hips_off = float(np.mean([d > 0.35 for d in hips])) if len(hips) >= 5 else None
 
+    pm = per_move(frames, contacts, holds)
+    # Say when it can't see, instead of guessing (research, Dec 21).
+    unseen = {limb.replace("_", " "): round(sum(limb_point(f.kp, limb) is None for f in frames) / max(1, len(frames)), 2)
+              for limb in LIMBS}
+    hidden = [f"{name} ({frac:.0%} of frames)" for name, frac in unseen.items() if frac > UNSEEN_FRAC]
+    feet_hidden = max(unseen["left foot"], unseen["right foot"])
+    feet_note = " Your feet were hard to see, so this count may be off." if feet_hidden > UNSEEN_FRAC else ""
+    feet_trust = 0.3 if feet_hidden > 0.5 else 1.0
+
     findings: list[Finding] = []
+    reached_moves = [m for m in pm if m["reached"] and m["active_s"] is not None]
+    slow = [m for m in reached_moves if m["slow"]]
+    if slow and (len(slow) >= 2 or len(slow) == len(reached_moves)):
+        worst = max(slow, key=lambda m: m["active_s"])
+        avg = sum(m["active_s"] for m in reached_moves) / len(reached_moves)
+        findings.append(Finding(
+            "flow", "Keep moving",
+            f"Move {worst['move']} took {worst['active_s']:.1f} s and your moves averaged {avg:.1f} s "
+            f"({len(slow)} over {SLOW_MOVE_S:.0f} s). Aim for about 2 s a move: hanging around burns grip. "
+            "Pauses on straight arms with your hips in count as rests, not stalls.",
+            DRILLS["flow"], min(1.0, 0.25 + len(slow) / max(1, len(reached_moves))) * 0.8,
+            round(worst["t"] - worst["seconds"], 1) if worst["t"] is not None else None))
     if readjust:
         rate = readjust / hand_moves
         findings.append(Finding(
             "quiet_feet", "Quiet feet",
             f"You re-placed a foot {readjust} time{'s' if readjust > 1 else ''} in {len(used)} hand holds. "
-            "Look at each foothold until your toe is on it, then leave it there.",
-            DRILLS["quiet_feet"], min(1.0, rate / 1.2),
+            "Look at each foothold until your toe is on it, then leave it there." + feet_note,
+            DRILLS["quiet_feet"], min(1.0, rate / 1.2) * feet_trust,
             _readjust_time(contacts)))
     if elbow_med is not None and style in ("vertical", "overhang", "roof") and elbow_med < 145:
         sev = min(1.0, (145 - elbow_med) / 40) * (1.0 if style != "vertical" else 0.7)
@@ -455,7 +492,7 @@ def judge(frames: list[Frame], contacts: list[Contact], holds: list[Hold], moves
             "hips_over_feet", "Hips over your feet",
             f"With both feet on, your hips were outside your feet {hips_off:.0%} of the time. "
             "On a vertical wall that puts your weight on your arms; shift your hips over the foot you stand on.",
-            DRILLS["hips_over_feet"], min(1.0, hips_off * 1.2)))
+            DRILLS["hips_over_feet"], min(1.0, hips_off * 1.2) * feet_trust))
     if not topped and hands and best + 1 < len(hands):
         nxt = hands[best + 1]
         mv = next((m for m in moves if m.to == nxt.id), None)
@@ -484,7 +521,10 @@ def judge(frames: list[Frame], contacts: list[Contact], holds: list[Hold], moves
         "key_mistake": asdict(key) if key else None,
         "went_well": good,
         "all_findings": [asdict(f) for f in sorted(findings, key=lambda f: -f.severity)],
-        "per_move": per_move(frames, contacts, holds),
+        "per_move": pm,
+        "unseen": unseen,
+        "visibility_note": ("Couldn't see your " + ", ".join(hidden) + ". Film from further back with your "
+                            "whole body in view." if hidden else None),
     }
 
 
@@ -497,6 +537,59 @@ def _replacements(contacts: list[Contact], t0: float, t1: float) -> int:
     return n
 
 
+SLOW_MOVE_S = 4.0     # coaches aim for ~2 s per move in the gym; flag moves over 4 s (rests excluded)
+STILL_SPEED = 0.15    # hip speed below this many body heights per second = paused
+
+
+def unseen_limbs(window: list[Frame]) -> list[str]:
+    """Limbs the pose model couldn't see in more than UNSEEN_FRAC of these frames."""
+    if not window:
+        return []
+    out = []
+    for limb in LIMBS:
+        missing = sum(limb_point(f.kp, limb) is None for f in window) / len(window)
+        if missing > UNSEEN_FRAC:
+            out.append(limb.replace("_", " "))
+    return out
+
+
+def body_height(frames: list[Frame]) -> float:
+    """Shoulders-to-ankles length x 1.25 (px), median over frames: a scale for speeds."""
+    vals = []
+    for f in frames:
+        kp = f.kp
+        if min(kp[[L_SHOULDER, R_SHOULDER, L_ANKLE, R_ANKLE], 2]) >= MIN_VIS:
+            sh = (kp[L_SHOULDER, :2] + kp[R_SHOULDER, :2]) / 2
+            an = (kp[L_ANKLE, :2] + kp[R_ANKLE, :2]) / 2
+            vals.append(float(np.hypot(*(sh - an))) * 1.25)
+    return float(np.median(vals)) if vals else 0.0
+
+
+def pauses(window: list[Frame], contacts: list[Contact], body: float) -> tuple[float, float]:
+    """Seconds paused in a move, split into rests (still, both hands on, straight arms)
+    and stalls (still but not resting: bent arms, re-gripping, fiddling with feet)."""
+    rest = stall = 0.0
+    if body <= 0:
+        return rest, stall
+    for a, b in zip(window, window[1:]):
+        if min(a.kp[[L_HIP, R_HIP], 2].min(), b.kp[[L_HIP, R_HIP], 2].min()) < MIN_VIS:
+            continue
+        dt = b.t - a.t
+        if not 0 < dt <= 0.5:
+            continue
+        hip_a = (a.kp[L_HIP, :2] + a.kp[R_HIP, :2]) / 2
+        hip_b = (b.kp[L_HIP, :2] + b.kp[R_HIP, :2]) / 2
+        if np.hypot(*(hip_b - hip_a)) / dt / body >= STILL_SPEED:
+            continue
+        both = _on(contacts, "left_hand", b.t) is not None and _on(contacts, "right_hand", b.t) is not None
+        elbows = elbow_angles([b])
+        if both and elbows and elbows[0] >= 150:
+            rest += dt
+        else:
+            stall += dt
+    return round(rest, 1), round(stall, 1)
+
+
 def per_move(frames: list[Frame], contacts: list[Contact], holds: list[Hold]) -> list[dict]:
     """Measured facts for each move (= reaching the next hand hold in route order).
 
@@ -505,6 +598,7 @@ def per_move(frames: list[Frame], contacts: list[Contact], holds: list[Hold]) ->
     """
     hands = order_hand_holds(holds)
     starts = [h for h in hands if h.role == "start"] or hands[:1]
+    body = body_height(frames)
     first_touch: dict[int, float] = {}
     for c in sorted((c for c in contacts if c.limb.endswith("hand")), key=lambda c: c.t0):
         first_touch.setdefault(c.hold, c.t0)
@@ -515,9 +609,14 @@ def per_move(frames: list[Frame], contacts: list[Contact], holds: list[Hold]) ->
         t = first_touch.get(h.id)
         row = {"move": k, "hold": h.id, "reached": t is not None, "t": t, "seconds": None,
                "foot_replacements": None, "foot_placements": None, "hips_outside_frac": None,
-               "elbow_deg": None}
+               "elbow_deg": None, "rest_s": None, "stall_s": None, "active_s": None, "slow": False,
+               "unseen": []}
         if t is not None and t >= t_prev:
             window = [f for f in frames if t_prev < f.t <= t]
+            rest, stall = pauses(window, contacts, body)
+            row.update(rest_s=rest, stall_s=stall, unseen=unseen_limbs(window),
+                       active_s=round(max(0.0, t - t_prev - rest), 1),
+                       slow=t - t_prev - rest > SLOW_MOVE_S)
             hips = hips_outside_feet(static_frames(window, contacts, need_feet=2))
             elbows = elbow_angles(static_frames(window, contacts, need_feet=1))
             row.update(

@@ -454,3 +454,19 @@ def test_small_edges_stay_crimps_small_round_specks_become_feet():
     holds = big + [crimp, speck]
     infer_footholds(holds, px_per_cm=4.0)
     assert crimp.role == "hand" and speck.role == "foot"
+
+
+def test_new_cue_rules_sloper_high_foot_opposition_and_establishing():
+    from analyze import build_moves
+    start = _h(1, 300, 900, 20, role="start")
+    sloper = _h(2, 250, 700, 30)
+    sloper.kind = "sloper / volume"
+    side = _h(3, 330, 520, 15)
+    side.pull = (1.0, 0.0)               # pulls right
+    top = _h(4, 300, 300, 20, role="finish")
+    feet = [_h(5, 360, 760, 5, role="foot"), _h(6, 200, 620, 5, role="foot")]
+    moves = build_moves([start, sloper, side, top] + feet, px_per_cm=2.0, wingspan_cm=175, wall_angle=0)
+    text = " | ".join(m.hint for m in moves)
+    assert "before pulling on" in moves[0].hint
+    assert "sits high under a sloper" in text
+    assert "opposition" in text

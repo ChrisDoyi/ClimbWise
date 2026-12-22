@@ -391,14 +391,17 @@ $('vgo').onclick=async()=>{
     const climbing=v.per_move.reduce((sum,m)=>sum+(m.seconds||0),0);
     $('vstats').innerHTML=[[climbing.toFixed(1)+' s','climbing'],[v.foot_readjustments,'foot re-placements'],
       [v.median_elbow_deg!=null?v.median_elbow_deg+'°':'–','elbow angle when set (180° is straight)']].map(([n,l])=>`<div><b>${n}</b>${l}</div>`).join('');
-    $('vnote').textContent=`You were visible in ${d.frames_with_pose} of ${d.frames} frames.`+(d.camera_moved?' The camera moved, so the frames were lined up.':'');
+    $('vnote').textContent=`You were visible in ${d.frames_with_pose} of ${d.frames} frames.`+(d.camera_moved?' The camera moved, so the frames were lined up.':'')+(v.visibility_note?' '+v.visibility_note:'');
     $('vresult').src=d.annotated;
     $('vseq').innerHTML=v.hand_sequence.map(u=>`<li class="split"><span><b>Hold ${u.hold}</b>, ${esc(u.hand)} hand`+
       `${v.beta_hand_swaps.includes(u.hold)?'<br><span class="muted">The suggested beta uses the other hand</span>':''}</span><span class="muted">${u.t.toFixed(1)} s</span></li>`).join('');
     $('vmoves').innerHTML=v.per_move.map(m=>{
       const time=m.reached?(m.seconds!=null?m.seconds.toFixed(1)+' s':'Done'):m.status==='came off'?'<span class="bad">Came off</span>':esc(m.status);
-      const notes=[m.foot_replacements?`${m.foot_replacements} foot re-placement${m.foot_replacements>1?'s':''}`:'',
-        m.hips_outside_frac>0?`hips outside your feet ${Math.round(m.hips_outside_frac*100)}% of the time`:''].filter(Boolean).join(', ');
+      const notes=[m.slow?`slow: ${m.active_s.toFixed(1)} s of moving (aim for about 2 s)`:'',
+        m.rest_s>=1?`${m.rest_s.toFixed(1)} s resting on straight arms`:'',
+        m.foot_replacements?`${m.foot_replacements} foot re-placement${m.foot_replacements>1?'s':''}`:'',
+        m.hips_outside_frac>0?`hips outside your feet ${Math.round(m.hips_outside_frac*100)}% of the time`:'',
+        (m.unseen||[]).length?`couldn't see your ${m.unseen.join(' or ')} here`:''].filter(Boolean).join(', ');
       return `<li><div class="split"><b>Move ${m.move}, to hold ${m.hold}</b><b>${time}</b></div>${notes?`<p class="muted">${notes[0].toUpperCase()+notes.slice(1)}</p>`:''}</li>`;}).join('');
     showCompare(v,d.annotated);
     $('vout').hidden=false; reveal($('vout'));
@@ -407,7 +410,7 @@ $('vgo').onclick=async()=>{
 };
 let playerUrl=null;
 // Key mistake (attempt.py) -> workout that trains it (training/data.js)
-const DRILL_WORKOUT={quiet_feet:'quiet-feet',straight_arms:'straight-arms',hips_over_feet:'straight-arms'};
+const DRILL_WORKOUT={quiet_feet:'quiet-feet',straight_arms:'straight-arms',hips_over_feet:'straight-arms',flow:'mileage'};
 $('vkey').onclick=e=>{
   const b=e.target.closest('[data-seek]'); if(!b) return;
   const player=$('vplayer');
@@ -524,13 +527,17 @@ async function showCompare(v,annotated){
   const problem=$('vproblem').value.trim()||'Unnamed problem';
   localStorage.setItem('lastProblem',$('vproblem').value.trim());
   const list=loadHistory();
-  const prev=[...list].reverse().find(a=>a.problem===problem);
+  // Compare with your own best try on this problem: topped first, then highest move, then fastest.
+  const score=a=>{const v=a.verdict||{}, pm=v.per_move||[];
+    return [v.topped?1:0, pm.filter(m=>m.reached).length, -pm.reduce((t,m)=>t+(m.seconds||0),0)];};
+  const better=(a,b)=>{const x=score(a),y=score(b); for(let i=0;i<3;i++) if(x[i]!==y[i]) return x[i]>y[i]; return false;};
+  const prev=list.filter(a=>a.problem===problem).reduce((best,a)=>!best||better(a,best)?a:best,null);
   const entry={id:Date.now(),when:new Date().toISOString(),problem,thumb:await thumbnail(annotated),verdict:v};
   list.push(entry); saveHistory(list); renderHistory();
   const btn=$('vcompare'); $('vcompare-out').hidden=true;
   $('vcompare-box').hidden=!prev;
   if(!prev) return;
-  btn.textContent='Compare with your last try, '+fmtWhen(prev.when);
+  btn.textContent='Compare with your best try, '+fmtWhen(prev.when);
   btn.onclick=()=>compareInto($('vcompare-out'),prev,entry);
 }
 const fmtWhen=w=>new Date(w).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
