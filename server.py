@@ -20,6 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 import attempt
+from collections import OrderedDict
 from analyze import MAX_PHOTO_SIDE, analyze, reanalyze, to_json
 
 app = FastAPI(title="Climb Analyzer")
@@ -118,17 +119,27 @@ def api_reanalyze(
 MAX_VIDEO_BYTES = 200 * 1024 * 1024
 
 
-def _save_video(video: UploadFile, folder: str) -> str:
+def _save_video(video: UploadFile, folder: str) -> tuple[str, str]:
+    """Save the upload; returns (path, sha256 of its bytes)."""
+    import hashlib
     import os
     path = os.path.join(folder, "clip" + (os.path.splitext(video.filename or "")[1][:5] or ".mp4"))
-    size = 0
+    size, digest = 0, hashlib.sha256()
     with open(path, "wb") as out:
         while chunk := video.file.read(1 << 20):
             size += len(chunk)
             if size > MAX_VIDEO_BYTES:
                 raise HTTPException(413, "Video is too big (max 200 MB). Trim it to the attempt.")
+            digest.update(chunk)
             out.write(chunk)
-    return path
+    return path, digest.hexdigest()
+
+
+# The phone uploads the same clip twice: once for the wall view to tap on, then with the taps.
+# Keep the alignment from the first call (times, homographies, wall image: a few MB, not the
+# frames) so the second call only has to run pose.
+_views: "OrderedDict[str, tuple]" = OrderedDict()
+VIEW_CACHE = 4
 
 
 @app.post("/api/attempt/frame")
@@ -137,7 +148,12 @@ def api_attempt_frame(video: UploadFile = File(...)):
     import tempfile
     with tempfile.TemporaryDirectory() as folder:
         try:
-            frame = attempt.reference_view(_save_video(video, folder))[3]
+            path, key = _save_video(video, folder)
+            _, times, homs, frame = attempt.reference_view(path)
+            _views[key] = (times, homs, frame)
+            _views.move_to_end(key)
+            while len(_views) > VIEW_CACHE:
+                _views.popitem(last=False)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
     ok, jpg = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 85])
@@ -159,9 +175,11 @@ def api_attempt(
     validate_wingspan(height_cm, ape_cm)
     with tempfile.TemporaryDirectory() as folder:
         try:
-            res = attempt.check_attempt(_save_video(video, folder), (tap_x, tap_y), wall_angle,
+            path, key = _save_video(video, folder)
+            res = attempt.check_attempt(path, (tap_x, tap_y), wall_angle,
                                         height_cm, ape_cm, route_height_m, pose_fn=attempt.run_pose,
-                                        marks=parse_marks(marks, 1, 1, scaled=False))
+                                        marks=parse_marks(marks, 1, 1, scaled=False),
+                                        view=_views.get(key))
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
         except RuntimeError as exc:
