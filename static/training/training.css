@@ -138,3 +138,5 @@ body.t-lock{overflow:hidden}
 .t-two{display:grid;grid-template-columns:1fr 1fr}.t-four{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.training .t-four button{padding:8px 2px;font-size:.92rem}
 @media(max-width:359px){.t-step{gap:4px}.t-step output{min-width:66px;font-size:.92rem}.t-step span{font-size:.95rem}}
 @media(max-width:480px){.t-pic .t-name{justify-items:end;padding-right:78px;font-size:.92rem}.t-topout .t-pic .t-name{justify-items:center;padding-right:0}}
+.t-tip{margin-top:4px;color:var(--t)!important}.t-tip b{display:inline!important;font-size:inherit}.t-dock .t-step small{display:block;color:#b9a8bf;font-size:.82rem;font-weight:400}
+@media(max-width:359px){.training .t-rate button{font-size:.84rem;padding-left:2px;padding-right:2px}}

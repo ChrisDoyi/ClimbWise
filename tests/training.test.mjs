@@ -93,3 +93,31 @@ test('load suggestion, weekly totals and ramp warning', () => {
   assert.ok(E.rampedUp(log, '2027-01-24'));
   assert.equal(E.rampedUp(log.slice(2), '2027-01-24'), false);
 });
+
+test('next weight: up only after a full, comfortable day', () => {
+  const day = (date, kg, effort, sets, extra = {}) => ({ date, effort, workoutId: 'max-hangs', loads: Array.from({ length: sets }, (_, i) => ({ name: 'Hang', set: i + 1, of: 5, kg })), ...extra });
+  const last = log => E.lastLoad(log, 'max-hangs', 'Hang');
+  assert.equal(last([]), null);
+  assert.equal(last([day('2026-01-01', 5, 5, 5), day('2026-01-05', 7.5, 8, 5)]).kg, 7.5);
+  const next = (kg, effort, sets, date = '2026-01-05', hold) => E.nextLoad(last([day('2026-01-01', kg, effort, sets)]), 2.5, date, hold);
+  assert.equal(next(5, 5, 5), 7.5);
+  assert.equal(next(5, 5, 4), 5);          // a set was missed
+  assert.equal(next(5, 8, 5), 5);          // hard
+  assert.equal(next(5, 10, 5), 2.5);       // all out
+  assert.equal(next(5, 5, 5, '2026-02-10'), 2.5);   // a long break
+  assert.equal(next(5, 5, 5, '2026-01-05', true), 5);
+  // inside a joined session the workout is on the set, not the entry
+  const joined = { date: '2026-01-06', effort: 5, workoutId: 'session', loads: [{ w: 'max-hangs', name: 'Hang', set: 1, of: 1, kg: 10 }] };
+  assert.equal(last([day('2026-01-01', 5, 5, 5), joined]).kg, 10);
+  assert.equal(E.bestLoads([day('2026-01-01', 5, 5, 5), joined])['max-hangs|Hang'].kg, 10);
+});
+
+test('a shortened session keeps the warm-up and the main workout', () => {
+  const total = ws => ws.reduce((t, w) => t + E.minutes(w), 0);
+  const ws = ['warmup-full', 'long-hangs', 'push-balance'].map(id => D.workouts.find(w => w.id === id));
+  const cut = E.shorten(ws, 30, total);
+  assert.deepEqual(cut.map(w => w.id), ['warmup-full', 'long-hangs']);
+  assert.ok(total(cut) <= 32);
+  assert.ok(total(E.shorten(ws, 20, total)) < total(cut));
+  assert.equal(E.shorten(ws, 500, total).length, 3);
+});

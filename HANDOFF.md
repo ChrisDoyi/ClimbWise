@@ -201,6 +201,12 @@ Each entry records who, date, what changed, how to run, and what's next.
 - Finishing asks one question, how hard it was (Easy 3, Moderate 5, Hard 8, All out 10). "Add notes" opens the full entry. Log entries can now carry `parts` (minutes per workout) and `grades`; older entries still load.
 - Ending early saves the workouts that were started and offers "Continue session" for the rest.
 - Next: check on a real iPhone that beeps play over music and the screen stays on.
+
+## Claude, 2026-12-22 — Training: next weight, bests, short sessions
+- Weighted exercises show the last weight and what to try next, on the workout page and beside the weight in the timer. `Engine.nextLoad` goes up one step only after every set was done and it felt moderate or easier, repeats after a hard day, and drops a step after an all-out day or four weeks away. It never raises finger loads for climbers under two years, or in a week that is already a big jump. The timer still starts on the last weight, so nothing goes up without a tap.
+- Beating an earlier weight or boulder grade says "New best" on the finish screen, and Progress lists "Your best weights". New set entries carry `w` (workout id) and `of` (planned sets); older entries still count.
+- "Move, skip or shorten" offers one or two shorter versions of today's session. `Engine.shorten` drops the extras first, then trims sets, and keeps the warm-up and main workout. Finishing one marks the day done.
+
 - Video speed/memory (2026-12-22): alignment on 480 px copies (`SMALL_SIDE`), ~40 full-size frames kept (`FULL_KEEP`), pose streams the clip (`iter_frames`). Server caches (times, homographies, wall image) by the clip's sha256 from `/api/attempt/frame`, so `/api/attempt` only runs pose. Frames that barely overlap the reference are chained through the neighbour (`STRONG_MATCH`). 60 s clip: 67 s -> 34 s total, 2.3 GB -> 0.7 GB. TESTING.md section 5. Prompted by a real run on Chris's Mac (crowded wall, moving camera) that also found only 1 hand hold used: not reproduced yet, the clip couldn't be downloaded here.
 - Wrong route check (2026-12-22): `attempt.hand_dwells` (hand still within 8 cm for 0.5 s, above the hips) and `off_route`: under 40% of dwells on the tapped route -> key mistake "off_route", no crux, per-move status "off route", no high-point scene in coach.js. The Way Up: 0/22 false alarms, 21/22 wrong routes caught. From the other thread's Chiba run (tap on yellow, climber on teal).
 
