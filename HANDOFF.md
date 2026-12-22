@@ -186,3 +186,10 @@ Each entry records who, date, what changed, how to run, and what's next.
 - Static files are sent with `Cache-Control: no-cache`, so browsers check for a new version on every load. Before, Chrome could keep showing the old page after an update.
 - When the offline copy finds a new version and nothing has been touched yet, the page reloads itself once. After a touch it only offers "Reload", because a timer may be running.
 - The 3D wall steps back on wide screens, so all holds fit on a computer too.
+
+## Claude, 2026-12-22 — The wall, rebuilt in detail
+- The raymarched wall was too heavy for real screens, so it dropped to a low resolution and looked blocky. `static/wall.js` now draws holds that were path traced in Blender beforehand, at full resolution, and only does the lighting live.
+- `tools/wall/shapes.py` sculpts the holds as distance fields, `render.py` bakes each one to a grey 4x4 atlas (six light directions, sky, outline, normals, height, chalk, metal, grain) and `panel.py` paints the repeating wall. The files are in `static/wall/` and listed in `sw.js`. To redo one: `v/bin/python tools/wall/render.py static/wall jug` (about 2 minutes on 4 cores; needs `bpy scikit-image scipy pillow`).
+- `Wall.create` has the same API. New: `fit:true` steps the camera back on wide canvases (Home and Coach use it; without it x runs from -1 to 1 at any width), and types 5 flake, 6 foot chip, 7 plywood volume. It needs WebGL 2 and fades in once its pictures have loaded.
+- Climbed days glow, today has a chalk ring, and the day names are strips of tape. Neutral holds and volumes around the route are only scenery (`scenery()`).
+- Checked in headless Chromium with software rendering. Frame rate on a real iPhone still isn't measured; the wall lowers its own resolution if frames take longer than 24 ms.

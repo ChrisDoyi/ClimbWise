@@ -5,6 +5,8 @@ const CACHE='climb-shell-v1';
 const FILES=[
   './','app.css','wall.js','app.js','coach.js','manifest.webmanifest','fonts/archivo.woff2',
   'icons/icon-180.png','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png',
+  'wall/panel.webp','wall/panel-n.webp','wall/jug.webp','wall/sloper.webp','wall/crimp.webp',
+  'wall/pinch.webp','wall/pocket.webp','wall/flake.webp','wall/chip.webp','wall/volume.webp',
   'training/training.css','training/data.js','training/engine.js','training/training.js',
 ];
 

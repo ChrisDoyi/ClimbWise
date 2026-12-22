@@ -73,8 +73,12 @@ details[open]>summary::after{transform:rotate(225deg)}
 .count span{display:block;margin-top:14px;font-size:19px;line-height:1.2;font-weight:750}
 .top.over{position:absolute;top:env(safe-area-inset-top,0px);left:0;right:0;max-width:640px;margin:10px auto;padding:0 18px;pointer-events:none}
 .over h1{font-size:26px}.over .icon-btn{pointer-events:auto;background:#0e0614a6}
-#week-days button{position:absolute;left:0;top:0;z-index:1;width:72px;height:88px;padding:64px 0 0;border:0;background:none;color:var(--text);font:700 14px/1 var(--font);text-shadow:0 1px 6px #000,0 0 2px #000;opacity:.8}
-#week-days .on,#week-days .now{opacity:1;font-weight:900}
+/* a day is a strip of climbing tape, torn at both ends and stuck under its hold */
+#week-days button{position:absolute;left:0;top:0;z-index:1;width:64px;height:48px;padding:0;border:0;background:none;display:grid;place-items:center}
+#week-days span{padding:5px 11px;color:#241a2c;background:linear-gradient(#fff6,#fff0 30%,#0000 70%,#0002),repeating-linear-gradient(90deg,#0000 0 2px,#5a3a2012 2px 3px),#cbbfae;font:800 13px/1 var(--font);letter-spacing:.01em;filter:brightness(.72);rotate:-2.5deg;
+  clip-path:polygon(0 8%,3% 22%,1% 38%,4% 55%,1% 72%,3% 88%,1% 100%,98% 100%,100% 84%,97% 66%,100% 48%,97% 30%,99% 14%,97% 0)}
+#week-days button:nth-child(even) span{rotate:3deg}
+#week-days .on span,#week-days .now span{filter:none;background-color:#f4ebdc}
 #vscene{height:clamp(400px,62vh,560px);margin-top:18px;margin-bottom:-26px;scroll-margin-top:0}
 #vscene::before{content:"";position:absolute;inset:0 0 auto;height:70px;z-index:1;background:linear-gradient(var(--bg),#0e061400)}
 #vscene .count{top:64px;z-index:2;max-width:38%}

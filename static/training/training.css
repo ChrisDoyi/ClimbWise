@@ -130,6 +130,6 @@ body.t-lock{overflow:hidden}
   .t-controls{flex-wrap:wrap;order:-1;margin:0 0 8px}.t-controls .t-go{flex:1 0 100%;order:-1}
 }
 .t-topout canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.t-topout .t-ink{background:none;color:#fbf3fc}.t-topout .t-facets{display:none}
+.t-topout .t-ink{background:none;color:#fbf3fc;text-shadow:0 1px 10px #1a0a24,0 0 3px #1a0a24aa}.t-topout .t-facets{display:none}
 .t-topout .t-word{margin-top:4px;color:var(--ready)}.t-topout .t-digit-box{flex:0 1 26%}.t-topout .t-facts{margin:10px 0 0}
 @media (orientation:landscape) and (max-height:500px){.t-topout .t-face{align-items:flex-start}.t-topout .t-digit-box{width:46%;align-self:flex-start;place-items:center start}}
