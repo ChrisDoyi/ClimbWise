@@ -358,7 +358,7 @@ $('vgo').onclick=async()=>{
     $('vreached').textContent=v.topped?'You sent it!':'Reached '+v.reached;
     $('vkey').innerHTML=k?`<h2>${esc(k.title)}</h2><p>${esc(k.detail)}</p>`+
         (k.t!=null?`<button type="button" class="btn" data-seek="${k.t}">Watch it at ${k.t.toFixed(1)} s</button>`:'')+
-        `<div class="drill"><b>Drill</b><p>${esc(k.drill)}</p></div>`
+        `<div class="drill"><b>Drill</b><p>${esc(k.drill)}</p>${window.Training&&DRILL_WORKOUT[k.key]?`<a class="btn" href="#/train/workout/${DRILL_WORKOUT[k.key]}">Open the workout</a>`:''}</div>`
       :'<p>No clear mistake found. Try a harder route, or film from straight behind so your arms and feet are visible.</p>';
     $('vgood').textContent=v.went_well;
     if(playerUrl) URL.revokeObjectURL(playerUrl);
@@ -381,6 +381,8 @@ $('vgo').onclick=async()=>{
   finally{vbusy=false; working(''); vbuttons();}
 };
 let playerUrl=null;
+// Key mistake (attempt.py) -> workout that trains it (training/data.js)
+const DRILL_WORKOUT={quiet_feet:'quiet-feet',straight_arms:'straight-arms',hips_over_feet:'straight-arms'};
 $('vkey').onclick=e=>{
   const b=e.target.closest('[data-seek]'); if(!b) return;
   const player=$('vplayer');
