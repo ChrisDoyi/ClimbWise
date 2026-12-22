@@ -771,7 +771,7 @@
     /* The wall is 2 units wide. Holds go below the text, or beside it when the screen is wide. */
     const w = pic.clientWidth, half = pic.clientHeight / w, wide = half < 1, text = pic.querySelector('.t-facts').getBoundingClientRect().bottom - pic.getBoundingClientRect().top;
     const size = clamp(((wide ? 2 * half : 2 * half - text * 2 / w) - 0.1) / (n + 1) * 0.72, 0.09, 0.23);
-    const low = -half + size + 0.04, top = Math.max(low, half - size - 0.08 - (wide ? 0 : text * 2 / w)), mid = wide ? 0.45 : 0, reach = wide ? 0.6 : 1;
+    const low = -half + size + 0.04, top = Math.max(low, half - size - 0.08 - (wide ? 0 : text * 2 / w)), mid = wide ? 0.56 : 0, reach = wide ? 0.55 : 1;
     const holds = Array.from({ length: n }, (_, i) => ({
       x: mid + reach * (i % 2 ? 1 : -1) * (0.36 + 0.2 * Math.sin(i * 2.3 + 1)), y: n === 1 ? (low + top) / 2 : low + (top - low) * i / (n - 1),
       size, rot: Math.sin(i * 4.1) * 0.35, type: [0, 3, 1, 4, 2][i % 5], color: ['#ff6d52', '#1fc0ab', '#ffc62e'][i % 3], lit: calm.matches ? 1 : 0,

@@ -264,4 +264,14 @@ def response(res: dict, *, original_size: tuple[int, int] | None = None) -> dict
 
 
 # The app itself, at the root so its service worker covers every page. Last, so /api wins.
-app.mount("/", StaticFiles(directory="static", html=True), name="app")
+class AppFiles(StaticFiles):
+    """Without a Cache-Control header browsers may keep showing an old page after an update.
+    no-cache still lets them store files, but they check for a newer one (a cheap 304) every time."""
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
+app.mount("/", AppFiles(directory="static", html=True), name="app")

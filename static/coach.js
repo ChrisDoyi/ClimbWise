@@ -447,10 +447,10 @@ function showHighPoint(v){
   // Only 14 holds fit in the scene, so a very long route shows its last ones up to the high point.
   const first=Math.max(0,Math.min(h.of-14,h.got-10)), shown=Math.min(14,h.of-first);
   const holds=Array.from({length:shown},(_,k)=>{const i=first+k;
-    return {x:[.02,.6,.24,.66,.34][i%5],y:k*.46,size:.2+.03*(i%2),type:[1,0,3,2,4][i%5],rot:[.2,-.25,.35,.1,-.15][i%5],
+    return {x:[.2,.64,.26,.68,.34][i%5],y:k*.46,size:.2+.03*(i%2),type:[1,0,3,2,4][i%5],rot:[.2,-.25,.35,.1,-.15][i%5],
       color:Wall.COLORS[i%3],lit:0,now:!v.topped&&i===h.got?1:0,delay:k*60};});
   requestAnimationFrame(()=>{   // the result is visible by then, so the canvas has a size
-    climb=Wall.create(canvas,{holds}); canvas.hidden=!climb;
+    climb=Wall.create(canvas,{holds,fit:true}); canvas.hidden=!climb;
     if(!climb) return;
     const top=Math.max(0,h.got-1-first), ms=900+top*260, mine=climb;
     mine.camera(0,top*.46-.1,{from:{x:0,y:.2},ms,done:()=>{if(climb===mine&&h.got) mine.pop(top);}});

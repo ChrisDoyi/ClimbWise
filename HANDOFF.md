@@ -181,4 +181,16 @@ Each entry records who, date, what changed, how to run, and what's next.
 - Pace: per move `rest_s` (still hips <0.15 body heights/s, both hands on, elbows >=150), `stall_s` (still otherwise), `active_s` = seconds - rest, `slow` if > 4 s. New finding `flow` ("Keep moving", drill "Two-second moves", workout `mileage`).
 - Compare: the coach card compares with your BEST try on the problem (topped, then highest move, then fastest), not just the last.
 - Photo cues: establishing cue on the first move; high step "start on straight arms with bent legs, foot only as high as you need"; high foot under a sloper -> flag/smear lower; sideways-pulling hold -> opposition foot on the other side. 75 tests pass. Clip testing on real footage is next (online clips, many climbers).
+
+## Claude, 2026-12-22 — Updates show up right away
+- Static files are sent with `Cache-Control: no-cache`, so browsers check for a new version on every load. Before, Chrome could keep showing the old page after an update.
+- When the offline copy finds a new version and nothing has been touched yet, the page reloads itself once. After a touch it only offers "Reload", because a timer may be running.
+- The 3D wall steps back on wide screens, so all holds fit on a computer too.
+
+## Claude, 2026-12-22 — The wall, rebuilt in detail
+- The raymarched wall was too heavy for real screens, so it dropped to a low resolution and looked blocky. `static/wall.js` now draws holds that were path traced in Blender beforehand, at full resolution, and only does the lighting live.
+- `tools/wall/shapes.py` sculpts the holds as distance fields, `render.py` bakes each one to a grey 4x4 atlas (six light directions, sky, outline, normals, height, chalk, metal, grain) and `panel.py` paints the repeating wall. The files are in `static/wall/` and listed in `sw.js`. To redo one: `v/bin/python tools/wall/render.py static/wall jug` (about 2 minutes on 4 cores; needs `bpy scikit-image scipy pillow`).
+- `Wall.create` has the same API. New: `fit:true` steps the camera back on wide canvases (Home and Coach use it; without it x runs from -1 to 1 at any width), and types 5 flake, 6 foot chip, 7 plywood volume. It needs WebGL 2 and fades in once its pictures have loaded.
+- Climbed days glow, today has a chalk ring, and the day names are strips of tape. Neutral holds and volumes around the route are only scenery (`scenery()`).
+- Checked in headless Chromium with software rendering. Frame rate on a real iPhone still isn't measured; the wall lowers its own resolution if frames take longer than 24 ms.
 - Tuned on real climbers (2026-12-22): The Way Up dataset (22 clips, 15 climbers, labelled contacts). `eval/cache_twu_pose.py` + `eval/eval_twu.py`. Hand visibility cut-off 0.5 -> 0.05 (`HAND_MIN_VIS`), hand gap 0.7 s (`GAP_S_HAND`), feet unchanged: hand F1 0.48 -> 0.86 on the same clips the settings were picked on (no held-out set yet), feet 0.93. "Keep moving" severity capped at 0.6. TESTING.md section 4. Data stays out of git.

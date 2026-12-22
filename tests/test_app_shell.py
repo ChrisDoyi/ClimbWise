@@ -36,3 +36,10 @@ def test_training_works_offline():
 def test_api_still_wins_over_the_static_app():
     assert client.get("/api/health").json() == {"ok": True}
     assert client.get("/manifest.webmanifest").headers["content-type"].startswith("application/manifest+json")
+
+
+def test_browsers_check_for_a_new_version():
+    for path in ("/", "/app.js", "/sw.js", "/training/training.js"):
+        assert client.get(path).headers["cache-control"] == "no-cache", path
+    tag = client.get("/app.js").headers["etag"]
+    assert client.get("/app.js", headers={"If-None-Match": tag}).status_code == 304
