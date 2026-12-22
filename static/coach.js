@@ -517,7 +517,6 @@ async function checkServer(){
 $('server-retry').onclick=checkServer;
 document.addEventListener('tabshow',e=>{
   const {tab,sub,changed}=e.detail;
-  if(tab==='progress') showProgress();
   if(tab!=='coach') return;
   if(sub==='photo'||sub==='video') coachMode=sub;
   document.querySelectorAll('[data-coach]').forEach(a=>a.dataset.coach===coachMode?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'));
@@ -555,7 +554,7 @@ async function showCompare(v,annotated){
   const better=(a,b)=>{const x=score(a),y=score(b); for(let i=0;i<3;i++) if(x[i]!==y[i]) return x[i]>y[i]; return false;};
   const prev=list.filter(a=>a.problem===problem).reduce((best,a)=>!best||better(a,best)?a:best,null);
   const entry={id:Date.now(),when:new Date().toISOString(),problem,thumb:await thumbnail(annotated),verdict:v};
-  list.push(entry); saveHistory(list); renderHistory();
+  list.push(entry); saveHistory(list);
   const btn=$('vcompare'); $('vcompare-out').hidden=true;
   $('vcompare-box').hidden=!prev;
   if(!prev) return;
@@ -577,23 +576,6 @@ async function compareInto(box,before,after){
   }catch(err){box.textContent=err instanceof TypeError?"Comparing needs your computer, and it can't be reached.":'Compare failed: '+err.message;}
   box.hidden=false; reveal(box);
 }
-function renderHistory(){
-  const list=loadHistory(), groups={};
-  for(const a of list)(groups[a.problem]=groups[a.problem]||[]).push(a);
-  const names=Object.keys(groups);
-  $('history').innerHTML=!names.length?'<div class="card empty"><h2>No attempts yet</h2><p class="muted">Film one, check it in Coach, and it shows up here so you can compare it with the next.</p><a class="btn" href="#/coach/video">Check an attempt</a></div>'
-    :names.reverse().map(n=>{
-      const rows=groups[n].slice().reverse().map(a=>{const v=a.verdict||{};
-        return `<li class="attempt"><label><input type="checkbox" class="hpick" data-id="${a.id}" aria-label="Pick ${esc(n)}, ${esc(fmtWhen(a.when))}">`+
-          (a.thumb?`<img src="${esc(a.thumb)}" alt="">`:'<span class="ph"></span>')+
-          `<span><b>${v.topped?'<span class="sent">Sent</span>':'Reached '+esc(v.reached||'?')}</b><span class="muted">${esc(fmtWhen(a.when))}</span>`+
-          `<span class="muted">${v.foot_readjustments??0} foot re-placements</span></span></label>`+
-          `<button type="button" class="hdel" data-id="${a.id}" aria-label="Delete this attempt"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></li>`;}).join('');
-      const sent=groups[n].some(a=>a.verdict&&a.verdict.topped), k=groups[n].length;
-      return `<div class="card"><div class="split"><h2>${esc(n)}</h2><span class="muted">${k} attempt${k>1?'s':''}${sent?', <b class="sent">sent</b>':''}</span></div>${ladder(groups[n])}<ul class="rows">${rows}</ul></div>`;
-    }).join('');
-  hbuttons();
-}
 // Each attempt is a column of holds, lit up to where it got. Routes of 16+ holds use plain bars.
 function ladder(list){
   const tries=list.slice(-8).map(a=>({...a,h:highPoint(a.verdict)})).filter(a=>a.h&&a.h.of>0);
@@ -604,11 +586,6 @@ function ladder(list){
       (dots?Array.from({length:a.h.of},(_,k)=>`<i class="${a.h.of-k<=a.h.got?'lit':''}"></i>`).join('')
         :`<i class="bar" style="height:${130*a.h.got/a.h.of}px"></i>`)+'</div>').join('')+'</div>';
 }
-function showProgress(){
-  renderHistory();
-  const el=$('training-history');
-  trainingReady.then(()=>{el.replaceChildren(); askTraining('mountHistory',el);});
-}
 function picked(){return [...document.querySelectorAll('.hpick:checked')].map(b=>Number(b.dataset.id));}
 function hbuttons(){
   const ids=picked(), b=$('hcompare');
@@ -616,17 +593,18 @@ function hbuttons(){
   $('hcompare-bar').hidden=!ids.length;
   b.textContent=ids.length===2?'Compare these two':ids.length<2?'Pick one more to compare':'Pick only two to compare';
 }
-$('history').addEventListener('change',e=>{if(e.target.classList.contains('hpick')) hbuttons();});
-$('history').addEventListener('click',e=>{
+$('project').addEventListener('change',e=>{if(e.target.classList.contains('hpick')) hbuttons();});
+$('project').addEventListener('click',e=>{
+  if(e.target.id==='hcompare'){comparePicked(); return;}
   const d=e.target.closest('.hdel'); if(!d) return;
   const before=loadHistory();
-  saveHistory(before.filter(a=>a.id!==Number(d.dataset.id))); renderHistory();
-  toast('Attempt deleted.',{label:'Undo',run:()=>{saveHistory(before); renderHistory(); $('toast').hidden=true;}});
+  saveHistory(before.filter(a=>a.id!==Number(d.dataset.id))); showProgress();
+  toast('Attempt deleted.',{label:'Undo',run:()=>{saveHistory(before); showProgress(); $('toast').hidden=true;}});
 });
-$('hcompare').onclick=()=>{
+function comparePicked(){
   const ids=picked(); if(ids.length!==2) return;
   const list=loadHistory(), pair=list.filter(a=>ids.includes(a.id)).sort((a,b)=>a.id-b.id);
   if(pair.length===2) compareInto($('hcompare-out'),pair[0],pair[1]);
-};
+}
 localStorage.removeItem('lastAttempt');
 route();

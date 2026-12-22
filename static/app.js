@@ -111,9 +111,9 @@ async function renderHome(){
   await trainingReady;
   const today=new Date(), monday=new Date(today); monday.setDate(today.getDate()-(today.getDay()+6)%7);
   const attempts=store.get('attempts',[]);
-  const active=new Set([...attempts.map(a=>dayKey(new Date(a.when))),...(askTraining('activeDays')||[])]);
+  const active=new Set([...attempts.map(a=>dayKey(new Date(a.when))),...projectDays(),...(askTraining('activeDays')||[])]);
   const days=HOLDS.map((_,i)=>{const d=new Date(monday); d.setDate(monday.getDate()+i);
-    return {date:d,on:active.has(dayKey(d)),now:dayKey(d)===dayKey(today),tries:attempts.filter(a=>dayKey(new Date(a.when))===dayKey(d)).length};});
+    return {date:d,on:active.has(dayKey(d)),now:dayKey(d)===dayKey(today),tries:attempts.filter(a=>dayKey(new Date(a.when))===dayKey(d)).length+projectDays().filter(k=>k===dayKey(d)).length};});
   const count=days.filter(d=>d.on).length;
   $('week-n').textContent=count;
   $('week-count').textContent=`climbing day${count===1?'':'s'} this week`;
@@ -126,7 +126,7 @@ async function renderHome(){
   [...$('week-days').children].forEach((b,i)=>b.onclick=()=>{
     week?.pop(i);
     const {date,on,tries}=days[i], name=date.toLocaleDateString([],{weekday:'long'});
-    $('week-count').textContent=name+': '+(tries?`${tries} attempt${tries>1?'s':''} checked`:on?'trained':date>today?'still to come':'no climbing logged');
+    $('week-count').textContent=name+': '+(tries?`${tries} ${tries>1?'tries':'try'} on your projects`:on?'trained':date>today?'still to come':'no climbing logged');
   });
 
   const next=askTraining('summary');
@@ -135,11 +135,7 @@ async function renderHome(){
     $('home-training-detail').textContent=next.detail||'';
     if(/^#\/train/.test(next.href||'')) $('home-training').href=next.href;
   }
-  const last=attempts.at(-1), fix=last?.verdict?.key_mistake;
-  $('home-last').innerHTML=!last?'':`<h2 class="section">Last attempt</h2><a class="card last" href="#/progress" style="text-decoration:none">`+
-    (last.thumb?`<img src="${esc(last.thumb)}" alt="">`:'<span class="ph"></span>')+
-    `<span><b>${esc(last.problem)}</b><br><span class="muted">${last.verdict?.topped?'Sent':'Reached '+esc(last.verdict?.reached)}</span>`+
-    (fix?`<br>Work on: ${esc(fix.title)}`:'')+'</span></a>';
+  renderHomeProject();
 }
 
 function placeDays(){

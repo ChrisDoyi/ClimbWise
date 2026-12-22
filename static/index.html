@@ -37,7 +37,7 @@
   <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
  </a>
  <a class="btn" href="#/coach/video">Check an attempt</a>
- <div id="home-last"></div>
+ <div id="home-project"></div>
  <div class="card" id="install" hidden>
   <h2>Put Climb on your home screen</h2>
   <p id="install-how"></p>
@@ -80,7 +80,8 @@
    <h2>Film one attempt</h2>
    <p class="muted">Prop your phone behind you with the whole route and your whole body in view.</p>
    <label for="vproblem">Problem name</label>
-   <input type="text" id="vproblem" placeholder="Green V4 in the cave" maxlength="60" autocomplete="off">
+   <input type="text" id="vproblem" placeholder="Green V4 in the cave" maxlength="60" autocomplete="off" list="project-names">
+   <datalist id="project-names"></datalist>
    <label class="btn" for="vfile" id="vpick" role="button" tabindex="0">Choose a video</label>
    <input type="file" id="vfile" accept="video/*" hidden>
   </div>
@@ -197,14 +198,14 @@
 
 <!-- ---------- Progress -->
 <section class="view" id="view-progress" data-title="Progress" hidden>
- <header class="top"><h1>Progress</h1></header>
- <div id="training-history"></div>
- <h2 class="section" id="attempts-title">Attempts</h2>
- <div id="history"></div>
- <div id="hcompare-bar" hidden>
-  <button type="button" class="btn" id="hcompare" disabled>Pick two to compare</button>
+ <div id="progress-main">
+  <header class="top"><h1>Progress</h1></header>
+  <div class="split section-head"><h2 class="section">Projects</h2><button type="button" class="btn secondary small" data-project-new>Add</button></div>
+  <div id="projects"></div>
+  <h2 class="section">Training</h2>
+  <div id="training-history"></div>
  </div>
- <div class="card compare" id="hcompare-out" hidden></div>
+ <div id="project" hidden></div>
 </section>
 </main>
 
@@ -217,6 +218,27 @@
 </nav>
 
 <div id="toast" role="status" hidden><span></span><button type="button" hidden></button></div>
+
+<dialog id="project-form" aria-labelledby="project-form-title">
+ <h2 id="project-form-title">Add a project</h2>
+ <form method="dialog">
+  <label for="project-name">Name</label>
+  <input type="text" id="project-name" placeholder="Green V4 in the cave" maxlength="60" autocomplete="off" required>
+  <label for="project-grade">Grade (optional)</label>
+  <input type="text" id="project-grade" placeholder="V4" maxlength="10" autocomplete="off">
+  <label class="btn secondary" for="project-photo" id="project-photo-label" role="button" tabindex="0">Add a photo</label>
+  <input type="file" id="project-photo" accept="image/*" hidden>
+  <img id="project-preview" alt="" hidden>
+  <button class="btn" value="save">Save</button>
+  <button class="btn quiet" value="cancel" formnovalidate>Cancel</button>
+ </form>
+</dialog>
+
+<dialog id="sent" aria-labelledby="sent-title">
+ <canvas aria-hidden="true"></canvas>
+ <div class="sent-text"><h2 id="sent-title">Sent</h2><b id="sent-name"></b><span id="sent-facts"></span></div>
+ <div class="sent-actions"><button type="button" class="btn" id="sent-share">Share picture</button><button type="button" class="btn secondary" id="sent-close">Done</button></div>
+</dialog>
 
 <dialog id="roles" aria-labelledby="role-title">
  <h2 id="role-title">Hold role</h2>
@@ -248,6 +270,7 @@
 
 <script src="wall.js"></script>
 <script src="app.js"></script>
+<script src="projects.js"></script>
 <script src="coach.js"></script>
 </body>
 </html>
