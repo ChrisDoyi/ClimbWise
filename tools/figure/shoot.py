@@ -1,4 +1,4 @@
-"""Render a shot with its muscles lit, and note where each label has to point: shoot.py NAME OUT [--times 0,1.5] [--part 0/3]"""
+"""Render a shot with its muscles lit, and note where each label has to point: shoot.py NAME OUT [--times 0,1.5,1.5d] [--part 0/3]"""
 import argparse
 import json
 import os
@@ -38,10 +38,10 @@ q.props()
 cam = S.camera(pos, at, lens)
 
 
-def pose(t):
+def pose(t, back=False):
     global cam
     q.m.pose(t)
-    f.heat(q.heat(t))
+    f.heat(q.effort(t, back))
     f.pose(q.m.c.p)
     bpy.data.objects.remove(cam)
     cam = S.camera(*q.camera(t))
@@ -105,17 +105,17 @@ def anchors():
 os.makedirs(o.out, exist_ok=True)
 marks = anchors()
 if o.times:
-    jobs = [(f"t{float(t):.2f}", float(t)) for t in o.times.split(",")]
+    jobs = [(f"t{t}", float(t.strip("d")), t.endswith("d")) for t in o.times.split(",")]
 else:
     k, n = map(int, o.part.split("/"))
-    jobs = [(f"{i:04d}", i / q.fps) for i in range(q.last + 1) if i % n == k]
-for name, t in jobs:
+    jobs = [(f"{i:04d}{'d' * back}", i / q.fps, back) for i, back in sorted(set(q.order()))][k::n]
+for name, t, back in jobs:
     path = os.path.join(o.out, name)
     if os.path.exists(path + ".json") and not o.times:
         continue
-    pose(t)
+    pose(t, back)
     S.shoot(path + ".jpg")
-    note = {"t": t, "at": [screen(ob.data.vertices[v].co) for ob, v in marks]}
+    note = {"t": t, "level": {k: round(float(x), 3) for k, x in q.effort(t, back).items()}, "at": [screen(ob.data.vertices[v].co) for ob, v in marks]}
     if getattr(q, "angle", None):
         p = [q.m.c.p.P[k] for k in q.angle]
         u, w = A.unit(p[0] - p[1]), A.unit(p[2] - p[1])

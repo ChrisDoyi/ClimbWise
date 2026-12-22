@@ -32,9 +32,11 @@ def draw(im, note, shot, level):
     over = Image.new("RGBA", (w, h))
     d = ImageDraw.Draw(over)
     big, small, k = font(round(h * .0325), 750), font(round(h * .0245), 480), h / 800
+    tag = font(round(h * .0190), 800)
     for (text, sub, what, side, y, kind), (x0, y0) in zip(shot["labels"], note["at"]):
         colour = MAIN if kind == "main" else HELP if kind == "help" else INK
         x0, y0 = x0 * w, y0 * h
+        peak = (note["level"][(what[1] if isinstance(what, tuple) else what).rsplit(".", 1)[0]] - .93) / .05
         lines = sub.split("\n")
         wide = max(big.getlength(text), *(small.getlength(q) for q in lines))
         x = 26 * k if side == "l" else w - 26 * k - wide
@@ -47,6 +49,14 @@ def draw(im, note, shot, level):
         elbow = edge + (18 * k if side == "l" else -18 * k)
         edge = x + big.getlength(text) + 10 * k if side == "l" else edge
         d.line([(edge, mid), (elbow, mid), (x0, y0)], fill=ink(level * .9, colour), width=round(2.2 * k), joint="curve")
+        if peak > 0:                                              # this muscle's hardest moment
+            word, pad = "HARDEST", 9 * k
+            long = tag.getlength(word)
+            left = x if side == "l" else w - 26 * k - long - 2 * pad
+            d.rounded_rectangle([left, top - 28 * k, left + long + 2 * pad, top - 5 * k], 11 * k, fill=ink(level * peak, colour))
+            d.text((left + pad, top - 16.5 * k), word, font=tag, fill=ink(level * peak, (36, 14, 34)), anchor="lm")
+            halo = 11 * k
+            d.ellipse([x0 - halo, y0 - halo, x0 + halo, y0 + halo], outline=ink(level * peak, INK), width=round(2.5 * k))
         r = 5.5 * k
         d.ellipse([x0 - r, y0 - r, x0 + r, y0 + r], fill=ink(level, colour), outline=ink(level, (30, 16, 40)), width=round(1.5 * k))
     if "bend" in note and shot.get("angle"):                      # once the camera has come round to the side
@@ -73,12 +83,11 @@ if __name__ == "__main__":
     a.add_argument("--stills")
     o = a.parse_args()
     sys.path.insert(0, HERE)
-    import catalog
     from shots import SHOTS
     Q = SHOTS[o.name]
-    play = catalog.MOVES[Q.move].play
+    play = Q.order()
     shot = {"labels": Q.labels, "angle": getattr(Q, "angle_text", None)}
-    names = o.stills.split(",") if o.stills else [f"{i:04d}" for i in range(max(play) + 1)]
+    names = o.stills.split(",") if o.stills else sorted({f"{i:04d}{'d' * back}" for i, back in play})
     made = os.path.join(o.frames, "labelled")
     os.makedirs(made, exist_ok=True)
     for n in names:
@@ -87,7 +96,7 @@ if __name__ == "__main__":
         draw(Image.open(f"{o.frames}/{n}.jpg"), note, shot, 1).save(f"{made}/{n}.jpg", quality=96, subsampling=0)
     if not o.stills:
         with open(f"{made}/play.txt", "w") as f:
-            f.writelines(f"file '{i:04d}.jpg'\nduration {1 / Q.fps}\n" for i in play)
+            f.writelines(f"file '{i:04d}{'d' * back}.jpg'\nduration {1 / Q.fps}\n" for i, back in play)
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-i", f"{made}/play.txt", "-vf", f"fps={Q.fps},format=yuv420p", "-c:v", "libx264", "-profile:v", "high",
                         "-crf", "22", "-preset", "slow", "-movflags", "+faststart", "-an", o.out], check=True)
         print(o.out, os.path.getsize(o.out) // 1000, "KB")

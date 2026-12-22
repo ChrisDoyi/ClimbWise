@@ -76,7 +76,7 @@ def muscle_mat(tendon=.30):
     m.t.links.new(ramp.outputs[0], tint.inputs["Scale"])
     m.set("Base Color", tint.outputs[0])
     m.bump(noise.outputs["Fac"], .22, .0012)
-    glow = m.node("Math", {0: info.outputs["Alpha"], 1: .22}, operation="MULTIPLY")
+    glow = m.node("Math", {0: info.outputs["Alpha"], 1: .30}, operation="MULTIPLY")
     m.set("Emission Color", lit.outputs[2])
     m.set("Emission Strength", glow.outputs[0])
     m.set("Sheen Weight", .25)
@@ -206,6 +206,7 @@ class Ecorche:
     def heat(self, level):
         for g, names in self.on.items():
             x = level if np.isscalar(level) else level.get(g, 0)
+            x = np.clip(x, 0, 1) ** 1.5                               # so the hardest moment stands out
             for k in names:
                 o = self.objects[k][0]
                 o.color = (*o.color[:3], float(x))

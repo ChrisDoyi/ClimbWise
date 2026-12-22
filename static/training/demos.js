@@ -1,7 +1,7 @@
 /* What each exercise looks like: which animations, what to watch for, and a real video where detail matters.
    Loops live in demos/<id>.mp4 with a still in demos/<id>.webp. tools/figure/pack.py writes `versions`. */
 globalThis.TrainingDemos = (() => {
-  const versions = /*versions*/{"feet":{"v":"2b6ee256","w":600,"h":800},"hang":{"v":"1d5fbb68","w":600,"h":800},"lock120":{"v":"ef5cbba7","w":600,"h":800},"lock90":{"v":"f9fd9170","w":600,"h":800},"locktop":{"v":"36c4af6d","w":600,"h":800},"pullup":{"v":"2f994172","w":600,"h":800},"halfcrimp":{"v":"1af21e38","w":600,"h":800}}/*end*/;
+  const versions = /*versions*/{"feet":{"v":"2b6ee256","w":600,"h":800},"hang":{"v":"1d5fbb68","w":600,"h":800},"lock120":{"v":"ef5cbba7","w":600,"h":800},"lock90":{"v":"f9fd9170","w":600,"h":800},"locktop":{"v":"36c4af6d","w":600,"h":800},"pullup":{"v":"e96168d7","w":600,"h":800,"real":1,"effort":{"phases":[["Hang",0.0],["Pull",0.149],["Top",0.351],["Lower",0.457]],"rows":[["Lats","main",[15,15,15,15,15,15,15,20,37,55,60,63,77,93,100,100,100,94,90,90,90,90,75,75,74,73,73,72,72,72,71,69,66,61,56,52,48,46,45,45,43,36,26,18,15,15,15,15]],["Lower traps","help",[15,15,15,16,26,50,78,99,100,100,97,86,72,65,65,64,61,60,60,60,60,60,60,60,60,60,59,59,58,58,57,57,56,56,55,55,55,55,55,54,50,45,40,36,35,35,35,35]],["Arms","main",[12,12,12,12,12,12,12,15,26,41,49,50,56,72,89,99,100,100,100,100,100,100,80,78,77,75,75,75,74,72,70,66,62,58,55,52,51,50,50,48,41,32,22,15,12,12,12,12]]]}},"halfcrimp":{"v":"8c6db6c6","w":600,"h":800,"real":1,"effort":{"phases":[["Feet on",0.0],["Weight on",0.159],["Hold",0.349],["Feet back on",0.532]],"rows":[["Finger flexors","main",[12,12,12,12,12,12,12,12,13,18,28,37,52,66,73,80,82,82,84,87,90,94,97,99,100,100,100,98,96,92,88,86,83,82,82,78,70,62,47,32,24,16,12,12,12,12,12,12]],["Extensors","help",[12,12,12,12,12,12,12,12,13,19,30,40,57,72,80,88,90,90,91,93,94,97,98,99,100,100,100,99,98,96,93,92,91,90,90,86,76,67,51,35,26,16,12,12,12,12,12,12]]]}}}/*end*/;
   const HANG = ['Pull your shoulder blades down before your weight comes on.', 'Elbows almost straight, never locked.', 'Take your feet off slowly, no jumping on.'];
   const REAL = {
     hang: ['Half crimp and open hand form', 'VOI2Xcbe45I'], feet: ['Feet-on fingerboard training', 'ONMdSa1MhzM'], shrug: ['Hanging shrugs', 'akgQbxhrhOc'],
@@ -11,14 +11,23 @@ globalThis.TrainingDemos = (() => {
   };
   const EASY = ['Look at a foothold until your foot is on it.', 'Move your hips over the new foot, then stand up.', 'Reach once you are standing, not before.'];
   const STEEP = ['Keep your hips close to the wall.', 'Push through both feet while you reach.', 'If a foot cuts loose, put it back before the next move.'];
-  // what works, and the one thing to think about: main muscles do the lifting, helpers hold the position
+  /* What works, when, and the one thing to think about. Main muscles do the lifting, helpers hold the position.
+     When each muscle is at its hardest follows studies that measured it: tools/figure/shots.py names them. */
   const WORK = {
     pullup: { focus: 'Start with your shoulder blades, not your arms. Draw them down, then drive your elbows to your ribs.',
-      main: ['Lats, the wide muscles of your back', 'Biceps and brachialis, at the front of your upper arms'], help: ['Lower and middle traps, holding the shoulder blades down', 'Backs of the shoulders', 'Forearms, holding the bar'],
-      feel: 'You should feel it along the sides of your back. If you only feel your arms, slow down the first few centimetres.' },
+      main: [['Lats', 'Wide muscles of your back. Hardest in the top half.'], ['Biceps and brachialis', 'Front of your upper arms. Hardest near the bar.']],
+      help: [['Lower traps', 'Hold the shoulder blades down. Hardest right at the start.'], ['Backs of the shoulders and forearms', 'Work along the whole way.']],
+      feel: 'You should feel it along the sides of your back. If you only feel your arms, slow down the first few centimetres.',
+      basis: 'The order comes from a study that measured pull-ups.' },
     halfcrimp: { focus: 'Hold the shape of your hand. If the middle joints start to open, the set is over.',
-      main: ['Finger flexors, on the inside of your forearm'], help: ['Extensors, on the back of your forearm, holding the wrist steady', 'Wrist flexors'],
-      feel: 'You should feel it in the meat of your forearm. Stop if you feel anything sharp in a finger.' },
+      main: [['Finger flexors', 'Inside of your forearm. Hardest in the last seconds, as they tire.']],
+      help: [['Extensors', 'Back of your forearm. Keep the wrist steady for the whole hang.']],
+      feel: 'You should feel it in the thick part of your forearm. Stop if you feel anything sharp in a finger.',
+      basis: 'Which muscles work comes from a study of climbers\' grips.' },
+  };
+  const CLIPS = {
+    pullup: ['FitnessScape', 'https://commons.wikimedia.org/wiki/File:Pull-ups_-_exercise_demonstration_video.webm', 'CC BY 3.0', 'https://creativecommons.org/licenses/by/3.0/'],
+    halfcrimp: ['Grisha Grishkoff', 'https://www.pexels.com/video/man-using-a-portable-hangboard-as-training-for-climbing-5051016/', 'Pexels', 'https://www.pexels.com/license/'],
   };
   // names as they appear in the workouts, lower case: [loops, how to do it, real video, what works]
   const of = {
@@ -77,6 +86,6 @@ globalThis.TrainingDemos = (() => {
   }
   const LABELS = { bigmove: 'Big move', board: 'Steep wall', easyclimb: 'Easy climbing', feet: 'Placing feet', feetonhang: 'Feet on the floor', hang: 'Whole body' };
   const label = id => LABELS[id] || (id.startsWith('grip') || id === 'halfcrimp' ? 'Close-up' : 'Whole body');
-  const file = (id, ext) => `demos/${id}.${ext}?v=${versions[id].v}`;
-  return { versions, of, find, file, label, files: Object.keys(versions).flatMap(id => [file(id, 'webp'), file(id, 'mp4')]) };
+  const file = (id, ext) => `demos/${id}${ext === 'real' ? '-real.mp4' : '.' + ext}?v=${versions[id].v}`;
+  return { versions, of, find, file, label, clips: CLIPS, files: Object.keys(versions).flatMap(id => ['webp', 'mp4', ...(versions[id].real ? ['real'] : [])].map(ext => file(id, ext))) };
 })();

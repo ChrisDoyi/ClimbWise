@@ -214,42 +214,84 @@
      played from memory, because Safari will not play a video straight from the offline copy. */
   const demoUrl = (id, ext) => new URL(Demos.file(id, ext), HERE).href;
   const demoButton = (name, cls = '') => { const d = Demos.find(name); return d ? `<button type="button" class="t-look ${cls}" data-act="demo" data-name="${esc(name)}" aria-label="See how: ${esc(name)}"><img src="${demoUrl(d.loops[0], 'webp')}" alt="" width="60" height="60" loading="lazy"></button>` : ''; };
+  /* How hard each muscle works through the loop, as small hills with a line that follows the video. Drag to look around. */
+  function effortChart(e, basis) {
+    const hill = pts => { const n = pts.length - 1; return `M0 26${pts.map((p, i) => `L${(i / n * 100).toFixed(1)} ${(25 - p * .22).toFixed(1)}`).join('')}L100 26Z`; };
+    return `<h3>When each muscle works hardest</h3><div class="t-effort"><div class="t-hills">
+      ${e.phases.map(([n, at], i) => `<span class="t-stage" style="left:${at * 100}%;width:${((e.phases[i + 1] || [0, 1])[1] - at) * 100}%">${esc(n)}</span>`).join('')}
+      ${e.rows.map(([n, kind, pts]) => `<div class="${kind}"><b>${esc(n)}</b><svg viewBox="0 0 100 26" preserveAspectRatio="none" aria-hidden="true"><path d="${hill(pts)}"/></svg><i style="left:${pts.indexOf(Math.max(...pts)) / (pts.length - 1) * 100}%"></i></div>`).join('')}
+      <em></em></div><p>Taller means closer to that muscle's hardest moment, marked with a dot. ${esc(basis)} The exact shape is an estimate.</p></div>`;
+  }
+
   function showDemo(name) {
     const d = Demos.find(name), box = document.createElement('dialog');
     if (!d) return;
+    const w = d.work, item = main => ([n, how]) => `<li class="${main}"><b>${esc(n)}</b>${esc(how)}</li>`;
     box.className = 'training t-demo';
     box.setAttribute('aria-label', name);
-    box.innerHTML = `<div class="t-screen"></div>
+    box.innerHTML = `<div class="t-screen" tabindex="-1" autofocus></div>
       ${d.loops.length > 1 ? `<div class="t-chips">${d.loops.map((id, i) => `<button type="button" data-loop="${id}" aria-pressed="${!i}">${esc(Demos.label(id))}</button>`).join('')}</div>` : ''}
       <h2>${esc(name)}</h2>
-      ${d.work ? `<p class="t-focus"><b>Focus</b>${esc(d.work.focus)}</p>
-        <h3>What should work</h3><ul class="t-works">${d.work.main.map(m => `<li class="main">${esc(m)}</li>`).join('')}${d.work.help.map(m => `<li>${esc(m)}</li>`).join('')}</ul>
-        <p class="t-key"><i class="main"></i>Main muscles<i></i>Helping</p><p>${esc(d.work.feel)}</p><h3>How to do it</h3>` : ''}
+      ${w ? `<div data-effort></div><p class="t-focus"><b>Focus</b>${esc(w.focus)}</p>
+        <h3>What should work</h3><ul class="t-works">${w.main.map(item('main')).join('')}${w.help.map(item('help')).join('')}</ul>
+        <p class="t-key"><i class="main"></i>Main muscles<i></i>Helping</p><p>${esc(w.feel)}</p><h3>How to do it</h3>` : ''}
       <ul>${d.cues.map(c => `<li>${esc(c)}</li>`).join('')}</ul>
-      ${d.real ? `<a class="t-row" href="${esc(d.real.url)}" target="_blank" rel="noopener"><span><b>Watch a real climber</b><small>${esc(d.real.title)}, on YouTube. Needs a signal.</small></span></a>` : ''}
-      ${d.work ? '<p class="t-credit">Anatomy: <a href="https://www.z-anatomy.com" target="_blank" rel="noopener">Z-Anatomy</a>, CC BY-SA 4.0, from BodyParts3D, The Database Center for Life Science, CC BY-SA 2.1 Japan. These loops are shared under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p>' : ''}
+      ${d.real ? `<a class="t-row" href="${esc(d.real.url)}" target="_blank" rel="noopener"><span><b>Watch it explained</b><small>${esc(d.real.title)}, on YouTube. Needs a signal.</small></span></a>` : ''}
+      ${w ? '<p class="t-credit"><span data-clip></span>Anatomy: <a href="https://www.z-anatomy.com" target="_blank" rel="noopener">Z-Anatomy</a>, CC BY-SA 4.0, from BodyParts3D, The Database Center for Life Science, CC BY-SA 2.1 Japan. The muscle loops are shared under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p>' : ''}
       <button type="button" class="btn secondary" data-close>Close</button>`;
     const screen = box.firstElementChild;
-    let blob, turn = 0;
-    const free = () => { if (blob) URL.revokeObjectURL(blob); blob = null; };
+    let blobs = [], turn = 0, frame;
+    const free = () => { cancelAnimationFrame(frame); blobs.forEach(b => URL.revokeObjectURL(b)); blobs = []; };
+    const load = async (id, ext) => {
+      const got = await fetch(demoUrl(id, ext));
+      if (!got.ok) throw Error(got.status);
+      return new Blob([await got.blob()], { type: 'video/mp4' });
+    };
+    const videoOf = (blob, label) => {
+      const src = URL.createObjectURL(blob), v = Object.assign(document.createElement('video'), { muted: true, loop: true, playsInline: true, src });
+      blobs.push(src);
+      v.setAttribute('aria-label', label);
+      return v;
+    };
     async function play(id) {
-      const mine = ++turn, v = Demos.versions[id];
+      const mine = ++turn, v = Demos.versions[id], clip = v.real && Demos.clips[id], chart = box.querySelector('[data-effort]');
       free();
       screen.style.aspectRatio = `${v.w} / ${v.h}`;
       screen.style.setProperty('--shape', v.w / v.h);
       screen.innerHTML = `<img src="${demoUrl(id, 'webp')}" alt="">`;
+      if (chart) {
+        chart.innerHTML = v.effort ? effortChart(v.effort, w.basis) : '';
+        box.querySelector('[data-clip]').innerHTML = clip ? `Clip: <a href="${esc(clip[1])}" target="_blank" rel="noopener">${esc(clip[0])}</a>, <a href="${esc(clip[3])}" target="_blank" rel="noopener">${esc(clip[2])}</a>, cropped and retimed. ` : '';
+      }
       try {
-        const got = await fetch(demoUrl(id, 'mp4'));
-        if (!got.ok) throw Error(got.status);
-        const file = await got.blob();
+        const files = await Promise.all([load(id, 'mp4'), clip ? load(id, 'real').catch(() => null) : null]);
         if (mine !== turn) return;
-        blob = URL.createObjectURL(new Blob([file], { type: 'video/mp4' }));
-        const video = Object.assign(document.createElement('video'), { muted: true, loop: true, playsInline: true, controls: calm.matches, src: blob });
-        video.setAttribute('aria-label', `${name}, animated`);
+        const video = videoOf(files[0], `${name}, animated`), real = files[1] && videoOf(files[1], `${name}, a real climber`);
+        video.controls = calm.matches && !real;
         video.addEventListener('playing', () => { screen.style.background = 'none'; screen.querySelector('img')?.remove(); }, { once: true });
         screen.append(video);
-        if (calm.matches) return;                             // reduced motion: they press play
-        await video.play();
+        if (real) {
+          const swap = Object.assign(document.createElement('button'), { type: 'button', className: 't-flip' });
+          const say = () => swap.setAttribute('aria-label', screen.classList.contains('t-real') ? 'Show the muscles large' : 'Show the real climber large');
+          swap.addEventListener('click', () => { screen.classList.toggle('t-real'); say(); });
+          real.className = 'real'; say();
+          screen.append(real, swap);
+        }
+        const line = chart?.querySelector('em'), hills = chart?.querySelector('.t-hills');
+        const follow = () => {                                 // keep the clip and the line in step with the muscles
+          if (line && video.duration) line.style.left = video.currentTime / video.duration * 100 + '%';
+          if (real && !real.seeking && Math.abs(real.currentTime - video.currentTime) > .09) real.currentTime = video.currentTime;
+          frame = requestAnimationFrame(follow);
+        };
+        follow();
+        if (hills) {
+          const seek = ev => { const r = hills.getBoundingClientRect(); video.currentTime = clamp((ev.clientX - r.left) / r.width, 0, .999) * video.duration; };
+          hills.addEventListener('pointerdown', ev => { hills.setPointerCapture(ev.pointerId); video.pause(); real?.pause(); seek(ev); });
+          hills.addEventListener('pointermove', ev => { if (hills.hasPointerCapture(ev.pointerId)) seek(ev); });
+          hills.addEventListener('lostpointercapture', () => { if (!calm.matches) { video.play(); real?.play(); } });
+        }
+        if (calm.matches) return;                             // reduced motion: they press play, or drag along the chart
+        await Promise.all([video.play(), real?.play()]);
       } catch (e) {
         if (mine !== turn || e.name === 'AbortError') return;
         if (e.name === 'NotAllowedError') { const v = screen.querySelector('video'); if (v) v.controls = true; return; }   // low power mode

@@ -1,6 +1,7 @@
 """Turn rendered frames into the app's loops: pack.py FRAMES [name ...]
 
-FRAMES holds one folder per exercise from render.py. Writes static/training/demos and the versions in demos.js.
+FRAMES holds one folder per shot from shoot.py. Labels the frames, writes the loop, its still and its effort curves to
+static/training/demos and demos.js. A real clip from footage.py beside it, NAME-real.mp4, is picked up too.
 """
 import hashlib
 import json
@@ -9,53 +10,47 @@ import re
 import subprocess
 import sys
 
+import numpy as np
 from PIL import Image
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import catalog  # noqa: E402
-from moves import upto  # noqa: E402
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from shots import SHOTS  # noqa: E402
 
-STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "static", "training")
-LOCK = {"locktop": 52, "lock90": 25, "lock120": 18}               # pull-up frames where the elbows reach that angle
-frames, only = sys.argv[1], sys.argv[2:]
-out = os.path.join(STATIC, "demos")
-os.makedirs(out, exist_ok=True)
+STATIC = os.path.join(HERE, "..", "..", "static", "training")
+POINTS = 48
 
 
-def play(name):
-    if name in LOCK:
-        n = LOCK[name]
-        return "pullup", [0] * 5 + upto(0, 8) + upto(8, n)[::2] + [n] * 45 + upto(n, 0), n
-    m = catalog.MOVES[name]
-    return name, m.play, m.last
+def effort(Q):
+    """Each labelled muscle's curve over the loop, 0 to 100, and where the phases of the move begin."""
+    order = Q.order()
+    at = np.linspace(0, len(order) - 1, POINTS).round().astype(int)
+    rows = []
+    for text, _, what, _, _, kind in Q.labels:
+        if isinstance(what, str):
+            rows.append([text, kind, [round(100 * float(Q.effort(order[n][0] / Q.fps, order[n][1])[what.rsplit(".", 1)[0]])) for n in at]])
+    back = next(n for n, (_, b) in enumerate(order) if b)
+    phases = [[name, round((back if t is None else next(n for n, (i, _) in enumerate(order) if i / Q.fps >= t)) / len(order), 3)] for name, t in Q.phases]
+    return {"phases": phases, "rows": rows}
 
 
-for name in [*catalog.MOVES, *LOCK]:
-    folder, order, last = play(name)
-    folder = os.path.join(frames, folder)
-    if (only and name not in only) or not all(os.path.exists(f"{folder}/{i:04d}.jpg") for i in range(last + 1)):
-        continue
-    turn = 11 if name == "armcircles" else 7 if name == "jog" else 24 if name == "forearmstretch" else last
-    still = Image.open(f"{folder}/{turn:04d}.jpg")
-    side = min(still.size)
-    x, y = (still.width - side) // 2, (still.height - side) // 3
-    still.crop((x, y, x + side, y + side)).resize((240, 240), Image.LANCZOS).save(f"{out}/{name}.webp", quality=78, method=6)
-    with open(f"{folder}/{name}.txt", "w") as f:
-        f.writelines(f"file '{i:04d}.jpg'\nduration 0.05\n" for i in order)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-i", f"{folder}/{name}.txt", "-vf", "fps=20,format=yuv420p",
-                    "-c:v", "libx264", "-profile:v", "high", "-crf", "26", "-preset", "veryslow", "-movflags", "+faststart", "-an", f"{out}/{name}.mp4"], check=True)
-    print(name, os.path.getsize(f"{out}/{name}.mp4") // 1000, "KB", flush=True)
-
-versions = {}
-for f in sorted(os.listdir(out)):
-    if f.endswith(".mp4"):
-        name = f[:-4]
-        data = open(f"{out}/{f}", "rb").read() + open(f"{out}/{name}.webp", "rb").read()
-        folder, _, _ = play(name)
-        w, h = Image.open(f"{frames}/{folder}/0000.jpg").size if os.path.exists(f"{frames}/{folder}/0000.jpg") else (0, 0)
-        versions[name] = {"v": hashlib.sha1(data).hexdigest()[:8], "w": w, "h": h}
-path = os.path.join(STATIC, "demos.js")
-s = open(path, encoding="utf-8").read()
-s = re.sub(r"/\*versions\*/.*?/\*end\*/", lambda _: f"/*versions*/{json.dumps(versions, separators=(',', ':'))}/*end*/", s, flags=re.S)
-open(path, "w", encoding="utf-8").write(s)
-print(len(versions), "loops", sum(os.path.getsize(f"{out}/{f}") for f in os.listdir(out)) // 1000, "KB")
+if __name__ == "__main__":
+    frames, only = sys.argv[1], sys.argv[2:]
+    out = os.path.join(STATIC, "demos")
+    path = os.path.join(STATIC, "demos.js")
+    s = open(path, encoding="utf-8").read()
+    versions = json.loads(re.search(r"/\*versions\*/(.*?)/\*end\*/", s, re.S)[1])
+    for name, Q in SHOTS.items():
+        folder = os.path.join(frames, name)
+        if only and name not in only or not os.path.isdir(folder):
+            continue
+        subprocess.run([sys.executable, os.path.join(HERE, "label.py"), name, folder, f"{out}/{name}.mp4"], check=True)
+        still, box = Q.still
+        Image.open(f"{folder}/{still}.jpg").crop(box).resize((240, 240), Image.LANCZOS).save(f"{out}/{name}.webp", quality=80, method=6)
+        names = [f"{name}.mp4", f"{name}.webp"] + [f"{name}-real.mp4"] * os.path.exists(f"{out}/{name}-real.mp4")
+        data = b"".join(open(f"{out}/{f}", "rb").read() for f in names)
+        versions[name] = {"v": hashlib.sha1(data).hexdigest()[:8], "w": Q.size[0], "h": Q.size[1], **({"real": 1} if len(names) > 2 else {}), "effort": effort(Q)}
+    text = json.dumps(versions, separators=(",", ":"))
+    s = re.sub(r"/\*versions\*/.*?/\*end\*/", lambda _: f"/*versions*/{text}/*end*/", s, flags=re.S)
+    open(path, "w", encoding="utf-8").write(s)
+    print(len(versions), "loops", sum(os.path.getsize(f"{out}/{f}") for f in os.listdir(out)) // 1000, "KB")

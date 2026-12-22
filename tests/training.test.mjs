@@ -132,5 +132,9 @@ test('every exercise in the built-in workouts has a demo, and its files are ther
   }
   for (const [name, [loops]] of Object.entries(Demos.of)) for (const id of loops) assert.ok(Demos.versions[id], `${name}: ${id}`);
   for (const f of Demos.files) assert.ok(files(f), f);
+  for (const [id, v] of Object.entries(Demos.versions)) {
+    if (v.real) assert.equal(Demos.clips[id].length, 4, `${id}: a real clip needs its credit`);
+    if (v.effort) for (const [muscle, , pts] of v.effort.rows) assert.ok(Math.max(...pts) >= 98, `${id}: ${muscle} never reaches its own peak`);
+  }
   assert.equal(Demos.find('Something I made up'), null);
 });
