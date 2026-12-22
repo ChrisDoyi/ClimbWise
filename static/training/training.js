@@ -237,61 +237,44 @@
         <p class="t-key"><i class="main"></i>Main muscles<i></i>Helping</p><p>${esc(w.feel)}</p><h3>How to do it</h3>` : ''}
       <ul>${d.cues.map(c => `<li>${esc(c)}</li>`).join('')}</ul>
       ${d.real ? `<a class="t-row" href="${esc(d.real.url)}" target="_blank" rel="noopener"><span><b>Watch it explained</b><small>${esc(d.real.title)}, on YouTube. Needs a signal.</small></span></a>` : ''}
-      ${w ? '<p class="t-credit"><span data-clip></span>Anatomy: <a href="https://www.z-anatomy.com" target="_blank" rel="noopener">Z-Anatomy</a>, CC BY-SA 4.0, from BodyParts3D, The Database Center for Life Science, CC BY-SA 2.1 Japan. The muscle loops are shared under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p>' : ''}
+      ${w ? '<p class="t-credit">Anatomy: <a href="https://www.z-anatomy.com" target="_blank" rel="noopener">Z-Anatomy</a>, CC BY-SA 4.0, from BodyParts3D, The Database Center for Life Science, CC BY-SA 2.1 Japan. The muscle loops are shared under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.</p>' : ''}
       <button type="button" class="btn secondary" data-close>Close</button>`;
     const screen = box.firstElementChild;
-    let blobs = [], turn = 0, frame;
-    const free = () => { cancelAnimationFrame(frame); blobs.forEach(b => URL.revokeObjectURL(b)); blobs = []; };
-    const load = async (id, ext) => {
-      const got = await fetch(demoUrl(id, ext));
-      if (!got.ok) throw Error(got.status);
-      return new Blob([await got.blob()], { type: 'video/mp4' });
-    };
-    const videoOf = (blob, label) => {
-      const src = URL.createObjectURL(blob), v = Object.assign(document.createElement('video'), { muted: true, loop: true, playsInline: true, src });
-      blobs.push(src);
-      v.setAttribute('aria-label', label);
-      return v;
-    };
+    let blob, turn = 0, frame;
+    const free = () => { cancelAnimationFrame(frame); if (blob) URL.revokeObjectURL(blob); blob = null; };
     async function play(id) {
-      const mine = ++turn, v = Demos.versions[id], clip = v.real && Demos.clips[id], chart = box.querySelector('[data-effort]');
+      const mine = ++turn, v = Demos.versions[id], chart = box.querySelector('[data-effort]');
       free();
       screen.style.aspectRatio = `${v.w} / ${v.h}`;
       screen.style.setProperty('--shape', v.w / v.h);
       screen.innerHTML = `<img src="${demoUrl(id, 'webp')}" alt="">`;
       if (chart) {
         chart.innerHTML = v.effort ? effortChart(v.effort, w.basis) : '';
-        box.querySelector('[data-clip]').innerHTML = clip ? `Clip: <a href="${esc(clip[1])}" target="_blank" rel="noopener">${esc(clip[0])}</a>, <a href="${esc(clip[3])}" target="_blank" rel="noopener">${esc(clip[2])}</a>, cropped and retimed. ` : '';
       }
       try {
-        const files = await Promise.all([load(id, 'mp4'), clip ? load(id, 'real').catch(() => null) : null]);
+        const got = await fetch(demoUrl(id, 'mp4'));
+        if (!got.ok) throw Error(got.status);
+        const file = await got.blob();
         if (mine !== turn) return;
-        const video = videoOf(files[0], `${name}, animated`), real = files[1] && videoOf(files[1], `${name}, a real climber`);
-        video.controls = calm.matches && !real;
+        blob = URL.createObjectURL(new Blob([file], { type: 'video/mp4' }));
+        const video = Object.assign(document.createElement('video'), { muted: true, loop: true, playsInline: true, controls: calm.matches, src: blob });
+        video.setAttribute('aria-label', `${name}, animated`);
         video.addEventListener('playing', () => { screen.style.background = 'none'; screen.querySelector('img')?.remove(); }, { once: true });
         screen.append(video);
-        if (real) {
-          const swap = Object.assign(document.createElement('button'), { type: 'button', className: 't-flip' });
-          const say = () => swap.setAttribute('aria-label', screen.classList.contains('t-real') ? 'Show the muscles large' : 'Show the real climber large');
-          swap.addEventListener('click', () => { screen.classList.toggle('t-real'); say(); });
-          real.className = 'real'; say();
-          screen.append(real, swap);
-        }
         const line = chart?.querySelector('em'), hills = chart?.querySelector('.t-hills');
-        const follow = () => {                                 // keep the clip and the line in step with the muscles
+        const follow = () => {                                 // the line moves with the video
           if (line && video.duration) line.style.left = video.currentTime / video.duration * 100 + '%';
-          if (real && !real.seeking && Math.abs(real.currentTime - video.currentTime) > .09) real.currentTime = video.currentTime;
           frame = requestAnimationFrame(follow);
         };
         follow();
         if (hills) {
           const seek = ev => { const r = hills.getBoundingClientRect(); video.currentTime = clamp((ev.clientX - r.left) / r.width, 0, .999) * video.duration; };
-          hills.addEventListener('pointerdown', ev => { hills.setPointerCapture(ev.pointerId); video.pause(); real?.pause(); seek(ev); });
+          hills.addEventListener('pointerdown', ev => { hills.setPointerCapture(ev.pointerId); video.pause(); seek(ev); });
           hills.addEventListener('pointermove', ev => { if (hills.hasPointerCapture(ev.pointerId)) seek(ev); });
-          hills.addEventListener('lostpointercapture', () => { if (!calm.matches) { video.play(); real?.play(); } });
+          hills.addEventListener('lostpointercapture', () => { if (!calm.matches) video.play(); });
         }
         if (calm.matches) return;                             // reduced motion: they press play, or drag along the chart
-        await Promise.all([video.play(), real?.play()]);
+        await video.play();
       } catch (e) {
         if (mine !== turn || e.name === 'AbortError') return;
         if (e.name === 'NotAllowedError') { const v = screen.querySelector('video'); if (v) v.controls = true; return; }   // low power mode

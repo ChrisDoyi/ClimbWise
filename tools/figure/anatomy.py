@@ -6,6 +6,7 @@ import re
 
 import bpy
 import mathutils
+import mathutils.bvhtree
 import numpy as np
 import scipy.sparse
 
@@ -32,6 +33,7 @@ GROUPS = {
     "ankle": r"Fibularis|Tibialis posterior",
 }
 SHEETS = re.compile(r"Latissimus|ectoralis|Teres major|Serratus anterior|Subscapularis|Descending part of trap")   # pulled straight, they do not bulge
+FLAT = re.compile(r"trapezius|Rhomboid|Infraspinatus|Teres|abdominal|abdominis|Gluteus medius")
 HIDDEN = re.compile(r"ntercostal|nterspinal|ntertransvers|Rotatores|Levatores|Transversus thoracis|capitis|Transversalis|Coccyx")
 
 
@@ -76,6 +78,10 @@ def muscle_mat(tendon=.30):
     m.t.links.new(ramp.outputs[0], tint.inputs["Scale"])
     m.set("Base Color", tint.outputs[0])
     m.bump(noise.outputs["Fac"], .22, .0012)
+    for q in m.t.nodes:
+        if q.type == "BUMP":                                          # fibres stand out when the muscle is tight
+            tight = m.node("MapRange", {"Value": info.outputs["Alpha"], "To Min": .15, "To Max": .75})
+            m.t.links.new(tight.outputs[0], q.inputs["Strength"])
     glow = m.node("Math", {0: info.outputs["Alpha"], 1: .30}, operation="MULTIPLY")
     m.set("Emission Color", lit.outputs[2])
     m.set("Emission Strength", glow.outputs[0])
@@ -90,12 +96,71 @@ def fibres(v):
     return c @ r.T * [14, 420, 420] + v[:1] * 97
 
 
+class Belly:
+    """What makes one muscle swell: how thick it is at each point, and how long it is from end to end."""
+
+    def __init__(self, v, faces, tendon, sheet):
+
+        tri = np.array([(f[0], f[i], f[i + 1]) for f in faces for i in range(1, len(f) - 1)])
+        if np.einsum("ij,ij->i", v[tri[:, 0]], np.cross(v[tri[:, 1]], v[tri[:, 2]])).sum() < 0:
+            tri = tri[:, ::-1]                                        # some pieces are inside out
+        self.tri, n = tri, len(v)
+        flat = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])
+        a = scipy.sparse.coo_matrix((np.ones(len(flat) * 2), (np.r_[flat[:, 0], flat[:, 1]], np.r_[flat[:, 1], flat[:, 0]])), (n, n)).tocsr()
+        a.data[:] = 1
+        self.near = scipy.sparse.diags(1 / np.maximum(np.asarray(a.sum(1)).ravel(), 1)) @ a
+        tree = mathutils.bvhtree.BVHTree.FromPolygons(v.tolist(), tri.tolist())
+        nor, thick = self.normals(v), np.zeros(n)
+        for i, (p, q) in enumerate(zip(v, nor)):
+            hit = tree.ray_cast(p - q * 2e-4, -q, .08)
+            thick[i] = hit[3] or 0
+        meat = np.zeros(n)                                            # tendons keep their width
+        count = np.zeros(n)
+        for f, t in zip(faces, tendon):
+            meat[list(f)] += not t
+            count[list(f)] += 1
+        w = np.minimum(thick, np.percentile(thick, 90)) * meat / np.maximum(count, 1)
+        for _ in range(14):
+            w = self.near @ w
+        self.half = w / 2
+        self.gain, self.draw = (5.0, .20) if sheet else (1.7, .42)    # thin sheets would hardly show it
+        c = v - v.mean(0)
+        s = c @ np.linalg.svd(c[:: max(1, n // 2000)], full_matrices=False)[2][0]
+        self.slices = [np.flatnonzero((s >= a) & (s <= b)) for a, b in zip(np.percentile(s, [0, 3, 20, 40, 60, 80, 97]), np.percentile(s, [3, 12, 28, 48, 68, 88, 100]))]
+        self.rest = self.length(v)
+        self.s = np.clip((s - s.min()) / np.ptp(s), 0, 1)
+        self.knots = np.array([self.s[i].mean() for i in self.slices])
+
+    def normals(self, v):
+        t = self.tri
+        f = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
+        n = np.stack([np.bincount(t.ravel(), np.repeat(f[:, k], 3), len(v)) for k in range(3)], 1)
+        return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+
+    def length(self, v):
+        c = np.array([v[i].mean(0) for i in self.slices])
+        return np.linalg.norm(np.diff(c, axis=0), axis=1).sum()
+
+    def swell(self, v, effort):
+        """The same muscle fuller: more as it gets shorter, and more as it works harder."""
+        short = np.clip(self.rest / self.length(v) - 1, -.25, .45)
+        k = (1.1 * short + .42 * effort) * self.gain
+        c = np.array([v[i].mean(0) for i in self.slices])
+        run = np.gradient(c, self.knots, axis=0)
+        run = np.stack([np.interp(self.s, self.knots, run[:, i]) for i in range(3)], 1)
+        pull = np.sin(2 * np.pi * self.s) / (2 * np.pi) * self.draw * effort      # both ends of the belly draw in, the tendons follow
+        out = self.normals(v)
+        for _ in range(12):                                           # one smooth belly, not every fold on its own
+            out = self.near @ out
+        return v + out * (self.half * k)[:, None] + run * pull[:, None]
+
+
 class Ecorche:
     shoes = True
 
     def __init__(self, clear=(), hide=None, only=None):
         """`clear` leaves a hand or foot open; `hide` cuts muscles away to show those below; `only="L"` keeps one arm."""
-        self.only = only
+        self.only, self.bellies, self.pale, self.level = only, {}, {}, {}
         b = self.b = B.Body(muscle=.85, light=.6)
         B.prepare(b)
         self.parts, self.objects = atlas.load(b), {}
@@ -119,6 +184,7 @@ class Ecorche:
                 a.data.foreach_set("vector", fibres(v).astype(np.float32).ravel())
                 a = o.data.attributes.new("pale", "FLOAT", "FACE")
                 a.data.foreach_set("value", x["tendon"][keep].astype(np.float32))
+                self.pale[k] = x["tendon"][keep] > .5
             o.color = (*S.lin(MAIN)[:3], 0)
             self.objects[k] = o, Driven(b, v, x["w"][used])
             self.objects[k][1].sheet = bool(SHEETS.search(k))
@@ -127,7 +193,7 @@ class Ecorche:
     # where the plain skin starts: (point, direction out of the body)
     def cuts(self):
         h = self.b.head
-        c = {"head": (np.array([0, -.02, .690]), unit([0, .45, 1]))}
+        c = {"head": (np.array([0, -.02, .680]), unit([0, -.75, 1]))}
         for s in "LR":
             w, e = h[f"wrist.{s}"], h[f"lowerarm01.{s}"]
             c[f"hand.{s}"] = w - unit(w - e) * .004, unit(w - e)
@@ -201,6 +267,9 @@ class Ecorche:
                     if r.search(k):
                         o.color = (*S.lin(colour)[:3], 0)
                         self.on.setdefault(g, []).append(k)
+                        if k not in self.bellies:
+                            x, d = self.parts[k], self.objects[k][1]
+                            self.bellies[k] = Belly(d.v, [tuple(p.vertices) for p in o.data.polygons], self.pale[k], d.sheet or bool(FLAT.search(k)))
         return self.on
 
     def heat(self, level):
@@ -208,6 +277,7 @@ class Ecorche:
             x = level if np.isscalar(level) else level.get(g, 0)
             x = np.clip(x, 0, 1) ** 1.5                               # so the hardest moment stands out
             for k in names:
+                self.level[k] = float(np.clip(x, 0, 1))
                 o = self.objects[k][0]
                 o.color = (*o.color[:3], float(x))
                 o.update_tag()
@@ -234,6 +304,8 @@ class Ecorche:
             S.move(o, p.P[k] + (rest - self.b.head[k]) @ p.R[k].T)
         for names, d, ends, blend in self.batches():
             for k, part in zip(names, np.split(blend(d, p), ends)):
+                if k in self.bellies:
+                    part = self.bellies[k].swell(part, self.level.get(k, 0))
                 S.move(self.objects[k][0], part)
         return v
 

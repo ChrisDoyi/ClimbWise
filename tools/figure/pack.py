@@ -1,7 +1,7 @@
 """Turn rendered frames into the app's loops: pack.py FRAMES [name ...]
 
 FRAMES holds one folder per shot from shoot.py. Labels the frames, writes the loop, its still and its effort curves to
-static/training/demos and demos.js. A real clip from footage.py beside it, NAME-real.mp4, is picked up too.
+static/training/demos and demos.js.
 """
 import hashlib
 import json
@@ -47,9 +47,8 @@ if __name__ == "__main__":
         subprocess.run([sys.executable, os.path.join(HERE, "label.py"), name, folder, f"{out}/{name}.mp4"], check=True)
         still, box = Q.still
         Image.open(f"{folder}/{still}.jpg").crop(box).resize((240, 240), Image.LANCZOS).save(f"{out}/{name}.webp", quality=80, method=6)
-        names = [f"{name}.mp4", f"{name}.webp"] + [f"{name}-real.mp4"] * os.path.exists(f"{out}/{name}-real.mp4")
-        data = b"".join(open(f"{out}/{f}", "rb").read() for f in names)
-        versions[name] = {"v": hashlib.sha1(data).hexdigest()[:8], "w": Q.size[0], "h": Q.size[1], **({"real": 1} if len(names) > 2 else {}), "effort": effort(Q)}
+        data = b"".join(open(f"{out}/{name}.{x}", "rb").read() for x in ("mp4", "webp"))
+        versions[name] = {"v": hashlib.sha1(data).hexdigest()[:8], "w": Q.size[0], "h": Q.size[1], "effort": effort(Q)}
     text = json.dumps(versions, separators=(",", ":"))
     s = re.sub(r"/\*versions\*/.*?/\*end\*/", lambda _: f"/*versions*/{text}/*end*/", s, flags=re.S)
     open(path, "w", encoding="utf-8").write(s)

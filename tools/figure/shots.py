@@ -64,11 +64,6 @@ class PullUp(Shot):
     phases = [("Hang", 0), ("Pull", .5), ("Top", 2.35), ("Lower", None)]
 
     @staticmethod
-    def progress(t):
-        """How far up, 0 to 1."""
-        return ease(t, .3, 2.6)
-
-    @staticmethod
     def effort(t, back):
         x = max(0, (t - .3) / 2.3)                                      # 0 hanging, 1 chin over the bar
         if back:
@@ -83,6 +78,21 @@ class PullUp(Shot):
 
     def props(self):
         S.tube("bar", [[x, 0, self.m.BAR] for x in np.linspace(-.8, .8, 8)], .016, S.Mat("steel", "#4a3d5a", .35, Metallic=.7))
+
+
+class PullUpArm(PullUp):
+    """The same pull from the front, close on one arm."""
+    still = "0040", (60, 190, 540, 670)
+    main, help = ("biceps", "brachialis"), ("brachioradialis", "lats", "teres")
+    labels = [
+        ("Biceps", "gets shorter\nand thicker", "biceps.l", "r", .07, "main"),
+        ("Brachialis", "pulls from\nunderneath", "brachialis.l", "r", .82, "main"),
+    ]
+
+    def camera(self, t):
+        P = self.m.c.p.P                                                # rides along with the upper arm
+        at = (P["upperarm01.L"] + P["lowerarm01.L"]) / 2 + [.02, 0, .03]
+        return at + [-.25, -1.5, .08], at, 118
 
 
 class HalfCrimp(Shot):
@@ -117,4 +127,4 @@ class HalfCrimp(Shot):
         S.rounded("edge", (.125, .05, .03), (.2, -.075, self.m.EDGE - .015), S.wood(), .004)
 
 
-SHOTS = {"pullup": PullUp, "halfcrimp": HalfCrimp}
+SHOTS = {"pullup": PullUp, "pulluparm": PullUpArm, "halfcrimp": HalfCrimp}

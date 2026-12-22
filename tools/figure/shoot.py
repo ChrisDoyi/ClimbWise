@@ -32,6 +32,7 @@ for s in Q.ghost:
 q = Q(f)
 S.lean(getattr(q.m, "LEAN", 0))
 f.work(q.main, q.help)
+q.m.pose(q.last / q.fps / 2)
 pos, at, lens = q.camera(q.last / q.fps / 2)
 A.studio(at, q.floor, np.asarray(pos))
 q.props()

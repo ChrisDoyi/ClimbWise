@@ -152,10 +152,6 @@ body.t-lock{overflow:hidden}
 .t-screen{position:relative;width:min(100%,54dvh*var(--shape,1));margin:16px auto 14px;overflow:hidden;border-radius:16px;background:#33213e}
 .t-screen:focus{outline:none}
 .t-screen>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.t-screen>.real,.t-real>video:not(.real),.t-flip{z-index:1;inset:8px 8px auto auto;width:27%;height:auto;aspect-ratio:3/4;border-radius:12px;box-shadow:0 0 0 2px #f7eff8,0 4px 16px #0b051099}
-.t-real>video:not(.real),.t-real>.t-flip{inset:auto auto 8px 8px}
-.t-real>.real{z-index:0;inset:0;width:100%;height:100%;border-radius:0;box-shadow:none}
-.t-screen>.t-flip{z-index:2;padding:0;border:0;background:none;box-shadow:none;cursor:pointer}.t-flip:focus-visible{outline:3px solid #ffc65c;outline-offset:3px}
 .t-screen>p{height:auto;inset:auto 0 0;margin:0;padding:12px 16px;background:#140b18e6}
 .t-demo h2{margin:0 0 6px}.t-demo ul{margin:0 0 10px}.t-demo .btn{width:100%;position:sticky;bottom:0;z-index:3;box-shadow:0 24px 0 24px #241530}.training.t-demo .t-row{color:var(--t);text-decoration:none}
 .t-demo h3{margin:16px 0 6px;font-size:1rem}.t-demo p{margin:0 0 10px}
