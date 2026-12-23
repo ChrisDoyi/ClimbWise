@@ -387,7 +387,7 @@ def test_color_tap_sets_the_route_color(monkeypatch, tmp_path):
 
 
 def test_stray_same_color_hold_beside_the_route_is_left_out(monkeypatch, tmp_path):
-    """Chris's photo: a green hold of another route ~0.45 route-lengths to the side got included."""
+    """A green hold of another route ~0.45 route-lengths to the side got included."""
     monkeypatch.setenv("CLIMB_DETECTOR_WEIGHTS", str(tmp_path / "missing.pt"))
     img = np.full((1200, 900, 3), (200, 215, 225), np.uint8)
     for y in (1050, 850, 650, 450, 250):
@@ -418,7 +418,7 @@ def test_pull_override_wins_and_diagonal_holds_lean(client, synthetic_wall):
 @pytest.mark.parametrize("ang", [-60, -45, -35, -25, 25, 45, 60, 80, 90])
 @pytest.mark.parametrize("body_x", [100, 300])
 def test_pull_arrows_never_point_up(ang, body_x):
-    """A diagonal blue hold got an up-left arrow on Chris's overhang photo."""
+    """A diagonal blue hold got an up-left arrow on a real overhang photo."""
     from analyze import describe, pull_direction
     m = np.zeros((400, 400), np.uint8)
     cv2.ellipse(m, (200, 200), (90, 35), ang, 0, 360, 255, -1)
@@ -429,7 +429,7 @@ def test_pull_arrows_never_point_up(ang, body_x):
 
 
 def test_tiny_holds_next_to_big_ones_are_feet_even_with_a_bad_scale():
-    """Chris's blue route: big volumes as hands, tiny screw-ons on the left were treated as hands."""
+    """Big volumes as hands, tiny screw-ons on the left were treated as hands."""
     from analyze import infer_footholds
     big = [_h(i, 300, y, 60) for i, y in ((1, 900), (2, 600), (3, 300), (4, 100))]
     for h in big:

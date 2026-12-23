@@ -233,7 +233,7 @@ def test_pose_model_download_failure_is_explained(tmp_path, monkeypatch):
 
 
 def test_route_follows_the_climbers_hands_not_a_straight_line():
-    """Chris's clip: the route zig-zags left of the start->finish line; the straight corridor
+    """The route zig-zags left of the start->finish line; the straight corridor
     dropped the real holds. Holds the climber used, and holds near that path, stay."""
     holds = [square_hold(1, 400, 900, role="start"), square_hold(2, 150, 650), square_hold(3, 160, 420),
              square_hold(4, 420, 200, role="finish"), square_hold(5, 120, 540),   # near the path

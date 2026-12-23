@@ -23,7 +23,7 @@ import attempt
 from collections import OrderedDict
 from analyze import MAX_PHOTO_SIDE, analyze, reanalyze, to_json
 
-app = FastAPI(title="Climb Analyzer")
+app = FastAPI(title="ClimbWise")
 log = logging.getLogger("climb")
 
 

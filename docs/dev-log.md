@@ -1,5 +1,10 @@
-# Handoff log (Claude <-> Codex)
-Each entry records who, date, what changed, how to run, and what's next.
+# Development log
+
+ClimbWise was built by directing two AI coding agents, Claude and Codex. They worked in the same repo and used
+this log to hand work to each other. Entries are in the order they were written, so older ones describe earlier versions.
+"The owner" is Chris, who set the direction, tested on real climbs and made the product decisions. The app was called
+Climb Analyzer until 2026-12-23. `CODEX_PROMPT.md` and `NOTES_FOR_CLAUDE.md`, mentioned below, were the agents' task
+queue and message file; they were removed when the repo was tidied.
 
 ## Claude, 2026-12-17
 - Switched route color matching to Lab a*b* (fixes lit/shadowed holds on plain walls).
@@ -44,27 +49,22 @@ Each entry records who, date, what changed, how to run, and what's next.
 - Verified in headless Chrome: JPEG and HEIC uploads -> tap -> Analyze -> result. 8 tests pass.
 
 ## Claude, 2026-12-17 — Missed holds, slab, auto scale, angle
-- Route color matching (`color_matches()` in analyze.py, now shared by detector.select_route) also accepts the same hue when it is MORE saturated. Chris's orange slab missed 4 big vivid holds on the blue panel; that test now finds 8 vs 4. Plain-wall counts unchanged; painted-wall red got a little greedier (detector path 31 -> 33).
+- Route color matching (`color_matches()` in analyze.py, now shared by detector.select_route) also accepts the same hue when it is MORE saturated. The owner's orange slab missed 4 big vivid holds on the blue panel; that test now finds 8 vs 4. Plain-wall counts unchanged; painted-wall red got a little greedier (detector path 31 -> 33).
 - `wall_style()`: slab / vertical / overhang / roof. Slab gets press/balance labels and feet-first move hints (high-step, weight shift) instead of dyno/flag advice. Grade treats slab like vertical (angle effect not fit below 0).
 - `scale.py`: px/cm from the bolt-hole (T-nut) grid, assumed 20 cm spacing, sanity-checked by route hold sizes (5-40 cm). Route height input is now optional (blank = auto). Response has a `scale` object.
 - UI: 'Measure with phone' sets wall angle from the tilt sensor (phone flat on the wall). iPhone Safari only allows this over https.
-- 11 tests pass. Next for Claude: fold in Chris's climber notes (what makes each style hard, body positioning, push vs pull) into per-style rules.
-
-## Next for Codex (2026-12-17) — see CODEX_PROMPT.md 'Round 2'
+- 11 tests pass. Next for Claude: fold in the owner's climber notes (what makes each style hard, body positioning, push vs pull) into per-style rules.
 
 ## Claude, 2026-12-17 — Hand-by-hand beta, balance (flag / barn door), README
-- `build_moves` now tracks left/right hands (`_choose_hand`: keep hands closest, penalise crossing) and adds Move.hand/technique/balance. Balance rule from Chris: staying hand + supporting foot on opposite sides; same side = barn door. Lateral reach -> flag (vertical) or drop knee (overhang/roof); long vertical -> high step / deadpoint; crossing -> cross-through; close -> match.
+- `build_moves` now tracks left/right hands (`_choose_hand`: keep hands closest, penalise crossing) and adds Move.hand/technique/balance. Balance rule from the owner: staying hand + supporting foot on opposite sides; same side = barn door. Lateral reach -> flag (vertical) or drop knee (overhang/roof); long vertical -> high step / deadpoint; crossing -> cross-through; close -> match.
 - reach_ratio stays hold-to-hold along the route so grade calibration is unchanged (MoonBoard MAE still 0.86).
-- README rewritten for a portfolio/resume: screenshots in docs/, results table, pipeline diagram. 14 tests incl. same-photo-same-result.
-- Chris's goal: consistent and polished, not perfect. Keep scope tight; prefer reliability and clear docs over new features.
+- README rewritten: screenshots in docs/, results table, pipeline diagram. 14 tests incl. same-photo-same-result.
 ## Claude, 2026-12-17 — Foothold detection, auto scale spacing
 - `infer_footholds` (analyze.py): on a fresh analysis, holds narrower than ~6 cm (or <9 cm and in the bottom 90 cm of the route) become role="foot". Top hold is never a foot; at least 2 hand holds kept. Manual role edits still win (reanalyze skips inference).
 - Flag / drop-knee cues now name the foothold to stand on ("Use foothold N for your right foot") or warn about barn door when none is near.
 - Grade uses hand holds only, so extra footholds no longer inflate it. MoonBoard MAE unchanged.
 - `choose_scale` tries bolt-grid spacings 20 / 14.1 / 10 cm and picks the one giving typical hold sizes (~15 cm). Route height field defaults to auto.
 - Codex Round 2 task 2 is done; focus on task 1 (route test set) and task 3 (HTTPS).
-## Claude, 2026-12-17 — Codex task queue
-- New live TASK QUEUE at the bottom of CODEX_PROMPT.md (Q1–Q9 + backlog). Codex: on every check-in, claim the first `[ ]` task by marking it `[~] Codex` and pushing, then do it. Claude reviews each push and refills the queue.
 ## Claude, 2026-12-17 — Hips-first cues, queue Q10–Q13
 - Balance cues now lead with the hips ("hips first: shift your hips left over your left foot, then reach"), from coaching research (move proximal to distal).
 - Added Q10 spoiler-free mode, Q11 technique library, Q12 confidence + flip arrows, Q13 project log to the Codex queue (from the research write-up: other AI climbing coaches analyze video of your attempt; photo-beta is criticised for spoiling the fun and guessing).
@@ -83,27 +83,6 @@ Each entry records who, date, what changed, how to run, and what's next.
 - A synthetic wall verifies that tapping either of two same-color routes selects only its three holds, including one reached through an intermediate hold. `python -m pytest -q` passed all 20 tests without weights.
 - The painted-wall comparison is pending the trained checkpoint. Use the same `models/holds.pt`, original image and red tap `(2254, 1975)` for the before and after runs.
 
-## STATE OF THE PROJECT (Claude, 2026-12-17) — read this first in a new thread
-**What it is.** Climb Analyzer: phone web app. Photo of a gym boulder + tap one hold -> route holds outlined, hold type and pull arrow per hold, hand-by-hand beta with technique and balance cues, V-grade estimate. Repo: github.com/ChrisDoyi/climbing-analyzer (private), branch master. Pushing to master is allowed (Chris said so). CI: GitHub Actions runs pytest on every push (20 tests, no weights needed).
-
-**Chris's goals and preferences.** Resume/portfolio project: consistent and polished beats perfect; keep scope tight. Chris climbs: wants real technique (flagging, barn door, drop knee, hips first). Skip slab detail for now. Wants Codex busy at all times (Codex checks every 10 min for tasks). Token-conscious: keep threads lean. Chris uses a Mac (GitHub Desktop) and a Windows PC (`C:\Users\Chris\Documents\ChatGPT\Climbing tool`).
-
-**Architecture.**
-- `server.py` FastAPI: `/api/analyze` (photo + tap + wall_angle, height, ape, route_height_m=0 auto), `/api/reanalyze` (edited holds), `/api/preview` (HEIC -> JPEG). HEIC via pillow-heif.
-- `detector.py` (Codex): YOLOv8n-seg hold masks from `models/holds.pt` (ClimbInst, CC BY-NC-SA, NOT in Git; Windows checkout has it, or `train_detector.py`). `select_route`: color match to the tapped hold + connected group (gap <= 10x median hold size). Falls back to color thresholding without weights.
-- `analyze.py` (Claude owns grade/moves/pull/feet): `color_matches` (Lab), `wall_style` (slab < -3, vertical, overhang 15-50, roof > 50), `choose_scale` (user height, else bolt grid from `scale.py` with 20/14.1/10 cm spacing chosen by hold-size prior, else 4 m), `infer_footholds` (small/low holds -> foot), `pull_direction`, `build_moves` (left/right hand tracking; techniques: flag, drop knee, cross-through, match, high step, deadpoint, static, weight shift, toe hook; balance cues hips-first; push-foot alignment, off-foot hip-width, heel vs toe hook), `estimate_grade` (linear model fit on 13,526 MoonBoard problems: MAE 0.86 vs 1.07 baseline; hand holds only; +1 grade per 12 deg past 40), `annotate`.
-- `static/index.html`: vanilla JS, take/upload photo, tap, phone tilt sensor (needs https on iPhone), hold edit, moves table.
-- `eval/`: MoonBoard grade eval (safe unpickler only; data file not currently in the container), `run_real.py`.
-
-**Codex queue** (bottom of CODEX_PROMPT.md): Q1 CI done, Q2 route separation done (Claude widened the gap after review). Next: Q3 detector/color badge, Q4 HTTPS, Q5 large-photo speed, Q6 save/share, Q7 route test set, Q8 Docker, Q9 ruff, Q10 spoiler-free mode, Q11 technique library, Q12 confidence + flip arrows, Q13 project log, then backlog. Protocol: Codex claims `[~]`, pushes, marks `[x]` + HANDOFF entry. Claude reviews each push (check real photos, not just tests: 3x gap passed tests but broke real routes).
-
-**Open issues / next big items.**
-- Painted-wall same-color over-selection (red route) still open.
-- Waiting on Chris: original slab photo (his was an annotated screenshot) and a real gym photo for README screenshots.
-- Next Claude feature: video "attempt check" (MediaPipe Pose on a clip, map hands/feet to holds, compare with suggested sequence, one mistake + one drill). Research write-up: https://claude.ai/artifact/1hZdQv5oukf9ZiY5YAWXfZ . A research thread sends findings.
-- Board mode (Kilter/MoonBoard layouts) later.
-- Commit as `git -c user.name="Claude" -c user.email="noreply@anthropic.com"`; `git pull --rebase` before push (Codex pushes often; HANDOFF.md conflicts: keep both sides).
-
 ## Codex, 2026-12-17 — Detector mode badge (Q3)
 - `POST /api/analyze` returns `detector: "yolo"` when the model ran, including empty detections, and `detector: "color"` when weights are missing.
 - The result shows “AI hold detector” or “Color mode” and keeps the original label when route edits are recalculated.
@@ -113,7 +92,7 @@ Each entry records who, date, what changed, how to run, and what's next.
 - Pipeline: sample ~10 fps -> ORB homography to frame 0 (hand-held OK) -> route read from the median frame (climber removed) with the normal `analyze()` -> MediaPipe PoseLandmarker (full model, auto-downloads to models/, gitignored) -> contacts (wrist/hand or toe/heel keypoint within 6 cm of a hold polygon for >= 0.5 s, 0.35 s dropouts bridged) -> `judge()`.
 - `judge()` metrics: topped / highest hold, hand sequence vs beta hand, skipped holds, foot re-placements (same foot back on same hold within 2 s), median elbow angle when both hands are on (straight arms; steep walls), hips outside the feet span with both feet on (vertical/slab). Picks ONE key mistake (highest severity >= 0.3) + drill from `DRILLS`, plus one "went well".
 - mediapipe added to requirements.txt (needs libEGL on headless Linux: `apt install libegl1 libgles2`). Tests use a fake pose function, no model needed. 30 tests pass.
-- Not yet validated on a real clip: need one from Chris. Next: tune thresholds on real attempts (Q14 eval set), foot-swap count from the research thread, timeline UI (Q15).
+- Not yet validated on a real clip: need one from the owner. Next: tune thresholds on real attempts (Q14 eval set), foot-swap count from the research thread, timeline UI (Q15).
 
 ## Codex, 2026-12-17 — HTTPS for phone tilt (Q4)
 - Run `./run_https.sh <LAN IPv4 address>` in the app's Python environment. OpenSSL generates a local CA and a server certificate, then Uvicorn listens on HTTPS port 8443.
@@ -125,18 +104,18 @@ Each entry records who, date, what changed, how to run, and what's next.
 - `POST /api/analyze` reports `timing_ms`. On the Mac, a 12.4 MP painted-wall JPEG took a median 160 ms in color mode, versus 103 ms for the 1600 px JPEG. TESTING.md has the method and measurements.
 - `python -m pytest -q` passed all 32 tests, including equal route and grade on a 4000 × 3000 fixture and its lossless 1600 × 1200 resize, plus edit round-trip. Next: Q6.
 
-## Claude, 2026-12-18 — Start and finish taps (Chris's idea)
-- Chris's attempt clip picked up a second green route on the far left. Now the user taps the start hold(s) and the finish hold (photo and video cards: "Start hold(s) / Finish hold / Clear" buttons, S/F markers).
+## Claude, 2026-12-18 — Start and finish taps (the owner's idea)
+- The owner's attempt clip picked up a second green route on the far left. Now the user taps the start hold(s) and the finish hold (photo and video cards: "Start hold(s) / Finish hold / Clear" buttons, S/F markers).
 - API: optional `marks` form field on /api/analyze and /api/attempt: JSON [{x,y in 0..1, role: start|finish}], max 4. `analyze(..., marks=[(x_px, y_px, role)])` -> `apply_marks()`: tapped holds always kept with that role; with a finish, only holds within a corridor around the start->finish line (half width 0.25 x line length + 1 x median hold size (was 0.35 + 1.5; let a far-left hold of another route in), from 0.6 x length below the start to just past the finish). Auto start/finish roles only apply when none were tapped.
 - Also: attempt check reads a steady mid-clip frame (not frame 0), unexpected server errors come back as JSON, pose model download uses certifi (`python download_pose_model.py`). 37 tests pass.
 - Follow-up (2026-12-18): shared black/grey volumes. Taps on grey/black/white (Lab chroma < 12, `is_achromatic`) no longer set the route color; the first colorful start/finish tap does. New "Route color" tap mode (role "color", up to 4): those holds set the color (union of each seed's route) and are always kept. 39 tests pass.
-- Pull arrows (2026-12-18): holds only slightly longer than wide (elongation 1.25-1.6) now lean from straight down toward the normal of their long axis (Chris: a diagonal green sloper got a straight-down arrow). New `Hold.pull_override` + `pull_override` in /api/reanalyze edits wins over the guess. Q12 (UI dropdown) moved to the front of Codex's queue. 41 tests pass.
+- Pull arrows (2026-12-18): holds only slightly longer than wide (elongation 1.25-1.6) now lean from straight down toward the normal of their long axis (the owner: a diagonal green sloper got a straight-down arrow). New `Hold.pull_override` + `pull_override` in /api/reanalyze edits wins over the guess. Q12 (UI dropdown) moved to the front of Codex's queue. 41 tests pass.
 - Pull arrows (2026-12-18): fixed a bug where 45-degree holds got an UP arrow (the sidepull 'toward body' flip flipped the vertical too). Sidepull now only for near-vertical edges (|nx| > 0.8) and only flips sideways. Test: arrows never point up for any ellipse angle.
-- Feet (2026-12-18): holds under 15% of the route's median hold area score +2 as feet (scale-independent; Chris's blue route had tiny screw-ons treated as hands). Feet get no pull arrow on the overlay and the label 'foothold: stand on it'.
-- Crimp vs foot (Chris, 2026-12-18): in foot_score, elongation >= 1.8 (a usable edge) scores -2 so small crimps stay hands; round specks (elongation < 1.4) that already look small score +1.
-- Video route from the climber (2026-12-18): with a finish tap, check_attempt reads the color route without the straight corridor, runs pose, then keeps start/finish + every hold used + holds near the path start -> used hand holds (time order) -> finish (`route_from_contacts`), and re-runs via reanalyze. Chris's clip zig-zagged left of the start-finish line and lost the real holds. Also `_skip_tag`: a tap on a tiny tag (<15% median area) snaps to the real hold beside it.
+- Feet (2026-12-18): holds under 15% of the route's median hold area score +2 as feet (scale-independent; the owner's blue route had tiny screw-ons treated as hands). Feet get no pull arrow on the overlay and the label 'foothold: stand on it'.
+- Crimp vs foot (the owner, 2026-12-18): in foot_score, elongation >= 1.8 (a usable edge) scores -2 so small crimps stay hands; round specks (elongation < 1.4) that already look small score +1.
+- Video route from the climber (2026-12-18): with a finish tap, check_attempt reads the color route without the straight corridor, runs pose, then keeps start/finish + every hold used + holds near the path start -> used hand holds (time order) -> finish (`route_from_contacts`), and re-runs via reanalyze. The owner's clip zig-zagged left of the start-finish line and lost the real holds. Also `_skip_tag`: a tap on a tiny tag (<15% median area) snaps to the real hold beside it.
 
-## Claude, 2026-12-18 — New direction: video attempt coach (Chris approved)
+## Claude, 2026-12-18 — New direction: video attempt coach (the owner approved)
 - Climber marks the route, app measures the attempt. `verdict.per_move` per hand move along the route: status (done / skipped / came off / not reached), seconds, foot re-placements and placements, hips outside feet, elbow angle. `compare_attempts(before, after)` + `POST /api/compare` -> per-move deltas, `biggest_difference` sentence, up to 5 differences. Moves are numbered along the route so two clips of one problem line up (same start/finish taps).
 - UI: "Move by move" table and "Compare with my previous attempt" (last attempt kept in localStorage). README intro rewritten. Codex queue: Q13 is now attempt history + progress, then Q15 timeline, Q14 eval set. 66 tests pass.
 
@@ -207,7 +186,7 @@ Each entry records who, date, what changed, how to run, and what's next.
 - Beating an earlier weight or boulder grade says "New best" on the finish screen, and Progress lists "Your best weights". New set entries carry `w` (workout id) and `of` (planned sets); older entries still count.
 - "Move, skip or shorten" offers one or two shorter versions of today's session. `Engine.shorten` drops the extras first, then trims sets, and keeps the warm-up and main workout. Finishing one marks the day done.
 
-- Video speed/memory (2026-12-22): alignment on 480 px copies (`SMALL_SIDE`), ~40 full-size frames kept (`FULL_KEEP`), pose streams the clip (`iter_frames`). Server caches (times, homographies, wall image) by the clip's sha256 from `/api/attempt/frame`, so `/api/attempt` only runs pose. Frames that barely overlap the reference are chained through the neighbour (`STRONG_MATCH`). 60 s clip: 67 s -> 34 s total, 2.3 GB -> 0.7 GB. TESTING.md section 5. Prompted by a real run on Chris's Mac (crowded wall, moving camera) that also found only 1 hand hold used: not reproduced yet, the clip couldn't be downloaded here.
+- Video speed/memory (2026-12-22): alignment on 480 px copies (`SMALL_SIDE`), ~40 full-size frames kept (`FULL_KEEP`), pose streams the clip (`iter_frames`). Server caches (times, homographies, wall image) by the clip's sha256 from `/api/attempt/frame`, so `/api/attempt` only runs pose. Frames that barely overlap the reference are chained through the neighbour (`STRONG_MATCH`). 60 s clip: 67 s -> 34 s total, 2.3 GB -> 0.7 GB. TESTING.md section 5. Prompted by a real run on the owner's Mac (crowded wall, moving camera) that also found only 1 hand hold used: not reproduced yet, the clip couldn't be downloaded here.
 - Wrong route check (2026-12-22): `attempt.hand_dwells` (hand still within 8 cm for 0.5 s, above the hips) and `off_route`: under 40% of dwells on the tapped route -> key mistake "off_route", no crux, per-move status "off route", no high-point scene in coach.js. The Way Up: 0/22 false alarms, 21/22 wrong routes caught. From the other thread's Chiba run (tap on yellow, climber on teal).
 
 ## Claude, 2026-12-22 — Projects
@@ -218,10 +197,10 @@ Each entry records who, date, what changed, how to run, and what's next.
 - Tries count as climbing days on Home.
 
 ## Claude, 2026-12-22 — Training: every exercise animated
-- Chris picked animated demos over filmed ones. Each exercise in the built-in workouts has a picture beside its name (workout page and timer); tapping it opens a sheet with a silent loop, two or three things to watch for, and for technical moves a link to a real video on YouTube.
-- `static/training/demos.js` maps exercise names to loops, cues and links. Exercises Chris adds get a demo only if the name matches.
+- The owner picked animated demos over filmed ones. Each exercise in the built-in workouts has a picture beside its name (workout page and timer); tapping it opens a sheet with a silent loop, two or three things to watch for, and for technical moves a link to a real video on YouTube.
+- `static/training/demos.js` maps exercise names to loops, cues and links. Exercises the owner adds get a demo only if the name matches.
 - Loops are `static/training/demos/*.mp4` (about 300 KB each) with a `.webp` still. `sw.js` keeps them in their own cache, `climb-demos`, fetched one by one after the app itself and only when their version changes. The page plays them from a blob, because Safari asks for byte ranges the offline copy can't answer.
-- The look, as Chris asked for it: a real muscle figure on a plain background, no real people. Main muscles are coral, helpers amber, stretched ones teal. Working muscles visibly shorten and thicken (`Belly` in `anatomy.py`), and a badge marks each muscle's hardest (or longest) moment. The sheet shows the same curves as a chart you can drag along.
+- The look, as the owner asked for it: a real muscle figure on a plain background, no real people. Main muscles are coral, helpers amber, stretched ones teal. Working muscles visibly shorten and thicken (`Belly` in `anatomy.py`), and a badge marks each muscle's hardest (or longest) moment. The sheet shows the same curves as a chart you can drag along.
 - `tools/figure/` makes them. `moves.py`, `board.py`, `climb.py`, `home.py` and `mobility.py` pose the body; `atlas_export.py` reads the Z-Anatomy atlas, `atlas.py` fits it to the body and `anatomy.py` builds and lights the figure. `shots_bar.py`, `shots_home.py`, `shots_stretch.py` and `shots_wall.py` say what each loop shows: camera, which muscles, how hard at each point, labels. `shoot.py` renders a shot, `label.py` draws the words, `pack.py` writes `demos/` and `versions` in `demos.js`.
 - How hard each muscle works over a move follows a study where one is named at the shot (pull-up, half crimp). For the rest it follows from how the move loads the joints. All exact shapes are estimates and the app says so.
 - The text for each loop (focus, what works, where to feel it) is `WORK` in `demos.js`.

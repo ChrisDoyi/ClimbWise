@@ -27,7 +27,7 @@ distinguished_name = dn
 prompt = no
 x509_extensions = ca
 [dn]
-CN = Climb Analyzer Development CA
+CN = ClimbWise Development CA
 [ca]
 basicConstraints = critical,CA:TRUE,pathlen:0
 keyUsage = critical,keyCertSign,cRLSign
