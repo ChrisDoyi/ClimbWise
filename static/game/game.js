@@ -185,6 +185,7 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-play],[data-edit]'); if(!b) return;
   if(b.dataset.play) play(b.dataset.play); else{const c=await get(b.dataset.edit); if(c) edit(c);}
 });
+document.addEventListener('click',e=>{if(e.target.closest?.('.t-player [data-act=rate]')) setTimeout(tellStats,300,'train');},true);   // a workout that ends on the page it started from
 document.addEventListener('tabshow',e=>{tellStats(e.detail.tab); if(e.detail.tab==='climb'){showStats(); if(!draft) showList();} if(e.detail.tab!=='climb'){away=true; Me.close(); playing?.close?.();}});
 return {all,replaceAll,fromProject,play};
 })();
