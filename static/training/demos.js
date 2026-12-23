@@ -190,6 +190,7 @@ globalThis.TrainingDemos = (() => {
     'double lap': [['easyclimb'], EASY], 'climb without stopping': [['easyclimb'], EASY], 'easy climbing': [['easyclimb'], EASY], 'climb': [['easyclimb'], EASY], 'one route': [['easyclimb'], EASY],
     'easy problem, silent feet': [['feet'], ['Watch the foothold until your foot is on it.', 'Land the inside edge by your big toe.', 'Place it once. No tapping, no sound.'], 'quiet'],
     'moderate problem': [['straightarm'], ['Turn one hip to the wall.', 'The holding arm stays long.', 'Your legs lift you to the next hold.'], 'straight'],
+    'repeat one problem': [['easyclimb', 'feet'], ['Look at the next foothold before you move.', 'Move without stopping between holds.', 'Change one thing on the next go.'], 'quiet'],
     'problem with flags': [['flag'], ['One foot stands, the other leg reaches out to the side.', 'Lean away from the free leg.', 'Settle your balance, then reach.'], 'flag'],
     'push-ups': [['pushup'], ['One straight line from head to heels.', 'Elbows about halfway between your ribs and straight out.', 'Chest close to the floor.']],
     'band or towel pull-aparts': [['pullapart'], ['Arms straight, at chest height.', 'Squeeze your shoulder blades together.', 'Shoulders stay low.']],

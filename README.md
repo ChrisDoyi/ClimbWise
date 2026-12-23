@@ -38,7 +38,7 @@ coordinating through this repo (`HANDOFF.md`).
   sizes are measured instead of typed in. **Wall angle** from the phone's tilt sensor.
 - **Editable:** tap a hold to add/remove it, long-press to mark start / finish / foot,
   recalculate. Accepts camera shots, library uploads (incl. iPhone HEIC) and drag-and-drop.
-- **Training.** 30 workouts, 6 plans with real easy weeks, a plan and workout builder, and a
+- **Training.** 31 workouts, 6 plans with real easy weeks, a plan and workout builder, and a
   full-screen interval timer with beeps, weight per set and climb logging. Everything is saved
   on the phone and works offline. Code in `static/training/`.
 - **Attempt check (video).** Upload a clip of your attempt and tap your route on a steady
