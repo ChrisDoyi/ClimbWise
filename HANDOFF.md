@@ -219,7 +219,7 @@ Each entry records who, date, what changed, how to run, and what's next.
 
 ## Claude, 2026-12-22 — Training: every exercise animated
 - Chris picked animated demos over filmed ones. Each exercise in the built-in workouts has a picture beside its name (workout page and timer); tapping it opens a sheet with a silent loop, two or three things to watch for, and for technical moves a link to a real video on YouTube.
-- `static/training/demos.js` maps exercise names to loops, cues and links. Exercises Chris makes himself get a demo only if the name matches.
+- `static/training/demos.js` maps exercise names to loops, cues and links. Exercises Chris adds get a demo only if the name matches.
 - Loops are `static/training/demos/*.mp4` (about 300 KB each) with a `.webp` still. `sw.js` keeps them in their own cache, `climb-demos`, fetched one by one after the app itself and only when their version changes. The page plays them from a blob, because Safari asks for byte ranges the offline copy can't answer.
 - The look, as Chris asked for it: a real muscle figure on a plain background, no real people. Main muscles are coral, helpers amber, stretched ones teal. Working muscles visibly shorten and thicken (`Belly` in `anatomy.py`), and a badge marks each muscle's hardest (or longest) moment. The sheet shows the same curves as a chart you can drag along.
 - `tools/figure/` makes them. `moves.py`, `board.py`, `climb.py`, `home.py` and `mobility.py` pose the body; `atlas_export.py` reads the Z-Anatomy atlas, `atlas.py` fits it to the body and `anatomy.py` builds and lights the figure. `shots_bar.py`, `shots_home.py`, `shots_stretch.py` and `shots_wall.py` say what each loop shows: camera, which muscles, how hard at each point, labels. `shoot.py` renders a shot, `label.py` draws the words, `pack.py` writes `demos/` and `versions` in `demos.js`.
@@ -227,3 +227,4 @@ Each entry records who, date, what changed, how to run, and what's next.
 - The text for each loop (focus, what works, where to feel it) is `WORK` in `demos.js`.
 - The anatomy is Z-Anatomy (CC BY-SA 4.0), derived from BodyParts3D, The Database Center for Life Science (CC BY-SA 2.1 Japan). Loops made with it must carry the credit (it is in the exercise sheet) and be shared under CC BY-SA 4.0.
 - Form follows written coaching guides, not one person's footage. The YouTube links were found by search and not watched.
+- Workout "Repeat and refine" (technique) follows the protocol of a small pilot study (Stien et al. 2024, https://pmc.ncbi.nlm.nih.gov/articles/PMC11250695/): four problems a session, at most five minutes each, twice a week. No significant difference between groups, and the workout page says so. It is not in a plan.

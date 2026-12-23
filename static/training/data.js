@@ -179,6 +179,11 @@
       why: 'A flag stops you swinging open like a barn door.',
       how: ['Round 1 outside flags, round 2 inside flags, round 3 whichever feels best.', 'Pause for a second after each flag to check you are balanced.'],
       blocks: [{ name: 'Problem with flags', sets: 3, reps: 3, count: 1, est: 60, rest: 60, setRest: 120, unit: 'problem' }] },
+    { id: 'repeat-refine', name: 'Repeat and refine', cat: 'technique', effort: 4, place: 'Gym', climbs: true,
+      summary: 'Four problems, five minutes on each. Repeat them until every move feels smooth.',
+      why: 'In a five-week pilot study, 7 advanced boulderers who practised set board problems this way twice a week moved with better balance and flow. The gain was not clearly bigger than in the 6 who climbed as usual, so treat it as worth trying, not proven.',
+      how: ['Pick problems you can already climb, on a board if your gym has one. Swap in a harder one when it gets easy.', 'Change one thing each time: quieter feet, a better hip position, fewer pauses.', 'Rest up to a minute between goes. Do this twice a week, with a day off between.'],
+      blocks: [{ name: 'Repeat one problem', sets: 4, reps: 1, work: 300, setRest: 120 }] },
 
     // ---------------------------------------------------------------- conditioning
     { id: 'push-balance', name: 'Push and shoulders', cat: 'conditioning', effort: 5, place: 'Home',
