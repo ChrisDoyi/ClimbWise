@@ -453,7 +453,7 @@ function showHighPoint(v){
   const first=Math.max(0,Math.min(h.of-14,h.got-10)), shown=Math.min(14,h.of-first);
   const holds=Array.from({length:shown},(_,k)=>{const i=first+k;
     return {x:[.2,.64,.26,.68,.34][i%5],y:k*.46,size:.2+.03*(i%2),type:[1,0,3,2,4][i%5],rot:[.2,-.25,.35,.1,-.15][i%5],
-      color:Wall.COLORS[i%3],lit:0,now:!v.topped&&i===h.got?1:0,delay:k*60};});
+      lit:0,now:!v.topped&&i===h.got?1:0,delay:k*60};});
   requestAnimationFrame(()=>{   // the result is visible by then, so the canvas has a size
     climb=Wall.create(canvas,{holds,fit:true}); canvas.hidden=!climb;
     if(!climb) return;
@@ -582,7 +582,7 @@ function ladder(list){
   if(!tries.length) return '';
   const most=Math.max(...tries.map(a=>a.h.of)), dots=most<16;
   return `<div class="ladder" role="img" aria-label="High point per attempt: ${tries.map(a=>a.verdict.topped?'sent':a.h.got+' of '+a.h.of).join(', ')}">`+
-    tries.map((a,i)=>`<div class="${a.verdict.topped?'topped':''}" style="--c:${['#ff6d52','#ffc62e','#1fc0ab'][i%3]};--n:${i}"><b>${a.verdict.topped?'Sent':a.h.got}</b>`+
+    tries.map((a,i)=>`<div class="${a.verdict.topped?'topped':''}" style="--c:var(--accent);--n:${i}"><b>${a.verdict.topped?'Sent':a.h.got}</b>`+
       (dots?Array.from({length:a.h.of},(_,k)=>`<i class="${a.h.of-k<=a.h.got?'lit':''}"></i>`).join('')
         :`<i class="bar" style="height:${130*a.h.got/a.h.of}px"></i>`)+'</div>').join('')+'</div>';
 }

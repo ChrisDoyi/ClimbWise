@@ -9,8 +9,9 @@ const FILES=[
   'wall/panel.webp','wall/panel-n.webp','wall/jug.webp','wall/sloper.webp','wall/crimp.webp',
   'wall/pinch.webp','wall/pocket.webp','wall/flake.webp','wall/chip.webp','wall/volume.webp',
   'wall/hold-0.webp','wall/hold-1.webp','wall/hold-2.webp','wall/hold-3.webp','wall/hold-4.webp','wall/hold-5.webp',
-  'wall/paint-purple.webp','wall/paint-blue.webp','wall/wood.webp','wall/rub.webp','wall/ring.webp','wall/tick.webp',
-  'wall/tape-coral.webp','wall/tape-black.webp','wall/tape-label.webp',
+  'wall/paint.webp','wall/days.webp','wall/wood.webp','wall/rub.webp','wall/ring.webp','wall/tick.webp',
+  'wall/tape-red.webp','wall/tape-blue.webp','wall/tape-yellow.webp','wall/tape-green.webp','wall/tape-pink.webp','wall/tape-orange.webp','wall/tape-purple.webp',
+  'wall/tape-black.webp','wall/tape-label.webp',
   'wall/cut-jug.webp','wall/cut-crimp.webp','wall/cut-pinch.webp','wall/cut-pocket.webp','wall/cut-sloper.webp','wall/cut-chip.webp','wall/cut-flake.webp','wall/cut-volume.webp',
   'training/training.css','training/data.js','training/demos.js','training/engine.js','training/training.js',
 ];

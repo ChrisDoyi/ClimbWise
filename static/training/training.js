@@ -138,7 +138,7 @@
     return `<header class="t-head"><h1>Train</h1><a class="icon-btn" href="${link('settings')}" aria-label="Training settings">${ICON.gear}</a></header>
       ${a ? weekStrip() + dayCard() : `<div class="t-daycard"><h2>Follow a plan</h2><a class="btn" href="${link('plans')}">Choose a plan</a></div>`}
       ${panel('wood', 'Timer', `<div class="t-timers">${D.timerPresets.map((p, i) => `<a href="${link('timer/' + i)}"><b>${PRESET_SIGN[i]}</b><small>${p.name}</small></a>`).join('')}</div>`)}
-      ${panel('blue', 'Workouts', `<div class="t-goals">${goals().map(([id, name]) => `<a href="${link('goal/' + id)}"><i>${id === 'mine' ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>' : hold(id)}</i><b>${name}</b></a>`).join('')}</div>
+      ${panel('deep', 'Workouts', `<div class="t-goals">${goals().map(([id, name]) => `<a href="${link('goal/' + id)}"><i>${id === 'mine' ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>' : hold(id)}</i><b>${name}</b></a>`).join('')}</div>
       <a class="btn secondary" href="${link('entry/new')}">Log a climbing session</a>`)}`;
   }
   const goals = () => [...Object.entries(D.categories), ['mine', 'My own']];
@@ -147,7 +147,7 @@
     if (!g) return back('', 'Train') + '<p>No workouts here yet.</p>';
     const list = mine ? S.custom : D.workouts.filter(w => w.cat === id);
     return `<div class="t-top">${back('', 'Train')}<h1>${g[1]}</h1>${mine ? '' : hold(id, 't-hero')}</div>
-      ${list.length ? panel(mine ? 'wood' : 'blue', '', workoutList(list)) : ''}${mine ? `<a class="btn" href="${link('build')}">Make a workout</a>` : ''}`;
+      ${list.length ? panel(mine ? 'wood' : 'deep', '', workoutList(list)) : ''}${mine ? `<a class="btn" href="${link('build')}">Make a workout</a>` : ''}`;
   }
 
   function weekStrip() {
@@ -211,7 +211,7 @@
   }
   const chip = (act, label, on, data) => `<button type="button" data-act="${act}" ${data} aria-pressed="${!!on}">${label}</button>`;
   function blockEditor(b, i, n) {
-    return `<section class="card ${i % 2 ? '' : 'blue'} t-block"><label class="t-field">Exercise<input type="text" maxlength="60" data-in="block-name" data-i="${i}" value="${esc(b.name)}" placeholder="Pull-ups"></label>
+    return `<section class="card ${i % 2 ? '' : 'deep'} t-block"><label class="t-field">Exercise<input type="text" maxlength="60" data-in="block-name" data-i="${i}" value="${esc(b.name)}" placeholder="Pull-ups"></label>
       <div class="t-chips">${chip('block-kind', 'Timed', !b.count, `data-i="${i}" data-v="timed"`)}${chip('block-kind', 'Count reps', b.count, `data-i="${i}" data-v="count"`)}</div>
       ${steppers(b, i, keysOf(b, i, n))}
       <div class="t-chips">${chip('block-flag', 'Added weight', b.load, `data-i="${i}" data-v="load"`)}${b.count ? '' : chip('block-flag', 'Left, then right', b.sides, `data-i="${i}" data-v="sides"`)}</div>
@@ -325,7 +325,7 @@
     return `<div class="t-top">${s ? back('session/' + s.id, whenText(s.date)) : w0.custom ? back('goal/mine', 'My own') : back('goal/' + w.cat, D.categories[w.cat])}<h1>${esc(w.name)}</h1>
       <p class="t-facts-row">${facts.map(f => `<span class="chip">${esc(f)}</span>`).join(' ')}</p>${w0.custom || !w.why ? '' : `<p>${esc(w.why)}</p>`}</div>
       ${ask ? experienceCard() : ''}
-      ${panel('blue', '', `<div class="t-phase">${w.blocks.map((b, i) => { const [what, rest] = inWords(b).split('. ');
+      ${panel('deep', '', `<div class="t-phase">${w.blocks.map((b, i) => { const [what, rest] = inWords(b).split('. ');
         return `<div><div class="t-pick">${demoButton(b.name)}<span><b>${esc(b.name)}</b><em>${esc(what)}</em>${rest ? `<small>${esc(rest)}</small>` : ''}${tips[i] ? `<small class="t-tip">${esc(tips[i].short)}</small>` : ''}</span><button type="button" class="icon-btn" data-act="edit-block" data-v="${i}" aria-expanded="${draft.edit === i}" aria-label="${draft.edit === i ? 'Close' : 'Change'} ${esc(b.name)}">${draft.edit === i ? ICON.close : ICON.pen}</button></div>${draft.edit === i ? steppers(b, i, keysOf(b, i, n)) : ''}</div>`; }).join('')}</div>
       ${tips.some(Boolean) ? '' : sug !== null ? `<p>Start around <b>${loadText(sug)}</b>, from your max hang test.</p>` : w.suggest ? `<p>How much weight? Do the <a href="${link('test/max-hang')}">max hang test</a>.</p>` : ''}
       ${draft.changed && scale === 1 ? btn('save-override', 'Keep these numbers', 'secondary', `data-id="${esc(id)}"`) : ''}${S.overrides[id] ? btn('reset-override', 'Back to the original numbers', 'quiet', `data-id="${esc(id)}"`) : ''}`)}
@@ -366,7 +366,7 @@
 
   function plansView() {
     return `<div class="t-top">${back(S.active ? 'active' : '', S.active ? 'Your plan' : 'Train')}<h1>Plans</h1></div>
-      ${panel('blue', '', allPlans().map(p => row(link('plan/' + encodeURIComponent(p.id)), p.name, p.level, `${mins(E.planWeeks(p)).replace(' min', ' wk')}<small>${p.perWeek} days</small>`)).join(''))}
+      ${panel('deep', '', allPlans().map(p => row(link('plan/' + encodeURIComponent(p.id)), p.name, p.level, `${mins(E.planWeeks(p)).replace(' min', ' wk')}<small>${p.perWeek} days</small>`)).join(''))}
       <a class="btn secondary" href="${link('plan-build')}">Build your own</a>`;
   }
   function planView(id) {
@@ -383,7 +383,7 @@
       ${heavy ? '<p class="t-meta">Two days in a row. A rest day between works better.</p>' : ''}
       ${S.active ? `<p class="t-meta">This replaces ${esc(S.active.name)}. Your log stays.</p>` : ''}
       </section>
-      ${panel('blue', 'Weeks', p.phases.map(ph => {
+      ${panel('deep', 'Weeks', p.phases.map(ph => {
         const from = w + 1; w += ph.weeks;
         const days = ph.days || Object.keys(ph.byWeekday).filter(d => ph.byWeekday[d].length).map(d => ph.byWeekday[d]);
         const names = ph.byWeekday && Object.keys(ph.byWeekday).filter(d => ph.byWeekday[d].length).map(d => DAYS[d]);
@@ -401,7 +401,7 @@
       <label class="t-field">Plan name<input type="text" maxlength="60" data-in="draft-name" value="${esc(draft.name)}" placeholder="Winter plan"></label>
       <div class="t-step"><span>Weeks</span><button type="button" data-act="plan-weeks" data-d="-1" aria-label="Fewer weeks">−</button><output>${draft.weeks}</output><button type="button" data-act="plan-weeks" data-d="1" aria-label="More weeks">+</button></div>
       <div class="t-chips"><button type="button" data-act="plan-easy" aria-pressed="${draft.easyWeeks}">Make every 4th week easy</button></div></section>
-      ${panel('blue', '', `<div class="t-phase">${[1, 2, 3, 4, 5, 6, 0].map(d => `<div><h4>${DAYS[d]}${draft.days[d].length ? `, ${minsOf(draft.days[d])} min` : ''}</h4>
+      ${panel('deep', '', `<div class="t-phase">${[1, 2, 3, 4, 5, 6, 0].map(d => `<div><h4>${DAYS[d]}${draft.days[d].length ? `, ${minsOf(draft.days[d])} min` : ''}</h4>
         ${draft.days[d].map((x, i) => `<div class="t-pick"><span>${esc(workoutById(x)?.name)}</span><button type="button" data-act="plan-rm" data-day="${d}" data-i="${i}" aria-label="Remove ${esc(workoutById(x)?.name)}">×</button></div>`).join('')}
         <select data-in="plan-add" data-day="${d}" aria-label="Add a workout on ${DAYS[d]}">${opts}</select></div>`).join('')}</div>`)}
       ${note ? `<p role="alert" class="t-bad">${esc(note)}</p>` : ''}${startBar(btn('plan-save', 'Save plan'))}`;
@@ -412,7 +412,7 @@
     const weeks = [...new Set(a.sessions.map(s => s.week))], next = nextSession(), now = next ? next.week : 0;
     const did = a.sessions.filter(E.sessionDone).length;
     return `<div class="t-top">${back('', 'Train')}<h1>${esc(a.name)}</h1><p class="t-count"><b>${did}</b> of ${plural(a.sessions.length, 'session')}</p></div>
-      ${panel('blue', 'Weeks', weeks.map(n => { const ss = a.sessions.filter(s => s.week === n), left = ss.filter(s => !E.sessionDone(s)).length;
+      ${panel('deep', 'Weeks', weeks.map(n => { const ss = a.sessions.filter(s => s.week === n), left = ss.filter(s => !E.sessionDone(s)).length;
         return `<details class="t-weekbox" ${n === now ? 'open' : ''}><summary><b>${n}</b><span>${esc(ss[0].phase)}</span>${left ? '' : TICK}</summary>
           ${ss.map(s => row(link('session/' + s.id), sessionName(s), niceDate(s.date), s.skipped ? 'Skipped' : E.sessionDone(s) ? TICK : mins(minsOf(s.workouts, s.scale)))).join('')}</details>`; }).join(''))}
       <div class="t-actions"><a class="btn secondary" href="${link('plans')}">Change plan</a>${btn('stop-plan', draft?.stop ? 'Tap again to stop' : 'Stop plan', 'secondary')}</div>`;
@@ -429,7 +429,7 @@
     }
     const e = draft.entry;
     return back('log', inApp() ? 'Progress' : 'Training log') + `<h1>${esc(e.name)}</h1>
-      <section class="card blue">${draft.isNew ? `<label class="t-field">Date<input type="date" data-in="entry-date" value="${e.date}" max="${today()}"></label>` : ''}
+      <section class="card deep">${draft.isNew ? `<label class="t-field">Date<input type="date" data-in="entry-date" value="${e.date}" max="${today()}"></label>` : ''}
       <label class="t-field">Minutes<input type="number" inputmode="numeric" min="1" max="600" data-in="entry-minutes" value="${e.minutes}"></label>
       <p class="t-lab">How hard was it?</p><div class="t-chips t-four" role="group" aria-label="Effort">${EFFORT.map(([v, l]) => chip('effort', l, effortOf(e.effort) === v, `data-v="${v}"`)).join('')}</div></section>
       ${e.loads && e.loads.length ? `<section class="card"><h2 class="label">Sets</h2><div class="t-phase">${e.loads.map(l => `<div><b>${esc(l.name)}, set ${l.set}${l.side ? ', ' + l.side.toLowerCase() : ''}</b><small>${[l.reps && `${l.reps} reps`, l.kg !== undefined && loadText(l.kg)].filter(Boolean).join(', ')}</small></div>`).join('')}</div></section>` : ''}
@@ -453,7 +453,7 @@
 
   function historyHtml() {
     const t = today(), W = E.weekly(S.log, t, 8), now = W[7], max = Math.max(60, ...W.map(w => w.minutes));
-    if (!S.log.length && !S.tests.length) return panel('blue', 'Training', `<p>Finished workouts show up here.</p><a class="btn" href="${link()}">Go to Train</a>`) + testsHtml([]);
+    if (!S.log.length && !S.tests.length) return panel('deep', 'Training', `<p>Finished workouts show up here.</p><a class="btn" href="${link()}">Go to Train</a>`) + testsHtml([]);
     const sel = W[chartPick ?? 7], short = k => E.parseKey(k).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
     const from = E.addDays(t, -27), cats = {};
     S.log.filter(l => l.date >= from && l.date <= t).forEach(l => (l.parts || [l]).forEach(x => { cats[x.cat] = (cats[x.cat] || 0) + (x.minutes || 0); }));
@@ -463,14 +463,14 @@
     const gl = Object.entries(sent).sort((a, b) => V.indexOf(b[0]) - V.indexOf(a[0]));
     const bests = Object.values(E.bestLoads(S.log)).filter(b => b.kg > 0 && workoutById(b.id)).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 5);
     const recent = [...S.log].sort((a, b) => a.date === b.date ? (b.ts || 0) - (a.ts || 0) : a.date < b.date ? 1 : -1);
-    return `${panel('blue', 'Training', `<p class="t-big"><b>${sel.minutes}</b> min<small>${plural(sel.sessions, 'session')}, ${sel === now ? 'last 7 days' : `${short(sel.start)} to ${short(sel.end)}`}</small></p>
+    return `${panel('deep', 'Training', `<p class="t-big"><b>${sel.minutes}</b> min<small>${plural(sel.sessions, 'session')}, ${sel === now ? 'last 7 days' : `${short(sel.start)} to ${short(sel.end)}`}</small></p>
         <div class="t-chart">${W.map((w, i) => `<button type="button" data-act="week" data-v="${i}" aria-pressed="${sel === w}" aria-label="${short(w.start)} to ${short(w.end)}: ${w.minutes} minutes, ${plural(w.sessions, 'session')}" title="${short(w.start)} to ${short(w.end)}: ${w.minutes} min"><i style="height:${w.minutes ? Math.max(3, w.minutes / max * 100) : 0}%"></i></button>`).join('')}</div>
         <div class="t-axis"><span>${short(W[0].start)}</span><span>Today</span></div>
         ${E.rampedUp(S.log, t) ? '<p class="t-caution">Big jump this week. Take a few easier days.</p>' : ''}
         ${cl.length ? `<h3>Last 4 weeks</h3><div class="t-bars">${cl.map(([k, v]) => `<div>${hold(k)}<span>${esc(D.categories[k] || k)}</span><i><b style="width:${Math.max(4, v / cm * 100)}%"></b></i><span>${v}</span></div>`).join('')}</div>` : ''}`)}
       ${testsHtml(bests)}
       ${gl.length ? panel('', 'Sends', `<div class="t-sends">${gl.map(([g, n]) => `<div><b>${n}</b>${'<i></i>'.repeat(Math.min(n, 10))}<span>${g}</span></div>`).reverse().join('')}</div>`) : ''}
-      ${panel('blue', 'Log', `${recent.slice(0, allLogs ? 500 : 5).map(l => row(link('entry/' + encodeURIComponent(l.id)), l.name, `${niceDate(l.date)}${(l.climbs || []).length ? `, ${plural(l.climbs.length, 'climb')}` : ''}`, mins(l.minutes))).join('')}
+      ${panel('deep', 'Log', `${recent.slice(0, allLogs ? 500 : 5).map(l => row(link('entry/' + encodeURIComponent(l.id)), l.name, `${niceDate(l.date)}${(l.climbs || []).length ? `, ${plural(l.climbs.length, 'climb')}` : ''}`, mins(l.minutes))).join('')}
       ${recent.length > 5 && !allLogs ? btn('all-logs', `Show all ${recent.length}`, 'secondary') : ''}
       <a class="btn quiet" href="${link('entry/new')}">Log a climbing session</a>`)}`;
   }
@@ -488,7 +488,7 @@
       <section class="card wood"><label class="t-field">Result (${unit})<input type="text" inputmode="${t.signed ? 'text' : 'decimal'}" data-in="test-value" placeholder="${t.unit === 'V' ? '5' : t.unit === 's' ? '90' : '15'}"></label>
       ${t.unit === 'kg' ? `<label class="t-field">Your body weight (${S.settings.unit})<input type="number" inputmode="decimal" min="20" max="400" data-in="bodyweight" value="${bw ? toUnit(bw) : ''}"></label>` : ''}
       ${note ? `<p role="alert" class="t-bad">${esc(note)}</p>` : ''}${btn('test-save', 'Save result', '', `data-id="${id}"`)}</section>
-      ${list.length ? `<section class="card blue"><h2 class="label">Results</h2><div class="t-phase">${list.map(r => `<div class="t-pick"><span><b>${testValue(t, r.value)}</b><small>${niceDate(r.date)}${t.unit === 'kg' && r.bw ? `, ${Math.round((r.bw + r.value) / r.bw * 100)}% of body weight in total` : ''}</small></span><button type="button" data-act="test-del" data-id="${esc(r.id)}" aria-label="Delete result">×</button></div>`).join('')}</div></section>` : ''}`;
+      ${list.length ? `<section class="card deep"><h2 class="label">Results</h2><div class="t-phase">${list.map(r => `<div class="t-pick"><span><b>${testValue(t, r.value)}</b><small>${niceDate(r.date)}${t.unit === 'kg' && r.bw ? `, ${Math.round((r.bw + r.value) / r.bw * 100)}% of body weight in total` : ''}</small></span><button type="button" data-act="test-del" data-id="${esc(r.id)}" aria-label="Delete result">×</button></div>`).join('')}</div></section>` : ''}`;
   }
   function settingsView() {
     const s = S.settings, pick = (k, opts) => `<div class="t-chips">${opts.map(([v, l]) => `<button type="button" data-act="set" data-k="${k}" data-v='${JSON.stringify(v)}' aria-pressed="${s[k] === v}">${l}</button>`).join('')}</div>`;
@@ -496,7 +496,7 @@
       <p class="t-lab">Weight in</p>${pick('unit', [['kg', 'kg'], ['lb', 'lb']])}
       <label class="t-field">Body weight (${s.unit})<input type="number" inputmode="decimal" min="20" max="400" data-in="bodyweight" value="${s.bodyweight ? toUnit(s.bodyweight) : ''}"></label>
       <p class="t-lab">Climbing for</p>${pick('experience', [['new', 'Under 2 years'], ['ok', '2 years or more']])}</section>
-      <section class="card blue"><h2 class="label">Timer</h2><p class="t-lab">Countdown before the first set</p>${pick('prep', [[5, '5 s'], [10, '10 s'], [20, '20 s'], [30, '30 s']])}
+      <section class="card deep"><h2 class="label">Timer</h2><p class="t-lab">Countdown before the first set</p>${pick('prep', [[5, '5 s'], [10, '10 s'], [20, '20 s'], [30, '30 s']])}
       <label class="t-field">Beep volume<input type="range" min="0" max="1" step="0.1" data-in="volume" value="${s.volume}"></label>${btn('beep', 'Test beep', 'secondary')}
       <p class="t-meta">No sound? Turn silent mode off.</p>
       <p class="t-lab">Vibrate (Android)</p>${pick('vibrate', [[true, 'On'], [false, 'Off']])}
@@ -923,7 +923,7 @@
     const low = -half + size + 0.04, top = Math.max(low, half - size - 0.08 - (wide ? 0 : text * 2 / w)), mid = wide ? 0.56 : 0, reach = wide ? 0.55 : 1;
     const holds = Array.from({ length: n }, (_, i) => ({
       x: mid + reach * (i % 2 ? 1 : -1) * (0.36 + 0.2 * Math.sin(i * 2.3 + 1)), y: n === 1 ? (low + top) / 2 : low + (top - low) * i / (n - 1),
-      size, rot: Math.sin(i * 4.1) * 0.35, type: [0, 3, 1, 4, 2][i % 5], color: ['#ff6d52', '#1fc0ab', '#ffc62e'][i % 3], lit: calm.matches ? 1 : 0,
+      size, rot: Math.sin(i * 4.1) * 0.35, type: [0, 3, 1, 4, 2][i % 5], lit: calm.matches ? 1 : 0,
     }));
     P.wall = Wall.create(canvas, { holds });
     if (!P.wall) { canvas.remove(); P.el.classList.remove('t-topout'); return; }   // no WebGL: keep the flat picture
