@@ -3,7 +3,9 @@
 // Units are metres and seconds, y points up, and the climber is always 1.75 m tall.
 // The body is a box of four points (shoulders and hips) plus two hands and two feet, moved with Verlet
 // integration. Arms and legs are ropes with a longest and a shortest length; the drawing adds elbows and knees.
-// A limb that grips is pinned to its hold. Holding a limb's button lets go and reaches; releasing it grabs.
+// Holding a limb's button makes it reach, and it grips the first moment it touches the hold. It grips only while the
+// button is held. Feet can also be placed with step(): then they stay on by themselves, because two thumbs can't hold four buttons.
+// A gripping limb is pinned to its hold. Everything about tiredness is in endure().
 // The gripping limbs pull and push the body towards the reach, but only as hard as those limbs could:
 // with both feet on you can move slowly and precisely, on one arm you can only hang and swing.
 const Game=(()=>{
@@ -59,7 +61,7 @@ function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random}
   const b=g.body=[pt(cx-SHOULDER,cy,1),pt(cx+SHOULDER,cy,1),pt(cx-HIP,cy-TORSO,1),pt(cx+HIP,cy-TORSO,1)];
   const STIFF=[[0,1],[2,3],[0,2],[1,3],[0,3],[1,2]].map(([i,j])=>[b[i],b[j],dist(b[i],b[j])]);
   const limbs=g.limbs=[0,1,2,3].map(l=>({...pt(cx+side(l)*.2,cy+(hand(l)?.3:-1.1),hand(l)?6:4),l,hold:null,smear:false,
-    grip:null,held:false,aim:null,target:null,ready:false,pump:1,load:0,slip:0,late:0,since:0}));
+    grip:null,held:false,reach:false,stay:!hand(l),aim:null,target:null,pump:1,tired:false,rest:0,slip:0,since:0}));
   const chest=()=>({x:(b[0].x+b[1].x)/2,y:(b[0].y+b[1].y)/2});
   const hips=()=>({x:(b[2].x+b[3].x)/2,y:(b[2].y+b[3].y)/2});
   const root=l=>b[l];   // shoulders are 0 and 1, hips 2 and 3, the same order as the limbs
@@ -72,7 +74,7 @@ function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random}
     // two limbs on one hold sit side by side
     if(hold) for(const o of limbs) if(o!==m&&o.hold===hold&&len(o.grip.x-m.grip.x,o.grip.y-m.grip.y)<.09)
       m.grip.x=o.grip.x+(m.l%2===o.l%2?(m.x<o.x?-1:1):side(m.l))*.1;
-    m.since=m.tense=0; m.late=0; m.ready=false; m.target=null;
+    m.since=m.tense=0; m.reach=false; m.target=null;
   }
   function drop(m){m.hold=null; m.grip=null; m.smear=false;}
 
@@ -114,37 +116,40 @@ function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random}
       const s=gain-Math.max(0,d-.85)*1.8-cross*1.1-(taken(h,m)&&h.role!=='finish'?.12:0)-(over(h)?1+over(h):0);
       if(s>bs){bs=s; best=h;}
     }
-    if(!best) best=from||null;   // nowhere better: back to where it was
+    // Nowhere better, or the feet are too low for it: back to where it was.
+    if(!best||mindFeet&&from&&over(best)&&!over(from)){if(best&&mindFeet) emit('low',{limb:m.l}); best=from||null;}
     return best?{hold:best}:{x:c.x+side(m.l)*.25,y:c.y+.75};
   }
 
   // ---------- the buttons
+  const go=m=>{drop(m); m.since=0; m.reach=true; m.target=pick(m);};
   g.press=l=>{
     const m=limbs[l]; if(g.over||m.held) return;
-    if(!g.started){g.started=true; emit('start');}
-    m.held=true; m.last=m.hold||m.last; if(m.grip) emit('release',{limb:l});
-    drop(m); m.since=0; m.target=pick(m); m.late=0; m.ready=false;
+    m.held=true;
+    if(!g.started){if(limbs[0].held&&limbs[1].held){g.started=true; emit('start');} return;}   // take hold of the start first
+    if(hand(l)&&m.grip) return;
+    m.stay=false; go(m);
   };
+  g.release=l=>{
+    const m=limbs[l]; if(!m.held) return; m.held=false; m.aim=null;
+    if(!g.started||m.stay||g.over) return;   // at the top you may relax
+    m.reach=false; if(m.grip){drop(m); m.since=0; emit('release',{limb:l});}
+  };
+  // Move a foot that then stays by itself.
+  g.step=l=>{const m=limbs[l]; if(g.over||!g.started||hand(l)) return; m.stay=true; go(m);};
   g.aim=(l,v)=>{   // v: {x,y} of length up to 1, {point:{x,y}} on the wall, or null to choose by itself
-    const m=limbs[l]; m.aim=v; if(m.held) m.target=pick(m);
+    const m=limbs[l]; m.aim=v; if(m.reach) m.target=pick(m);
   };
-  g.release=l=>{const m=limbs[l]; if(!m.held) return; m.held=m.ready=false; m.aim=null; m.late=.22; tryGrab(m);};
-  const nearest=m=>{
-    let best=null, bd=.075;
-    for(const h of holds){if(hand(m.l)&&h.role==='foot') continue; const d=dist(h,m)-h.r-(m.target?.hold===h?.03:0); if(d<bd){bd=d; best=h;}}
-    return best;
-  };
+  // Grab the target on touch. Reaching freely takes whatever hold is there; a foot can also press on the bare wall.
   function tryGrab(m){
-    if(g.over||m.slip>0) return false;
-    const h=nearest(m), r=root(m.l);
-    if(h){
-      attach(m,h); m.last=h; emit('grab',{limb:m.l,hold:h.i,fall:airborne()}); return true;
-    }
-    if(!hand(m.l)&&(on(0)||on(1))&&dist(m,r)<LEG&&m.y<r.y-.1&&m.y>g.water.y){attach(m,null); emit('smear',{limb:m.l}); return true;}
-    return false;
+    if(m.slip>0) return;
+    const t=m.target, near=h=>dist(h,m)-h.r<.045;
+    const h=t?.hold?near(t.hold)&&t.hold:holds.find(h=>near(h)&&!(hand(m.l)&&h.role==='foot')&&!(h===m.last&&m.since<.4));
+    if(h){attach(m,h); m.last=h; emit('grab',{limb:m.l,hold:h.i,fall:airborne()}); return;}
+    if(!hand(m.l)&&(on(0)||on(1))&&m.y<root(m.l).y-.1&&m.y>g.water.y&&(!t?.hold&&dist(m,t)<.06||m.since>1)){attach(m,null); emit('smear',{limb:m.l});}
   }
   const airborne=()=>limbs.filter(m=>m.grip).length<=1&&len(b[0].x-b[0].px,b[0].y-b[0].py)/DT>2.2;
-  function lose(m,why){if(!m.grip) return; drop(m); m.slip=why==='pump'?.9:.35; emit('slip',{limb:m.l,why});}
+  function lose(m,why){if(!m.grip) return; drop(m); m.reach=false; m.since=0; m.slip=why==='pump'?.9:.35; emit('slip',{limb:m.l,why});}
 
   // ---------- one step
   let push=0;
@@ -171,7 +176,7 @@ function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random}
       const tall=feet.length?Math.max(...feet.map(l=>limbs[l].grip.y))+LEG+TORSO-.1:Infinity;
       let tx=hx*.55+fx*.45, ty=hands.length?Math.min(mean(hands,'y')-.45,tall):c.y+.4;
       const reaches=[];
-      for(const m of limbs) if(m.held&&m.target){
+      for(const m of limbs) if(m.reach&&m.target){
         const t=m.target.hold||m.target;
         if(hand(m.l)){   // bring the shoulder within reach of the target
           const sx=c.x+side(m.l)*SHOULDER, d=len(t.x-sx,t.y-c.y)||1, k=Math.max(0,d-ARM*.84)/d;
@@ -188,9 +193,6 @@ function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random}
       tx+=Math.sin(g.time*2.1)*.008;   // nobody hangs perfectly still
       let ax=70*(tx-c.x)-6.5*vx, ay=70*(ty-c.y)-6.5*vy+G;
       const cap=power*G*1.25, a=len(ax,ay); if(a>cap){ax*=cap/a; ay*=cap/a;}
-      // Load on the forearms: whatever the legs don't carry.
-      const need=clamp(len(ax,ay)/G,.6,1.5), carried=Math.min(.86,legs*.72);
-      for(const l of [0,1]) limbs[l].load=on(l)?Math.max(.06,need-carried)/hands.length:0;
       for(const p of b){p.fx=ax; p.fy=ay-G;}
       // Keep the hips under the chest, leaning towards the feet. On one arm the body swings freely.
       const firm=clamp(power-.3,.1,1), hx2=c.x*.7+fx*.3, e=clamp((hx2-hp.x)*60*firm-(hp.x-(b[2].px+b[3].px)/2)/dt*3*firm+vx*2*firm,-14,14);
@@ -206,14 +208,14 @@ function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random}
     for(const m of limbs){
       if(m.grip){const k=.25; m.px=m.x; m.py=m.y; m.x+=(m.grip.x-m.x)*k; m.y+=(m.grip.y-m.y)*k; continue;}
       let fx=0, fy=-G;
-      if(m.held&&m.target){
+      if(m.reach&&m.target){
         const t=m.target.hold||m.target, r=root(m.l), shake=hand(m.l)?(1-m.pump)*.05:0;
         const ex=t.x+Math.sin(g.time*9+m.l)*shake-m.x, ey=t.y+Math.cos(g.time*11)*shake-m.y;
         const mvx=(m.x-m.px)/dt, mvy=(m.y-m.py)/dt, k=95, d=13;
         fx=k*ex-d*mvx; fy=k*ey-d*mvy; const f=len(fx,fy); if(f>38){fx*=38/f; fy*=38/f;}
       }
       if(m.y<g.water.y) fy+=G*.9;
-      const x=m.x, y=m.y, drag=m.held?1:.992;
+      const x=m.x, y=m.y, drag=m.reach?1:.992;
       m.x+=(m.x-m.px)*drag+fx*dt*dt; m.y+=(m.y-m.py)*drag+fy*dt*dt; m.px=x; m.py=y;
     }
 
@@ -231,25 +233,20 @@ function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random}
       const s=dist(m.grip,root(m.l))/(hand(m.l)?ARM:LEG);
       m.stretch=s>1.03?(m.stretch||0)+dt*(s-1)*18:0;
       // A foot is pulled off when a hand keeps reaching higher than the leg allows.
-      if(!hand(m.l)){m.tense=s>.98&&limbs.some(o=>hand(o.l)&&o.held&&!o.ready&&o.since>.9)?(m.tense||0)+dt:0; if(m.tense>.5){lose(m,'cut'); continue;}}
+      if(!hand(m.l)){m.tense=s>.98&&limbs.some(o=>hand(o.l)&&o.reach&&o.since>.35)?(m.tense||0)+dt:0; if(m.tense>.2){lose(m,'cut'); continue;}}
       if(m.stretch>(hand(m.l)?.5:.12)) {m.stretch=0; lose(m,'stretch');}
-      else if(m.smear&&m.since>3.2) lose(m,'smear');
+      else if(m.smear&&m.since>4.5) lose(m,'smear');
       else if(!hand(m.l)&&m.grip.y>hp.y+.45) lose(m,'stretch');
     }
-    if(g.started&&!g.over) for(const m of limbs.slice(0,2)){
-      if(m.grip){
-        const small=clamp(1.5-m.hold.r*7,.65,1.35);
-        m.pump-=dt*(m.load<.24?-.035:.125*(m.load-.12)*small);
-      }else m.pump+=dt*.13;   // shake it out
-      m.pump=clamp(m.pump,0,1);
-      if(m.grip&&m.pump<=0){m.pump=.12; lose(m,'pump');}
-    }
-    for(const m of limbs){
-      if(m.held){
-        if(!m.target?.hold||m.since>.4&&!m.aim){const hold=m.target?.hold; if(!hold){m.target=pick(m);}}
-        const was=m.ready; m.ready=!!m.target?.hold&&dist(m,m.target.hold)<m.target.hold.r+.06;
-        if(m.ready&&!was) emit('ready',{limb:m.l});
-      }else if(m.late>0&&!m.grip){m.late-=dt; if(nearest(m)) tryGrab(m);}
+    if(g.started&&!g.over) endure(dt);
+    for(const m of limbs) if(m.reach){
+      if(!m.target||!m.target.hold&&!m.aim&&m.since>.4) m.target=pick(m);
+      // It can't get there: take the closest hold within reach instead.
+      if(hand(m.l)&&!m.aim&&m.since>1.1){
+        let best=null; for(const h of holds) if(h.role!=='foot'&&dist(h,root(m.l))<ARM+h.r&&(!best||dist(h,m)<dist(best,m))) best=h;
+        if(best) m.target={hold:best}; m.since=.5;
+      }
+      tryGrab(m);
     }
 
     if(g.started&&!g.over){tide(dt); if(g.bird) pigeon(dt);}
@@ -257,17 +254,36 @@ function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random}
     if(g.over) return;
     const height=Math.max(...[0,1].filter(on).map(l=>limbs[l].grip.y),0)-floor; g.best=Math.max(g.best||0,height);
     if(g.water.on&&c.y+.2<g.water.y) finish('water');
-    else if(g.started&&!hands.length&&hp.y<floor+.32&&!wet) finish('fell');
+    else if(g.started&&!hands.length&&hp.y<floor+.32) finish(wet?'water':'fell');
     const atop=[0,1].every(l=>on(l)&&limbs[l].hold?.role==='finish');
     g.hold=atop?(g.hold||0)+dt:0;
     if(g.hold>.4) finish('top');
   }
-  function finish(how){g.over=how; g.overAt=g.time; emit('over',{how}); if(how!=='top') for(const m of limbs){drop(m); m.held=false;}}
+  function finish(how){g.over=how; g.overAt=g.time; emit('over',{how}); if(how!=='top') for(const m of limbs){drop(m); m.held=m.reach=false;}}
   function pull(p,q,kp,kq,min,max){
     const dx=q.x-p.x, dy=q.y-p.y, d=len(dx,dy)||1e-6, want=d>max?max:d<min?min:d; if(want===d) return;
     const e=(d-want)/d; p.x+=dx*e*kp; p.y+=dy*e*kp; q.x-=dx*e*kq; q.y-=dy*e*kq;
   }
   function ground(p,r){if(p.y<floor+r){const vx=p.x-p.px; p.y=floor+r; p.px=p.x-vx*.8; if(p.py>p.y) p.py=p.y;}}
+
+  // Forearms. One arm alone lasts under three seconds, even with both feet on. Two hands and good feet are a rest,
+  // but arms that got low are slow to come back, so wasted moves add up.
+  function endure(dt){
+    const hands=[0,1].filter(on), feet=[2,3].filter(on).reduce((s,l)=>s+(limbs[l].smear?.4:1),0);
+    for(const m of limbs.slice(0,2)){
+      let drain=0;
+      if(m.grip&&hands.length===1) drain=1/((1.9+.45*feet)*clamp(.75+m.hold.r*2.5,.85,1));
+      else if(m.grip&&feet<.7) drain=feet?1/14:1/7;
+      if(drain){m.pump-=drain*dt; m.rest=0;}
+      else{
+        m.rest+=dt;
+        if(m.rest>(m.tired?.8:.2)) m.pump+=dt*(m.tired?.05:.12)*(m.grip&&feet<1.4?.6:1);
+      }
+      m.pump=clamp(m.pump,0,1);
+      if(m.pump<.3) m.tired=true; else if(m.pump>.5) m.tired=false;
+      if(m.grip&&m.pump<=0){m.pump=.08; lose(m,'pump');}
+    }
+  }
 
   // Slow at first, and never far behind.
   function tide(dt){
@@ -287,7 +303,7 @@ function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random}
       Object.assign(p,{state:'in',prey:m.l,x:c.x+s*3.2,y:c.y+2.2,t:0}); emit('bird');
     }else if(p.state==='in'||p.state==='peck'){
       const m=limbs[p.prey], sit=m.grip&&{x:m.grip.x+side(p.prey)*.13,y:m.grip.y+(m.hold?.r||.05)*.8+.05};
-      const scared=limbs.some(o=>o.held&&hand(o.l)&&dist(o,p)<.3)||!sit;
+      const scared=limbs.some(o=>o.reach&&hand(o.l)&&dist(o,p)<.3)||!sit;
       if(scared){Object.assign(p,{state:'out',t:0,goal:p.dir>0?1:-1}); emit('scared'); return;}
       if(p.state==='in'){if(fly(sit.x,sit.y,2.4)){p.state='peck'; p.t=0; p.pecks=0;}}
       else if(p.t>1.1){p.t=0; p.pecks++; m.pump=Math.max(0,m.pump-.16); emit('peck',{limb:p.prey}); if(p.pecks>=5) Object.assign(p,{state:'out',goal:1});}
@@ -304,7 +320,7 @@ function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random}
   for(let i=0;i<90;i++) step();   // settle before the first frame
   for(const l of [LF,RF]){const m=limbs[l], t=pick(m); if(t.hold) put(l,t.hold); else{m.x=m.px=t.x; m.y=m.py=t.y; attach(m,null);}}
   for(let i=0;i<90;i++){step(); for(const l of [LF,RF]) limbs[l].since=0;}
-  g.time=0; g.events=[]; g.best=0; for(const m of limbs) m.pump=1;
+  g.time=0; g.events=[]; g.best=0; for(const m of limbs){m.pump=1; m.reach=false;}
   return g;
 }
 

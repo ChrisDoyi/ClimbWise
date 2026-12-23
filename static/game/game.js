@@ -22,6 +22,7 @@ const clock=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`
 
 // ---------- the list
 async function showList(){
+  Me.get().then(me=>{$('me-face').hidden=!me; if(me) $('me-face').firstChild.src=me.head;});
   const list=await all(), practice=store.get('practiceBest',{});
   const row=(id,name,picture,best={})=>`<li><button type="button" class="climb" data-play="${esc(id)}"><span class="shot"><img src="${esc(picture)}" alt=""></span><span><b>${esc(name)}</b>
     <span class="muted">${best.time?'Topped in '+clock(best.time):best.height?`Got to ${best.height.toFixed(1)} m`:'Not climbed yet'}</span></span></button>
@@ -36,11 +37,12 @@ async function play(id){
   playing=true; away=false;
   try{
     const climb=id==='practice'?PracticeWall.climb:await get(id); if(!climb) return;
+    const me=await Me.get()||await Me.ask(); if(!me||away) return;   // no climbing without a photo of you
     const style=getComputedStyle(document.documentElement);
     const image=id==='practice'?await PracticeWall.picture(style.getPropertyValue('--paint').trim()):await loadImage(climb.photo);
-    await document.fonts?.load?.('20px Knewave').catch(()=>{});
+    const you=await GameDraw.person(me); await document.fonts?.load?.('20px Knewave').catch(()=>{});
     if(away) return;
-    playing=GamePlay.play({climb,image,accent:style.getPropertyValue('--accent').trim(),paint:style.getPropertyValue('--paint').trim(),onEnd:r=>{
+    playing=GamePlay.play({climb,image,you,paint:style.getPropertyValue('--paint').trim(),onEnd:r=>{
       const best=(id==='practice'?store.get('practiceBest',null):climb.best)||{tries:0}, first=!best.tries&&r.topped;
       const record=r.topped&&!!best.time&&r.time<best.time, old={time:best.time,height:best.height};
       best.tries++; best.height=Math.max(best.height||0,r.height); if(r.topped) best.time=Math.min(best.time||Infinity,r.time);
@@ -151,6 +153,7 @@ async function pick(e){
     catch{toast("That photo couldn't be opened. Try a JPEG.");}
   }finally{URL.revokeObjectURL(url);}
 }
+$('me-face').onclick=async()=>{await Me.ask(); showList();};
 $('climb-camera').onchange=pick; $('climb-file').onchange=pick;
 // From a project: play its climb, or mark its photo the first time.
 async function fromProject(p){
@@ -160,6 +163,6 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-play],[data-edit]'); if(!b) return;
   if(b.dataset.play) play(b.dataset.play); else{const c=await get(b.dataset.edit); if(c) edit(c);}
 });
-document.addEventListener('tabshow',e=>{if(e.detail.tab==='climb'&&!draft) showList(); if(e.detail.tab!=='climb'){away=true; playing?.close?.();}});
+document.addEventListener('tabshow',e=>{if(e.detail.tab==='climb'&&!draft) showList(); if(e.detail.tab!=='climb'){away=true; Me.close(); playing?.close?.();}});
 return {all,replaceAll,fromProject,play};
 })();
