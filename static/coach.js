@@ -147,7 +147,7 @@ function renderResults(d){
 let moves=[], step=0;
 const sentence=t=>t?t[0].toUpperCase()+t.slice(1):'';
 const moveHtml=m=>`<div class="split"><b>${m.hand?esc(m.hand[0].toUpperCase()+m.hand.slice(1))+' hand to hold '+m.to:`Hold ${m.frm} to ${m.to}`}</b><span class="muted">${Math.round(m.distance_cm)} cm</span></div>`+
-  `<p>${m.technique?`<b>${esc(sentence(m.technique))}.</b> ${esc(sentence(m.balance))}`:esc(sentence(m.hint))}</p>`;
+  (m.technique?`<details class="beta-more"><summary>${esc(sentence(m.technique))}</summary><p>${esc(sentence(m.balance))}</p></details>`:`<p>${esc(sentence(m.hint))}</p>`);
 function showStep(){
   const m=moves[step];
   $('step-box').hidden=!m;

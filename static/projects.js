@@ -58,16 +58,17 @@ function sendIt(name){
 function projectPicture(p,cls=''){
   const n=[...p.name].reduce((sum,c)=>sum*31+c.codePointAt(0)>>>0,7);
   const color=[/\b(red|orange|pink|coral)\b/i,/\b(yellow|gold)\b/i,/\b(green|blue|teal|mint)\b/i].findIndex(word=>word.test(p.name));
-  return `<img class="${cls}" src="${esc(p.picture||`wall/hold-${color<0?n%6:color+3*(n%2)}.webp`)}" alt="">`;
+  const image=`<img class="${cls}" src="${esc(p.picture||`wall/hold-${color<0?n%6:color+3*(n%2)}.webp`)}" alt="">`;
+  return cls?image:`<span class="shot">${image}</span>`;   // on its own page the picture fills the top, elsewhere it is a print taped to the wall
 }
 const triesHtml=p=>`<span class="tries"><b>${p.times.length}</b> ${p.times.length===1?'try':'tries'}${p.days>1?` over ${p.days} days`:''}</span>`;
 
 function renderHomeProject(){
   const p=allProjects().find(q=>!q.sent), fix=p?.videos.at(-1)?.verdict?.key_mistake;
-  $('home-project').innerHTML=p?`<h2 class="section">Working on</h2><div class="card working-on">
+  $('home-project').innerHTML=p?`<h2 class="label">Project</h2><div class="working-on">
       <a href="${esc(projectLink(p.name))}">${projectPicture(p)}<span><b>${esc(p.name)}</b>${p.grade?`<span class="chip">${esc(p.grade)}</span>`:''}${triesHtml(p)}${fix?`<span class="muted">Work on: ${esc(fix.title)}</span>`:''}</span></a>
       <div class="actions"><button type="button" class="btn secondary" data-try="${esc(p.name)}">Add a try</button><button type="button" class="btn secondary" data-send="${esc(p.name)}">I sent it</button></div></div>`
-    :`<button type="button" class="card next start-project" data-project-new><span><b>Add a climb you're working on</b><span class="muted">Count your tries with one tap and keep your beta notes</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`;
+    :`<h2 class="label">Project</h2><button type="button" class="next start-project" data-project-new><span><b>Add a climb</b><span class="muted">Count your tries</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`;
 }
 
 // ---------- Progress: the list, or one project
@@ -79,7 +80,7 @@ function showProgress(){
   if(p){renderProject(p); return;}
   const list=allProjects(), row=q=>`<li><a href="${esc(projectLink(q.name))}">${projectPicture(q)}<span><b>${esc(q.name)}</b><span class="muted">${[q.grade,plural(q.times.length,'try','tries'),q.sent?'':q.times.length?'last '+shortDate(q.last):''].filter(Boolean).map(esc).join(', ')}</span></span>${q.sent?`<span class="sent-mark">Sent</span>`:'<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>'}</a></li>`;
   $('projects').innerHTML=list.length?`<ul class="project-list">${[...list.filter(q=>!q.sent),...list.filter(q=>q.sent)].map(row).join('')}</ul>`
-    :`<div class="card"><b>No projects yet</b><p class="muted">Add a climb you keep coming back to. The app counts your tries, keeps your notes and collects your videos of it.</p></div>`;
+    :`<p class="muted">Add a climb you keep coming back to.</p>`;
   const el=$('training-history');
   trainingReady.then(()=>{el.replaceChildren(); askTraining('mountHistory',el);});
 }
@@ -98,13 +99,13 @@ function renderProject(p){
       <a class="icon-btn" href="#/progress" aria-label="Back to Progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a>
       <button type="button" class="icon-btn" data-project-edit="${name}" aria-label="Edit name, grade or photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19zM13.5 6.5l4 4"/></svg></button>
       <div>${p.grade?`<span class="chip">${esc(p.grade)}</span>`:''}<h1>${name}</h1></div></header>
-    <p class="project-count">${triesHtml(p)}</p>
-    ${p.sent?`<div class="hero sent-card"><h2>Sent ${esc(shortDate(p.sent))}</h2><button type="button" class="btn" data-celebrate="${name}">See it on the wall</button></div>`
+    <section class="card"><p class="project-count">${triesHtml(p)}</p>
+    ${p.sent?`<h2 class="sent-mark">Sent ${esc(shortDate(p.sent))}</h2><button type="button" class="btn secondary" data-celebrate="${name}">See it on the wall</button>`
       :`<button type="button" class="btn" data-try="${name}">Add a try</button><button type="button" class="btn secondary" data-send="${name}">I sent it</button>`}
-    <div class="card"><label for="project-note">Beta notes</label><textarea id="project-note" rows="4" maxlength="2000" placeholder="What worked, where you fell, what to try next">${esc(p.note)}</textarea></div>
-    ${columns?`<div class="card"><h2>Tries each day</h2><div class="ladder by-day" role="img" aria-label="${days.map(t=>`${esc(shortDate(t[0]))}: ${t.length}`).join(', ')}">${columns}</div></div>`:''}
-    <div class="card"><h2>Videos</h2>${videos?`${ladder(p.videos)}<ul class="rows" id="history">${videos}</ul>`:'<p class="muted">Film a try and Coach finds the one thing to fix.</p>'}
-      <button type="button" class="btn secondary" data-film="${name}">Check a video of this climb</button></div>
+    ${columns?`<div class="ladder by-day" role="img" aria-label="Tries each day. ${days.map(t=>`${esc(shortDate(t[0]))}: ${t.length}`).join(', ')}">${columns}</div>`:''}</section>
+    <div class="card wood"><h2 class="label"><label for="project-note">Beta</label></h2><textarea id="project-note" rows="4" maxlength="2000" placeholder="What worked, where you fell">${esc(p.note)}</textarea></div>
+    <div class="card blue"><h2 class="label">Videos</h2>${videos?`${ladder(p.videos)}<ul class="rows" id="history">${videos}</ul>`:''}
+      <button type="button" class="btn secondary" data-film="${name}">Check a video</button></div>
     <div id="hcompare-bar" hidden><button type="button" class="btn" id="hcompare" disabled></button></div>
     <div class="card compare" id="hcompare-out" hidden></div>
     <button type="button" class="btn quiet" data-project-delete="${name}">Delete this project</button>`;

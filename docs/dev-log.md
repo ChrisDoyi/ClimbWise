@@ -211,3 +211,11 @@ queue and message file; they were removed when the repo was tidied.
 ## Claude, 2026-12-23 — Tab bar lifted on iPhone
 - In the home-screen app, pages shorter than the screen left the tab bar 62 px too high (the status bar's height; WebKit bug 313800). `html` in `app.css` now has a min-height of 100% plus the top safe area, so every page overflows slightly. Chromium can't show the bug, so check it on an iPhone.
 - Self-tests and saved log entries (`#/train/test/...`, `#/train/entry/<id>`) light up Progress in the tab bar, because that is where they open from.
+
+## Claude, 2026-12-23 — The app as a gym wall
+- The owner found the app too wordy, its sections hard to tell apart, the titles bland and the look generic. Every section is now a panel bolted to the wall, edge to edge: purple for what to do now, blue for things to choose from, wood for tools and your own things. The rules are in the comment at the top of `app.css`.
+- Tape and chalk replace cards. Coral tape is the next step, black tape the other buttons, white tape only names things. A chalk ring means chosen, a chalk tick means done, charts are chalk. Titles and big numbers are in Knewave, everything else stays in Archivo, including the timer's digits.
+- `tools/wall/surface.py` paints it all: woven tape with torn ends (cut up for `border-image`), the panels, plywood, chalk marks (`rub.webp` is a mask) and the eight holds as cut-outs, which now stand for the eight training goals.
+- Training text is about half as long. Workout lists draw each workout to scale (a mark for each effort, a gap for each rest). The exercise sheet shows the loop, one line and the chart; cues, muscles and credits fold out. The finger caution stays visible.
+- `#/train/timer/<0-3>` opens a timer preset. `training.css` builds on `app.css` now, so `training/index.html` loads both.
+- A `url()` inside a CSS variable resolves against the stylesheet that uses it, so only `app.css` may use `--purple`, `--blue` and `--wood`.
