@@ -140,3 +140,37 @@ body.t-lock{overflow:hidden}
 @media(max-width:480px){.t-pic .t-name{justify-items:end;padding-right:78px;font-size:.92rem}.t-topout .t-pic .t-name{justify-items:center;padding-right:0}}
 .t-tip{margin-top:4px;color:var(--t)!important}.t-tip b{display:inline!important;font-size:inherit}.t-dock .t-step small{display:block;color:#b9a8bf;font-size:.82rem;font-weight:400}
 @media(max-width:359px){.training .t-rate button{font-size:.84rem;padding-left:2px;padding-right:2px}}
+/* what an exercise looks like */
+.training .t-look{flex:none;width:60px;height:60px;padding:0;border:0;border-radius:14px;overflow:hidden;background:var(--c2);cursor:pointer;position:relative}
+.t-look img{display:block;width:100%;height:100%;object-fit:cover}
+.t-look::after{content:"";position:absolute;right:5px;bottom:5px;width:18px;height:18px;border-radius:50%;background:#140b18d9}
+.t-look::before{content:"";position:absolute;z-index:1;right:10px;bottom:9.5px;border:4.5px solid #0000;border-left:7px solid #f7eff8;border-right:0}
+.t-pick .t-look+span{flex:1;min-width:0;padding:0 8px 0 12px}
+.training .t-live{position:absolute;left:calc(env(safe-area-inset-left) + 16px);bottom:16px;width:68px;height:68px;box-shadow:0 0 0 2px #f7eff8}
+.training.t-demo{width:min(100%,480px);max-width:none;max-height:min(100dvh,860px);margin:auto auto 0;padding:0 16px calc(env(safe-area-inset-bottom) + 16px);border:0;border-radius:22px 22px 0 0;background:#241530;color:#f7eff8;overflow-y:auto;overscroll-behavior:contain}
+.t-demo::backdrop{background:#0b0510b3}
+.t-screen{position:relative;width:min(100%,54dvh*var(--shape,1));margin:16px auto 14px;overflow:hidden;border-radius:16px;background:#33213e}
+.t-screen:focus{outline:none}
+.t-screen>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.t-screen>p{height:auto;inset:auto 0 0;margin:0;padding:12px 16px;background:#140b18e6}
+.t-demo h2{margin:0 0 6px}.t-demo ul{margin:0 0 10px}.t-demo .btn{width:100%;position:sticky;bottom:0;z-index:3;box-shadow:0 24px 0 24px #241530}.training.t-demo .t-row{color:var(--t);text-decoration:none}
+.t-demo h3{margin:16px 0 6px;font-size:1rem}.t-demo p{margin:0 0 10px}
+.t-focus{padding:12px 14px;border-radius:14px;background:#33213e;font-size:1.06rem;line-height:1.4}.t-focus b{display:block;margin-bottom:2px;color:#ffc65c;font-size:.86rem}
+.t-demo .t-works{padding:0;list-style:none}.t-works li{position:relative;padding:3px 0 3px 22px}.t-works li::before,.t-key i{content:"";width:11px;height:11px;border-radius:50%;background:#ffb840}
+.t-works li::before{position:absolute;left:2px;top:.6em}.t-works .main::before,.t-key .main{background:#ff684e}.t-works .stretch::before,.t-key .stretch{background:#45d3c6}
+.t-works b{display:block}
+.t-hills{position:relative;padding-top:38px;touch-action:pan-y;cursor:ew-resize;user-select:none;-webkit-user-select:none}
+.t-stage{position:absolute;top:0;bottom:0;padding-left:5px;border-left:1px solid #f7eff833;font-size:.74rem;line-height:1.2;opacity:.85;pointer-events:none}
+.t-hills>div{position:relative;margin-bottom:8px;color:#ffb840}.t-hills>.main{color:#ff684e}.t-hills>.stretch{color:#45d3c6}
+.t-hills b{position:relative;z-index:1;display:block;padding-left:6px;font-size:.84rem;color:#f7eff8}
+.t-hills svg{display:block;margin-top:5px;width:100%;height:34px;border-bottom:1px solid currentColor}.t-hills path{fill:currentColor;opacity:.55}
+.t-hills i{position:absolute;bottom:29px;width:9px;height:9px;margin-left:-4.5px;border-radius:50%;background:currentColor;box-shadow:0 0 0 2px #f7eff8}
+.t-hills em{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#f7eff8;pointer-events:none}
+.t-effort p{font-size:.8rem;opacity:.75}
+.t-credit{font-size:.74rem;line-height:1.4;opacity:.7}.t-credit a{color:inherit}
+.t-key{display:flex;align-items:center;gap:7px;font-size:.86rem;opacity:.85}.t-key i:not(:first-child){margin-left:12px}
+@media(min-width:600px){.training.t-demo{margin:auto;border-radius:22px}}
+/* the picture stands beside the exercise's name in the timer */
+.t-shown .t-face .t-digit-box{margin-bottom:auto}
+.training.t-shown .t-face h2,.training.t-shown .t-face .t-where{align-self:stretch;text-align:left;padding-left:82px;margin-bottom:0!important}
+.training.t-shown .t-face h2{display:flex;align-items:flex-end;min-height:42px;font-size:min(1.5rem,6.4vw)}

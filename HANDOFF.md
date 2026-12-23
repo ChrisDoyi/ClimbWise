@@ -216,3 +216,14 @@ Each entry records who, date, what changed, how to run, and what's next.
 - "I sent it" opens a full-screen wall with one hold per try (12 at most) and can share it as a picture (`Wall.picture()`).
 - Projects without a photo use `static/wall/hold-0..5.webp`, stills of the 3D wall.
 - Tries count as climbing days on Home.
+
+## Claude, 2026-12-22 — Training: every exercise animated
+- Chris picked animated demos over filmed ones. Each exercise in the built-in workouts has a picture beside its name (workout page and timer); tapping it opens a sheet with a silent loop, two or three things to watch for, and for technical moves a link to a real video on YouTube.
+- `static/training/demos.js` maps exercise names to loops, cues and links. Exercises Chris makes himself get a demo only if the name matches.
+- Loops are `static/training/demos/*.mp4` (about 300 KB each) with a `.webp` still. `sw.js` keeps them in their own cache, `climb-demos`, fetched one by one after the app itself and only when their version changes. The page plays them from a blob, because Safari asks for byte ranges the offline copy can't answer.
+- The look, as Chris asked for it: a real muscle figure on a plain background, no real people. Main muscles are coral, helpers amber, stretched ones teal. Working muscles visibly shorten and thicken (`Belly` in `anatomy.py`), and a badge marks each muscle's hardest (or longest) moment. The sheet shows the same curves as a chart you can drag along.
+- `tools/figure/` makes them. `moves.py`, `board.py`, `climb.py`, `home.py` and `mobility.py` pose the body; `atlas_export.py` reads the Z-Anatomy atlas, `atlas.py` fits it to the body and `anatomy.py` builds and lights the figure. `shots_bar.py`, `shots_home.py`, `shots_stretch.py` and `shots_wall.py` say what each loop shows: camera, which muscles, how hard at each point, labels. `shoot.py` renders a shot, `label.py` draws the words, `pack.py` writes `demos/` and `versions` in `demos.js`.
+- How hard each muscle works over a move follows a study where one is named at the shot (pull-up, half crimp). For the rest it follows from how the move loads the joints. All exact shapes are estimates and the app says so.
+- The text for each loop (focus, what works, where to feel it) is `WORK` in `demos.js`.
+- The anatomy is Z-Anatomy (CC BY-SA 4.0), derived from BodyParts3D, The Database Center for Life Science (CC BY-SA 2.1 Japan). Loops made with it must carry the credit (it is in the exercise sheet) and be shared under CC BY-SA 4.0.
+- Form follows written coaching guides, not one person's footage. The YouTube links were found by search and not watched.
