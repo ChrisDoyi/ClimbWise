@@ -43,11 +43,11 @@ class PikePushUp(_Mat):
 class PullApart(_Mat):
     """Seen from behind, where the work is."""
     move = "pullapart"
-    cam = (1.0, 3.1, 1.75), (0, 0, 1.20), 60
+    cam = (1.7, 2.3, 2.25), (.04, -.10, 1.25), 55
     main, help = ("rear delts", "mid traps"), ("rotator cuff", "low traps", "triceps", "teres")
     levels = {("rear delts", "rotator cuff", "teres"): [0, .25, .5, .7, .9, 1, 1, 1], ("mid traps", "low traps"): [0, .15, .5, .45, 1, 1], "triceps": [0, .4, 1, 1]}
     down = {("rear delts", "rotator cuff", "teres"): [0, .25, .5, .55, 1, .85], ("mid traps", "low traps"): [0, .15, .5, .35, 1, .85]}
-    phases = [("Arms in front", 0), ("Pull apart", .1), ("Hold", 1.2), ("Back slowly", None)]
+    phases = [("Set", 0), ("Pull apart", .1), ("Hold", 1.2), ("Back slowly", None)]
     labels = [
         ("Middle traps", "squeeze the\nblades together", "mid traps.r", "r", .66, "main"), ("Rear shoulders", "open the\narms", "rear delts.l", "l", .60, "main"),
     ]
