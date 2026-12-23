@@ -153,6 +153,6 @@ run the script with its new address. Use this server on your private network.
 - Detector training data: [ClimbInst](https://huggingface.co/datasets/ClimbVision/ClimbInst) (CC BY-NC-SA 4.0). Not included.
 - Labelled climbs for evaluation: [The Way Up](https://zenodo.org/records/15196867) (CC BY 4.0). Not included.
 - Graded problems: [MoonBoardRNN](https://github.com/jrchang612/MoonBoardRNN). Not included.
-- [Archivo](https://github.com/Omnibus-Type/Archivo) typeface (SIL Open Font License 1.1).
+- [Archivo](https://github.com/Omnibus-Type/Archivo) and [Knewave](https://fonts.google.com/specimen/Knewave) typefaces (SIL Open Font License 1.1).
 - [Ultralytics YOLOv8](https://github.com/ultralytics/ultralytics) (AGPL-3.0), an optional install, and
   [MediaPipe](https://github.com/google-ai-edge/mediapipe) (Apache 2.0).

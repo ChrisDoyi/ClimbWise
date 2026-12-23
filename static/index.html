@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ClimbWise</title>
 <meta name="description" content="Train, time your hangs and check your bouldering attempts.">
-<meta name="theme-color" content="#0e0614">
+<meta name="theme-color" content="#4a3160">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ClimbWise">
@@ -13,6 +13,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/knewave.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -32,13 +33,19 @@
    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.4 3.8-7 8-7s7.4 2.6 8 7"/></svg>
   </button>
  </header>
- <a class="card next" id="home-training" href="#/train">
-  <span><b id="home-training-title">Training</b><span class="muted" id="home-training-detail">Timers, workouts and plans</span></span>
-  <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
- </a>
- <a class="btn" href="#/coach/video">Check an attempt</a>
- <div id="home-project"></div>
- <div class="card" id="install" hidden>
+ <section class="card blue">
+  <h2 class="label">Train</h2>
+  <a class="next" id="home-training" href="#/train">
+   <span><b id="home-training-title">Training</b><span class="muted" id="home-training-detail">Timers, workouts, plans</span></span>
+   <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+  </a>
+ </section>
+ <section class="card wood" id="home-project"></section>
+ <section class="card">
+  <h2 class="label">Coach</h2>
+  <a class="btn" href="#/coach/video">Check an attempt</a>
+ </section>
+ <div class="card blue" id="install" hidden>
   <h2>Put ClimbWise on your home screen</h2>
   <p id="install-how"></p>
   <div class="actions"><button type="button" class="btn" id="install-go" hidden>Install</button>
@@ -51,7 +58,7 @@
  <div id="training-root"></div>
  <div id="training-missing" hidden>
   <header class="top"><h1>Train</h1></header>
-  <p class="muted">Training couldn't be loaded. Open the app once while it can reach your computer, then it will work offline.</p>
+  <p class="muted">Training didn't load. Open the app once while it can reach your computer.</p>
  </div>
 </section>
 
@@ -59,33 +66,33 @@
 <section class="view" id="view-coach" data-title="Coach" hidden>
  <header class="top"><h1>Coach</h1></header>
  <nav class="seg" aria-label="Coach mode">
-  <a href="#/coach/video" data-coach="video">Video attempt</a>
-  <a href="#/coach/photo" data-coach="photo">Photo beta</a>
+  <a href="#/coach/video" data-coach="video">Video</a>
+  <a href="#/coach/photo" data-coach="photo">Photo</a>
  </nav>
 
- <div class="card notice" id="server-off" role="status" hidden>
+ <div class="card wood notice" id="server-off" role="status" hidden>
   <h2>Can't reach your computer</h2>
-  <p>Video and photo analysis run on your computer. Start ClimbWise there, then try again. Training and your saved attempts still work.</p>
+  <p>Coach runs there. Start ClimbWise on it, then try again.</p>
   <button type="button" class="btn secondary" id="server-retry">Try again</button>
  </div>
 
  <div id="coach-video">
   <div class="card">
    <svg class="finder" viewBox="0 0 320 250" aria-hidden="true">
-    <g class="fholds"><path d="M-17-11C-6-19 14-14 18-3S9 16-4 15-20 10-21 1-20-9-17-11Z" transform="translate(196 44)"/><path d="M-22 4C-24-10-8-16 6-14S26-4 22 6 4 15-8 14-21 12-22 4Z" transform="translate(122 84) scale(.9)"/><path d="M-15-14C-3-20 15-13 17 0S8 18-5 16-19 6-19-3-18-12-15-14Z" transform="translate(206 122) scale(.8)"/><path d="M-25-3C-20-13-2-11 9-10S27-3 24 5-2 11-12 10-28 5-25-3Z" transform="translate(120 196) scale(.8)"/><path d="M-23 0C-19-14 0-13 11-12S26 0 21 8-3 12-13 12-25 8-23 0Z" transform="translate(198 206) scale(.8)"/></g>
+    <image href="wall/cut-jug.webp" x="169" y="22" width="54" height="45"/><image href="wall/cut-crimp.webp" x="92" y="69" width="58" height="32"/><image href="wall/cut-sloper.webp" x="183" y="102" width="46" height="43"/><image href="wall/cut-flake.webp" x="94" y="176" width="52" height="43"/><image href="wall/cut-chip.webp" x="177" y="187" width="42" height="42"/>
     <g class="climber"><circle r="11"/><polyline/><polyline/><polyline/><polyline/><polyline/></g>
     <path class="corners" d="M14 44V24a10 10 0 0 1 10-10h20M276 14h20a10 10 0 0 1 10 10v20M306 206v20a10 10 0 0 1-10 10h-20M44 236H24a10 10 0 0 1-10-10v-20"/>
     <circle class="rec" cx="34" cy="34" r="6"/>
    </svg>
-   <h2>Film one attempt</h2>
-   <p class="muted">Prop your phone behind you with the whole route and your whole body in view.</p>
-   <label for="vproblem">Problem name</label>
+   <h2>Film one try</h2>
+   <p class="muted">Whole route and whole body in view.</p>
+   <label for="vproblem">Which climb?</label>
    <input type="text" id="vproblem" placeholder="Green V4 in the cave" maxlength="60" autocomplete="off" list="project-names">
    <datalist id="project-names"></datalist>
    <label class="btn" for="vfile" id="vpick" role="button" tabindex="0">Choose a video</label>
    <input type="file" id="vfile" accept="video/*" hidden>
   </div>
-  <div class="card" id="vtap-card" hidden>
+  <div class="card blue" id="vtap-card" hidden>
    <h2>Mark the route</h2>
    <p id="v-status" class="hint" role="status"></p>
    <div class="seg modes" id="vmodes"><button type="button" data-mode="start">Start</button><button type="button" data-mode="finish">Finish</button><button type="button" data-mode="color">Color</button><button type="button">Clear</button></div>
@@ -96,7 +103,7 @@
  <div id="coach-photo" hidden>
   <div class="card" id="photo-card">
    <h2>Photograph the climb</h2>
-   <p class="muted" id="drop">Stand straight in front of it. You get the holds, a rough grade and a first guess at the beta.</p>
+   <p class="muted" id="drop">Stand straight in front of it.</p>
    <div class="actions">
     <label class="btn" for="camera" role="button" tabindex="0">Take photo</label>
     <label class="btn secondary" for="file" role="button" tabindex="0">Choose photo</label>
@@ -105,7 +112,7 @@
    <input type="file" id="file" accept="image/*" hidden>
    <p class="muted" id="fname"></p>
   </div>
-  <div class="card" id="tap-card" hidden>
+  <div class="card blue" id="tap-card" hidden>
    <h2>Mark the route</h2>
    <p id="photo-status" class="hint" role="status"></p>
    <div class="seg modes" id="modes"><button type="button" data-mode="start">Start</button><button type="button" data-mode="finish">Finish</button><button type="button" data-mode="color">Color</button><button type="button">Clear</button></div>
@@ -113,7 +120,7 @@
   </div>
  </div>
 
- <div class="card" id="wall-card" hidden>
+ <div class="card wood" id="wall-card" hidden>
   <div class="split"><h2>Wall angle</h2><output class="big" id="angle-out" for="angle"><span id="angv">0</span>°</output></div>
   <input type="range" id="angle" min="-20" max="90" value="0" aria-label="Wall angle in degrees">
   <div class="scale-ends muted"><span>Slab</span><span id="angle-style">Vertical</span><span>Roof</span></div>
@@ -146,10 +153,10 @@
    <div id="vkey"></div>
   </div>
   <video id="vplayer" controls playsinline preload="metadata"></video>
-  <div class="card good"><h2>Went well</h2><p id="vgood"></p></div>
+  <div class="card blue good"><h2>Went well</h2><p id="vgood"></p></div>
   <div class="stats" id="vstats"></div>
   <p class="muted" id="vnote"></p>
-  <div class="card" id="vcompare-box" hidden>
+  <div class="card blue" id="vcompare-box" hidden>
    <button type="button" id="vcompare" class="btn secondary"></button>
    <div id="vcompare-out" class="compare" hidden></div>
   </div>
@@ -157,7 +164,7 @@
    <h2>Move by move</h2>
    <ul class="rows" id="vmoves"></ul>
   </div>
-  <div class="card">
+  <div class="card wood">
    <h2>Holds you used</h2>
    <img id="vresult" alt="Route with the holds you used">
    <p class="keys"><span style="--k:#00a0ff">Left hand</span><span style="--k:#ff8c00">Right hand</span><span style="--k:#00e5ff">Left foot</span><span style="--k:#ffdc00">Right foot</span></p>
@@ -169,14 +176,13 @@
  <div id="out" hidden>
   <div class="hero verdict">
    <p class="grade" id="grade"></p>
-   <p id="why"></p>
-   <p id="scale-info"></p>
+   <details><summary>Why this grade</summary><p id="why"></p><p id="scale-info"></p></details>
    <span class="chip" id="detector-mode" role="status" hidden></span>
   </div>
   <p id="warn" class="bad"></p>
   <div class="card">
    <h2>Route</h2>
-   <p class="muted" id="edit-help">Tap a hold to add or remove it. Press and hold (or Shift+Enter) to change its role.</p>
+   <p class="muted" id="edit-help">Tap a hold to add or remove it. Press and hold to change its role.</p>
    <div id="editor">
     <img id="result" alt="Climbing wall with route overlays">
     <svg id="beta" aria-hidden="true"></svg>
@@ -191,8 +197,8 @@
    <p id="edit-status" class="muted" role="status"></p>
    <button type="button" class="btn secondary" id="apply" disabled>Recalculate route</button>
   </div>
-  <div class="card" id="moves-box"><details><summary>All moves</summary><ul class="rows" id="moves"></ul></details></div>
-  <div class="card"><details id="holds-box"><summary>Holds and pull directions</summary><ul class="rows" id="holds"></ul></details></div>
+  <div class="card blue" id="moves-box"><details><summary>All moves</summary><ul class="rows" id="moves"></ul></details></div>
+  <div class="card wood"><details id="holds-box"><summary>Holds and pull directions</summary><ul class="rows" id="holds"></ul></details></div>
  </div>
 </section>
 
@@ -200,9 +206,9 @@
 <section class="view" id="view-progress" data-title="Progress" hidden>
  <div id="progress-main">
   <header class="top"><h1>Progress</h1></header>
-  <div class="split section-head"><h2 class="section">Projects</h2><button type="button" class="btn secondary small" data-project-new>Add</button></div>
   <div id="projects"></div>
-  <h2 class="section">Training</h2>
+  <button type="button" class="btn secondary" data-project-new>Add a project</button>
+  <div class="gap"></div>
   <div id="training-history"></div>
  </div>
  <div id="project" hidden></div>
@@ -237,7 +243,7 @@
 <dialog id="sent" aria-labelledby="sent-title">
  <canvas aria-hidden="true"></canvas>
  <div class="sent-text"><h2 id="sent-title">Sent</h2><b id="sent-name"></b><span id="sent-facts"></span></div>
- <div class="sent-actions"><button type="button" class="btn" id="sent-share">Share picture</button><button type="button" class="btn secondary" id="sent-close">Done</button></div>
+ <div class="sent-actions"><button type="button" class="btn" id="sent-share">Share</button><button type="button" class="btn secondary" id="sent-close">Done</button></div>
 </dialog>
 
 <dialog id="roles" aria-labelledby="role-title">
@@ -251,7 +257,7 @@
 
 <dialog id="profile" aria-labelledby="profile-title">
  <h2 id="profile-title">Your details</h2>
- <p class="muted">Used to judge how far each reach is for you. Saved on this phone only.</p>
+ <p class="muted">So Coach knows your reach. Stays on this phone.</p>
  <form method="dialog">
   <label for="height">Height (cm)</label>
   <input type="number" id="height" value="175" min="100" max="230" inputmode="numeric">
@@ -261,7 +267,7 @@
  </form>
  <details>
   <summary>Backup</summary>
-  <p class="muted">Attempts and training are saved only on this phone. Keep a copy in case it's lost or you change phones.</p>
+  <p class="muted">Everything is saved only on this phone. Keep a copy.</p>
   <div class="actions"><button type="button" class="btn secondary" id="backup">Save a copy</button>
   <label class="btn secondary" for="restore" role="button" tabindex="0">Restore</label></div>
   <input type="file" id="restore" accept="application/json,.json" hidden>

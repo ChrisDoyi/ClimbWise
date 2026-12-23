@@ -4,11 +4,14 @@
 importScripts('training/demos.js');   // names every exercise animation
 const CACHE='climb-shell-v1', DEMOS='climb-demos';
 const FILES=[
-  './','app.css','wall.js','app.js','projects.js','coach.js','manifest.webmanifest','fonts/archivo.woff2',
+  './','app.css','wall.js','app.js','projects.js','coach.js','manifest.webmanifest','fonts/archivo.woff2','fonts/knewave.woff2',
   'icons/icon-180.png','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png',
   'wall/panel.webp','wall/panel-n.webp','wall/jug.webp','wall/sloper.webp','wall/crimp.webp',
   'wall/pinch.webp','wall/pocket.webp','wall/flake.webp','wall/chip.webp','wall/volume.webp',
   'wall/hold-0.webp','wall/hold-1.webp','wall/hold-2.webp','wall/hold-3.webp','wall/hold-4.webp','wall/hold-5.webp',
+  'wall/paint-purple.webp','wall/paint-blue.webp','wall/wood.webp','wall/rub.webp','wall/ring.webp','wall/tick.webp',
+  'wall/tape-coral.webp','wall/tape-black.webp','wall/tape-label.webp',
+  'wall/cut-jug.webp','wall/cut-crimp.webp','wall/cut-pinch.webp','wall/cut-pocket.webp','wall/cut-sloper.webp','wall/cut-chip.webp','wall/cut-flake.webp','wall/cut-volume.webp',
   'training/training.css','training/data.js','training/demos.js','training/engine.js','training/training.js',
 ];
 
