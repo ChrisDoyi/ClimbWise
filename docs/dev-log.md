@@ -221,3 +221,11 @@ queue and message file; they were removed when the repo was tidied.
 - Later the same day: each weekday has its own hold colour (`--day-0..6`, Sunday first, in `app.css`) and the app wears today's: the wall's paint, the panels, the main tape and the open tab. `index.html` sets `data-day` before the first paint, `wearDay()` in `app.js` keeps it right, and `wall.repaint()` repaints the 3D wall. Tapping a day on Home tries its colour on. The timer's work, rest and get-ready colours, warnings, muscles and hold roles never change. The panel names in the first point are now: the day's paint, `.deep` and `.wood`. `paint.webp` is grey and laid over any paint with hard-light.
 - Gym reset (`gymReset` in localStorage: a date and a repeat in weeks) counts down on Home with one hold per day left, in that day's colour.
 - A `url()` inside a CSS variable resolves against the stylesheet that uses it, so only `app.css` may use `--panel`, `--deep`, `--wood` and `--tape`.
+
+## Claude, 2026-12-23: the game replaces Coach
+- The owner dislikes Coach and wants a game like GIRP: photo of a climb, mark the holds, one button per limb. New tab Climb (`#/climb`), files in `static/game/`. Coach's code, tests and API stay, but nothing links to it; `#/coach` still opens it. Saved video attempts still show in their project.
+- `engine.js`: Verlet body (4 torso points, 2 hands, 2 feet), limbs as ropes, muscles as one capped force on the torso. The cap depends on which limbs grip (`power`), so one arm can't pull up. Numbers were tuned with the bot in `tests/game.test.mjs`, which must top at least 9 of 12 random walls. Change a constant, run that test.
+- Without a drag, `pick` chooses the next hold: hands follow `rank` (route distance to the finish), feet go as high as the next hand hold needs, or press on the bare wall for 3 seconds (`smear`).
+- `draw.js` adds elbows and knees with two-bone IK; the physics doesn't know them.
+- Climbs live in IndexedDB `climbwise/climbs`, not localStorage, because of the photos. The backup file has them under `climbs`; older backups without it leave the climbs alone.
+- `climberSize` makes the climber tall enough to reach the biggest gap, so any marked route can be climbed. The slider overrides it.

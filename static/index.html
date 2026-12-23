@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ClimbWise</title>
-<meta name="description" content="Train, time your hangs and check your bouldering attempts.">
+<meta name="description" content="Turn a photo of a climb into a game, train, and log your projects.">
 <meta name="theme-color" content="#64252b">
 <script>document.documentElement.dataset.day=new Date().getDay()</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -16,6 +16,7 @@
 <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/knewave.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="game/game.css">
 </head>
 <body>
 
@@ -34,6 +35,10 @@
    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.4 3.8-7 8-7s7.4 2.6 8 7"/></svg>
   </button>
  </header>
+ <section class="card">
+  <h2 class="label">Climb</h2>
+  <a class="btn" href="#/climb">Play a climb</a>
+ </section>
  <section class="card deep">
   <h2 class="label">Train</h2>
   <a class="next" id="home-training" href="#/train">
@@ -43,10 +48,6 @@
  </section>
  <section class="card" id="home-reset"></section>
  <section class="card wood" id="home-project"></section>
- <section class="card deep">
-  <h2 class="label">Coach</h2>
-  <a class="btn" href="#/coach/video">Check an attempt</a>
- </section>
  <div class="card" id="install" hidden>
   <h2>Put ClimbWise on your home screen</h2>
   <p id="install-how"></p>
@@ -64,7 +65,42 @@
  </div>
 </section>
 
-<!-- ---------- Coach -->
+<!-- ---------- Climb: the game (game/) -->
+<section class="view" id="view-climb" data-title="Climb" hidden>
+ <div id="climb-main">
+  <header class="top"><h1>Climb</h1></header>
+  <div class="card">
+   <h2>Climb your own wall</h2>
+   <p class="muted">Take a photo, tap the holds, then climb it.</p>
+   <div class="actions">
+    <label class="btn" for="climb-camera" role="button" tabindex="0">Take photo</label>
+    <label class="btn secondary" for="climb-file" role="button" tabindex="0">Choose photo</label>
+   </div>
+   <input type="file" id="climb-camera" accept="image/*" capture="environment" hidden>
+   <input type="file" id="climb-file" accept="image/*" hidden>
+  </div>
+  <div class="card deep"><h2 class="label">Climbs</h2><ul class="climbs" id="climb-list"></ul></div>
+ </div>
+ <div id="climb-mark" hidden>
+  <header class="top"><h1>Holds</h1><button type="button" class="icon-btn" id="mark-back" aria-label="Back without saving"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+  <div class="card">
+   <p class="hint" id="mark-hint" role="status"></p>
+   <div class="marker tapbox"><img id="mark-photo" alt="Your climb. Tap the holds."><svg id="mark-svg"></svg></div>
+   <button type="button" class="btn secondary" id="mark-find" hidden>Find the rest</button>
+   <div id="mark-more" hidden>
+    <label for="mark-size">Climber size</label>
+    <input type="range" id="mark-size" min="8" max="80">
+    <label for="mark-name">Name</label>
+    <input type="text" id="mark-name" placeholder="Green V4 in the cave" maxlength="60" autocomplete="off">
+    <button type="button" class="btn" id="mark-go">Climb it</button>
+   </div>
+   <button type="button" class="btn quiet" id="mark-undo" hidden>Undo the last hold</button>
+   <button type="button" class="btn quiet" id="mark-delete" hidden>Delete this climb</button>
+  </div>
+ </div>
+</section>
+
+<!-- ---------- Coach: replaced by the game. Nothing links here; #/coach still opens it. -->
 <section class="view" id="view-coach" data-title="Coach" hidden>
  <header class="top"><h1>Coach</h1></header>
  <nav class="seg" aria-label="Coach mode">
@@ -221,7 +257,7 @@
  <svg id="tab-blob" viewBox="-30 -24 60 48" aria-hidden="true"><path d="M-25-3C-23-18-6-21 9-19S30-9 27 6 8 21-9 19-27 13-25-3Z"/></svg>
  <a href="#/home" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5.5v-6h-5v6H4z"/></svg>Home</a>
  <a href="#/train" data-tab="train"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M9.5 3h5"/></svg>Train</a>
- <a href="#/coach" data-tab="coach"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12.5" height="12" rx="3"/><path d="m15.5 11 5.5-3v8l-5.5-3"/></svg>Coach</a>
+ <a href="#/climb" data-tab="climb"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="6.5" r="2"/><path d="M5 3.500 8.500 8l4 3 3.500-1 3-5M12.500 11l-1.500 5-4 1.500V21M11 16l4.500 1 .5 4"/></svg>Climb</a>
  <a href="#/progress" data-tab="progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-6M12 20V9M19 20V4"/></svg>Progress</a>
 </nav>
 
@@ -248,6 +284,15 @@
  <div class="sent-actions"><button type="button" class="btn" id="sent-share">Share</button><button type="button" class="btn secondary" id="sent-close">Done</button></div>
 </dialog>
 
+<dialog id="hold-kind" aria-labelledby="hold-kind-title">
+ <h2 id="hold-kind-title">This hold</h2>
+ <form method="dialog" class="role-actions">
+  <button class="btn secondary" value="start">Start</button><button class="btn secondary" value="finish">Top</button>
+  <button class="btn secondary" value="foot">Feet only</button><button class="btn secondary" value="hand">Any limb</button>
+  <button class="btn secondary" value="remove">Remove</button><button class="btn quiet" value="cancel">Cancel</button>
+ </form>
+</dialog>
+
 <dialog id="roles" aria-labelledby="role-title">
  <h2 id="role-title">Hold role</h2>
  <form method="dialog" class="role-actions">
@@ -272,7 +317,7 @@
 
 <dialog id="profile" aria-labelledby="profile-title">
  <h2 id="profile-title">Your details</h2>
- <p class="muted">So Coach knows your reach. Stays on this phone.</p>
+ <p class="muted">Stays on this phone.</p>
  <form method="dialog">
   <label for="height">Height (cm)</label>
   <input type="number" id="height" value="175" min="100" max="230" inputmode="numeric">
@@ -292,6 +337,12 @@
 <script src="wall.js"></script>
 <script src="app.js"></script>
 <script src="projects.js"></script>
+<script src="game/engine.js"></script>
+<script src="game/draw.js"></script>
+<script src="game/holds.js"></script>
+<script src="game/practice.js"></script>
+<script src="game/play.js"></script>
+<script src="game/game.js"></script>
 <script src="coach.js"></script>
 </body>
 </html>
