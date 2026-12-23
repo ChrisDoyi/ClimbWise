@@ -229,3 +229,10 @@ queue and message file; they were removed when the repo was tidied.
 - `draw.js` adds elbows and knees with two-bone IK; the physics doesn't know them.
 - Climbs live in IndexedDB `climbwise/climbs`, not localStorage, because of the photos. The backup file has them under `climbs`; older backups without it leave the climbs alone.
 - `climberSize` makes the climber tall enough to reach the biggest gap, so any marked route can be climbed. The slider overrides it.
+
+## Claude, 2026-12-23: hold on, tire fast, and the climber is you
+- The owner's asks: a photo of yourself is required and the climber is based on it; a limb lets go when its key does; one arm lasts under 3 seconds and tired arms come back slowly.
+- `press` reaches and grips on contact, `release` lets go. The climb starts when both hands are held. On a touch screen feet use `step` and stay by themselves, because two thumbs can't hold four buttons; a thumb can slide from its hand down to the foot without the hand letting go. On a keyboard (E I F J, or Q W A S) a foot needs holding from its first press. E, I, F and J were chosen because cheap keyboards miss some presses when four neighbouring keys are down.
+- A cancelled touch, a lost window or a hidden tab pauses the climb (`pause` in `play.js`) and it waits for both hands. Otherwise a notification would drop you.
+- Tiredness is all in `endure` in `engine.js`. The test holds it in place: resting tops the practice wall, never resting falls off it, and one arm lasts 1 to 3 seconds.
+- `me.js`: photo, oval, cut-out (colour histograms of the middle of the oval against its surroundings, then the part attached to the face), skin and shirt colours. If the colours are too alike it uses the plain oval. Kept in its own IndexedDB `climbwise-me`, left out of the backup, never sent to the server. A computer uses its live camera, a phone its camera app.

@@ -23,3 +23,4 @@ async function picture(paint){
 }
 return {climb,picture};
 })();
+if(typeof module!=='undefined') module.exports=PracticeWall;

@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const Game = require('../static/game/engine.js');
 const HoldFinder = require('../static/game/holds.js');
+const Practice = require('../static/game/practice.js');
 
 const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 function wall(seed, top = 4.2) {
@@ -16,45 +17,77 @@ function wall(seed, top = 4.2) {
   return holds;
 }
 const run = (g, seconds) => { const events = []; for (let t = 0; t < seconds; t += 1 / 60) events.push(...g.update(1 / 60)); return events; };
-// A patient player: one limb at a time, letting go of the button when the hold lights up.
-function climb(g) {
-  const order = [Game.RH, Game.RF, Game.LH, Game.LF];
+const start = g => { g.press(Game.LH); g.press(Game.RH); return g; };
+// One limb at a time, holding the other hand. An efficient player lets the arm that has to hold recover first.
+function climb(g, { rest = .75, gap = .05, pause = .12 } = {}) {
+  const order = [Game.RH, Game.RF, Game.LH, Game.LF]; start(g);
+  const move = l => {
+    const m = g.limbs[l];
+    if (l < 2) { g.release(l); run(g, gap); g.press(l); } else g.step(l);
+    for (let k = 0; k < 100 && !m.grip && !g.over; k++) g.update(1 / 60);
+  };
   for (let i = 0; !g.over && g.time < 200; i++) {
-    const l = order[i % 4], m = g.limbs[l];
-    if (l < 2 && (!g.limbs[1 - l].grip || m.hold?.role === 'finish')) { run(g, .05); continue; }
-    g.press(l);
-    for (let k = 0; k < 90 && !m.ready && !g.over; k++) g.update(1 / 60);
-    g.release(l); run(g, .17);
+    const l = order[i % 4], other = g.limbs[1 - l];
+    if (l < 2) {
+      if (!other.grip) { move(1 - l); continue; }
+      if (g.limbs[l].hold?.role === 'finish') { run(g, .05); continue; }
+      for (let w = 0; other.pump < rest && w < 60 && !g.over; w++) { const f = g.limbs.slice(2).find(f => !f.grip && !f.reach && !f.slip); if (f) move(f.l); run(g, .1); }
+    }
+    move(l); run(g, pause);
   }
   return g;
 }
 const finite = g => [...g.body, ...g.limbs].every(p => Number.isFinite(p.x) && Number.isFinite(p.y));
 
-test('a patient player tops most walls, without pressing every button at once', () => {
+test('resting on both hands tops most walls', () => {
   const results = Array.from({ length: 12 }, (_, i) => climb(Game.create({ holds: wall((i + 1) * 77), random: seeded(5) })).over);
-  assert.ok(results.filter(r => r === 'top').length >= 9, results.join(' '));
+  assert.ok(results.filter(r => r === 'top').length >= 10, results.join(' '));
 });
-test('hanging still is safe until the water comes', () => {
-  const g = Game.create({ holds: wall(77), random: seeded(5), water: false, bird: false });
-  g.press(Game.LF); g.release(Game.LF); run(g, 30);
+test('the practice wall goes for an efficient climber, and not for one who never rests', () => {
+  const c = Practice.climb, m = Game.TALL / c.size, holds = c.holds.map(h => ({ x: h.x * m, y: (c.aspect - h.y) * m, r: Math.max(.035, Math.min(.22, h.r * m)), role: h.role }));
+  for (const seed of [31, 62, 93]) {
+    assert.equal(climb(Game.create({ holds, random: seeded(seed) }), { gap: .15, pause: .25 }).over, 'top');
+    assert.equal(climb(Game.create({ holds, random: seeded(seed) }), { rest: 0, gap: .15, pause: .25 }).over, 'fell');
+  }
+});
+test('one arm lasts less than three seconds, with or without feet', () => {
+  for (const feet of [true, false]) {
+    const g = start(Game.create({ holds: wall(77), random: seeded(5), water: false, bird: false }));
+    if (!feet) for (const l of [2, 3]) { g.press(l); g.release(l); }
+    const t = g.time; g.release(Game.RH); while (g.limbs[0].grip && g.time < 10) g.update(1 / 60);
+    assert.ok(g.time - t < 3 && g.time - t > 1, `${g.time - t}`);
+  }
+});
+test('a tired arm is slow to come back', () => {
+  const g = start(Game.create({ holds: wall(77), random: seeded(5), water: false, bird: false })), arm = g.limbs[0];
+  g.release(Game.RH); while (arm.pump > .2) g.update(1 / 60);
+  g.press(Game.RH); while (!g.limbs[1].grip) g.update(1 / 60);
+  const low = arm.pump; run(g, 2); assert.ok(arm.pump > low && arm.pump < low + .15); run(g, 12); assert.ok(arm.pump > .8);
+});
+test('a limb stays on only while its button is held, but a stepped foot stays by itself', () => {
+  const g = start(Game.create({ holds: wall(77), random: seeded(5), water: false, bird: false })); run(g, 1);
+  g.step(Game.RF); run(g, 1); assert.ok(g.limbs[3].grip);
+  g.press(Game.RF); run(g, 1); assert.ok(g.limbs[3].grip); g.release(Game.RF); assert.equal(g.limbs[3].grip, null);
+  g.release(Game.LH); assert.equal(g.limbs[0].grip, null); assert.ok(g.limbs[1].grip);
+});
+test('hanging on with everything is safe until the water comes', () => {
+  const g = start(Game.create({ holds: wall(77), random: seeded(5), water: false, bird: false })); run(g, 30);
   assert.equal(g.over, null); assert.ok(g.limbs[0].grip && g.limbs[1].grip); assert.ok(finite(g));
-  const wet = Game.create({ holds: wall(77), random: seeded(5), bird: false });
-  wet.press(Game.LF); wet.release(Game.LF); run(wet, 120);
+  const wet = start(Game.create({ holds: wall(77), random: seeded(5), bird: false })); run(wet, 120);
   assert.equal(wet.over, 'water');
 });
 test('letting go with both hands ends in a fall', () => {
-  const g = Game.create({ holds: wall(77), random: seeded(5) });
-  g.press(Game.LH); g.press(Game.RH); g.aim(Game.LH, { x: -1, y: 0 }); g.aim(Game.RH, { x: 1, y: 0 });
-  run(g, 4); assert.equal(g.over, 'fell'); assert.ok(finite(g));
+  const g = start(Game.create({ holds: wall(77), random: seeded(5) }));
+  g.release(Game.LH); g.release(Game.RH); run(g, 4); assert.equal(g.over, 'fell'); assert.ok(finite(g));
 });
-test('nothing moves on before the first button, and the clock waits', () => {
-  const g = Game.create({ holds: wall(77) }); run(g, 20);
+test('nothing moves on before both hands are held, and the clock waits', () => {
+  const g = Game.create({ holds: wall(77) }); g.press(Game.LH); run(g, 20); g.release(Game.LH); g.press(Game.RH); run(g, 1);
   assert.equal(g.time, 0); assert.equal(g.over, null); assert.equal(g.limbs[0].pump, 1);
 });
 test('hands never take a hold marked for feet', () => {
   for (let s = 1; s < 6; s++) {
-    const g = Game.create({ holds: wall(s * 31), random: seeded(s) });
-    for (let i = 0; i < 40 && !g.over; i++) { const l = i % 2; g.press(l); g.aim(l, { x: 0, y: -1 }); run(g, .4); g.release(l); run(g, .2); assert.notEqual(g.limbs[l].hold?.role, 'foot'); }
+    const g = start(Game.create({ holds: wall(s * 31), random: seeded(s) }));
+    for (let i = 0; i < 40 && !g.over; i++) { const l = i % 2; g.release(l); g.press(l); g.aim(l, { x: 0, y: -1 }); run(g, .4); assert.notEqual(g.limbs[l].hold?.role, 'foot'); }
   }
 });
 test('mashing every button never breaks the physics', () => {

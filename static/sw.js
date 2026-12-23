@@ -5,7 +5,7 @@ importScripts('training/demos.js');   // names every exercise animation
 const CACHE='climb-shell-v1', DEMOS='climb-demos';
 const FILES=[
   './','app.css','wall.js','app.js','projects.js','coach.js',
-  'game/game.css','game/engine.js','game/draw.js','game/holds.js','game/practice.js','game/play.js','game/game.js','manifest.webmanifest','fonts/archivo.woff2','fonts/knewave.woff2',
+  'game/game.css','game/engine.js','game/draw.js','game/holds.js','game/practice.js','game/me.js','game/play.js','game/game.js','manifest.webmanifest','fonts/archivo.woff2','fonts/knewave.woff2',
   'icons/icon-180.png','icons/icon-192.png','icons/icon-512.png','icons/icon-maskable-512.png',
   'wall/panel.webp','wall/panel-n.webp','wall/jug.webp','wall/sloper.webp','wall/crimp.webp',
   'wall/pinch.webp','wall/pocket.webp','wall/flake.webp','wall/chip.webp','wall/volume.webp',
