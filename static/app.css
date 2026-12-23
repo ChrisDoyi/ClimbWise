@@ -12,7 +12,9 @@
 
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html{-webkit-text-size-adjust:100%;background:var(--bg)}
+/* Opened from the iPhone home screen, a page shorter than the screen loses the height of the status bar at the
+   bottom (WebKit bug 313800), which lifts everything fixed there. Always being a little taller avoids it. */
+html{-webkit-text-size-adjust:100%;background:var(--bg);min-height:calc(100% + env(safe-area-inset-top,0px))}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 var(--font);-webkit-tap-highlight-color:transparent}
 main{max-width:640px;margin:auto;padding:env(safe-area-inset-top,0px) max(18px,env(safe-area-inset-right,0px)) calc(var(--tabbar-h) + 28px) max(18px,env(safe-area-inset-left,0px))}
 h1,h2,.hero-count,.grade,.big{font-family:var(--font-display);line-height:1.1;margin:0}
