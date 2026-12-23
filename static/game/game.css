@@ -56,3 +56,11 @@
 .me-row{display:grid;grid-template-columns:140px 1fr;gap:18px;align-items:center;margin-top:4px}.me-you{width:140px;height:170px}
 .me-row label{display:flex;align-items:center;justify-content:space-between;margin:10px 0}.me-row input{width:64px;height:44px;padding:3px;border:3px solid #150c1b;border-radius:4px;background:#f7f2ea}
 .me-face{flex:none;width:64px;height:64px;margin:-6px 0;padding:0;border:0;background:none;cursor:pointer}.me-face img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 1.5px #150c1b) drop-shadow(0 0 1.5px #150c1b)}
+
+/* your climber's stats */
+.climber-stats{list-style:none;margin:16px 0 18px;padding:0}
+.climber-stats li{display:grid;grid-template-columns:1fr 40px;align-items:center;column-gap:16px;padding:9px 0}
+.climber-stats b{font:400 21px/1.1 var(--font-display)}.climber-stats span{grid-area:2/1}.climber-stats strong{grid-area:1/2/4/3;font:400 40px/1 var(--font-display);text-align:right}
+.climber-stats i{position:relative;display:block;height:14px;margin-top:7px;overflow:hidden;border-radius:3px;background:#1a0d2640}
+.climber-stats u{position:absolute;inset:0 auto 0 0;background:#241a2c;border-radius:3px}.climber-stats u.new{background:#ff5a2b;animation:rise .9s ease-out backwards .3s;transform-origin:left}
+@keyframes rise{from{transform:scaleX(0)}}@media (prefers-reduced-motion:reduce){.climber-stats u.new{animation:none}}

@@ -49,7 +49,9 @@ function bottleneck(holds){
   return worst;
 }
 
-function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random}){
+function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random,stats={}}){
+  // What your real training adds, each from 0 to 1 (stats.js). A new climber has none.
+  const {fingers=0,power:arms=0,endurance=0,feet:sticky=0}=stats;
   holds=holds.map((h,i)=>({role:'hand',...h,i}));
   rank(holds);
   const starts=holds.filter(h=>h.role==='start').sort((a,b)=>a.x-b.x);
@@ -161,8 +163,8 @@ function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random}
     for(const m of limbs){m.since+=dt; m.slip=Math.max(0,m.slip-dt);}
 
     // How much body weight the gripping limbs can carry or push with.
-    const solid=l=>limbs[l].smear?.2:.62;
-    let power=hands.length?hands.length===2?1.2:.62:0;
+    const solid=l=>limbs[l].smear?.2+.15*sticky:.62;
+    let power=hands.length?hands.length===2?1.2:.62+.12*arms:0;
     let legs=0; for(const l of feet) legs+=solid(l)*clamp((hp.y-limbs[l].y+.4)/.3,0,1);
     push=hands.length?.32:Math.max(0,push-dt);   // without hands the legs give one jump, then you peel off the wall
     if(!hands.length&&push<=0){for(const l of feet) lose(limbs[l],'peel'); feet=[]; legs=0;}
@@ -209,10 +211,10 @@ function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random}
       if(m.grip){const k=.25; m.px=m.x; m.py=m.y; m.x+=(m.grip.x-m.x)*k; m.y+=(m.grip.y-m.y)*k; continue;}
       let fx=0, fy=-G;
       if(m.reach&&m.target){
-        const t=m.target.hold||m.target, r=root(m.l), shake=hand(m.l)?(1-m.pump)*.05:0;
+        const t=m.target.hold||m.target, r=root(m.l), shake=hand(m.l)?(1-m.pump)*.05:0, quick=hand(m.l)?1+.25*arms:1;
         const ex=t.x+Math.sin(g.time*9+m.l)*shake-m.x, ey=t.y+Math.cos(g.time*11)*shake-m.y;
-        const mvx=(m.x-m.px)/dt, mvy=(m.y-m.py)/dt, k=95, d=13;
-        fx=k*ex-d*mvx; fy=k*ey-d*mvy; const f=len(fx,fy); if(f>38){fx*=38/f; fy*=38/f;}
+        const mvx=(m.x-m.px)/dt, mvy=(m.y-m.py)/dt, k=95*quick, d=13*Math.sqrt(quick), most=38*quick;
+        fx=k*ex-d*mvx; fy=k*ey-d*mvy; const f=len(fx,fy); if(f>most){fx*=most/f; fy*=most/f;}
       }
       if(m.y<g.water.y) fy+=G*.9;
       const x=m.x, y=m.y, drag=m.reach?1:.992;
@@ -235,7 +237,7 @@ function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random}
       // A foot is pulled off when a hand keeps reaching higher than the leg allows.
       if(!hand(m.l)){m.tense=s>.98&&limbs.some(o=>hand(o.l)&&o.reach&&o.since>.35)?(m.tense||0)+dt:0; if(m.tense>.2){lose(m,'cut'); continue;}}
       if(m.stretch>(hand(m.l)?.5:.12)) {m.stretch=0; lose(m,'stretch');}
-      else if(m.smear&&m.since>4.5) lose(m,'smear');
+      else if(m.smear&&m.since>4.5+4*sticky) lose(m,'smear');
       else if(!hand(m.l)&&m.grip.y>hp.y+.45) lose(m,'stretch');
     }
     if(g.started&&!g.over) endure(dt);
@@ -269,15 +271,15 @@ function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random}
   // Forearms. One arm alone lasts under three seconds, even with both feet on. Two hands and good feet are a rest,
   // but arms that got low are slow to come back, so wasted moves add up.
   function endure(dt){
-    const hands=[0,1].filter(on), feet=[2,3].filter(on).reduce((s,l)=>s+(limbs[l].smear?.4:1),0);
+    const hands=[0,1].filter(on), feet=[2,3].filter(on).reduce((s,l)=>s+(limbs[l].smear?.4+.35*sticky:1),0);
     for(const m of limbs.slice(0,2)){
       let drain=0;
-      if(m.grip&&hands.length===1) drain=1/((1.9+.45*feet)*clamp(.75+m.hold.r*2.5,.85,1));
-      else if(m.grip&&feet<.7) drain=feet?1/14:1/7;
+      if(m.grip&&hands.length===1) drain=1/((1.9+.45*feet)*(1+.25*fingers)*clamp(.75+m.hold.r*2.5,.85,1));
+      else if(m.grip&&feet<.7) drain=(feet?1/14:1/7)/(1+.25*fingers);
       if(drain){m.pump-=drain*dt; m.rest=0;}
       else{
         m.rest+=dt;
-        if(m.rest>(m.tired?.8:.2)) m.pump+=dt*(m.tired?.05:.12)*(m.grip&&feet<1.4?.6:1);
+        if(m.rest>(m.tired?.8:.2)*(1-.3*endurance)) m.pump+=dt*(m.tired?.05:.12)*(1+.6*endurance)*(m.grip&&feet<1.4?.6:1);
       }
       m.pump=clamp(m.pump,0,1);
       if(m.pump<.3) m.tired=true; else if(m.pump>.5) m.tired=false;
