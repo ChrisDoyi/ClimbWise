@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ClimbWise</title>
 <meta name="description" content="Train, time your hangs and check your bouldering attempts.">
-<meta name="theme-color" content="#4a3160">
+<meta name="theme-color" content="#64252b">
+<script>document.documentElement.dataset.day=new Date().getDay()</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ClimbWise">
@@ -33,19 +34,20 @@
    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.4 3.8-7 8-7s7.4 2.6 8 7"/></svg>
   </button>
  </header>
- <section class="card blue">
+ <section class="card deep">
   <h2 class="label">Train</h2>
   <a class="next" id="home-training" href="#/train">
    <span><b id="home-training-title">Training</b><span class="muted" id="home-training-detail">Timers, workouts, plans</span></span>
    <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
   </a>
  </section>
+ <section class="card" id="home-reset"></section>
  <section class="card wood" id="home-project"></section>
- <section class="card">
+ <section class="card deep">
   <h2 class="label">Coach</h2>
   <a class="btn" href="#/coach/video">Check an attempt</a>
  </section>
- <div class="card blue" id="install" hidden>
+ <div class="card" id="install" hidden>
   <h2>Put ClimbWise on your home screen</h2>
   <p id="install-how"></p>
   <div class="actions"><button type="button" class="btn" id="install-go" hidden>Install</button>
@@ -92,7 +94,7 @@
    <label class="btn" for="vfile" id="vpick" role="button" tabindex="0">Choose a video</label>
    <input type="file" id="vfile" accept="video/*" hidden>
   </div>
-  <div class="card blue" id="vtap-card" hidden>
+  <div class="card deep" id="vtap-card" hidden>
    <h2>Mark the route</h2>
    <p id="v-status" class="hint" role="status"></p>
    <div class="seg modes" id="vmodes"><button type="button" data-mode="start">Start</button><button type="button" data-mode="finish">Finish</button><button type="button" data-mode="color">Color</button><button type="button">Clear</button></div>
@@ -112,7 +114,7 @@
    <input type="file" id="file" accept="image/*" hidden>
    <p class="muted" id="fname"></p>
   </div>
-  <div class="card blue" id="tap-card" hidden>
+  <div class="card deep" id="tap-card" hidden>
    <h2>Mark the route</h2>
    <p id="photo-status" class="hint" role="status"></p>
    <div class="seg modes" id="modes"><button type="button" data-mode="start">Start</button><button type="button" data-mode="finish">Finish</button><button type="button" data-mode="color">Color</button><button type="button">Clear</button></div>
@@ -153,10 +155,10 @@
    <div id="vkey"></div>
   </div>
   <video id="vplayer" controls playsinline preload="metadata"></video>
-  <div class="card blue good"><h2>Went well</h2><p id="vgood"></p></div>
+  <div class="card deep good"><h2>Went well</h2><p id="vgood"></p></div>
   <div class="stats" id="vstats"></div>
   <p class="muted" id="vnote"></p>
-  <div class="card blue" id="vcompare-box" hidden>
+  <div class="card deep" id="vcompare-box" hidden>
    <button type="button" id="vcompare" class="btn secondary"></button>
    <div id="vcompare-out" class="compare" hidden></div>
   </div>
@@ -197,7 +199,7 @@
    <p id="edit-status" class="muted" role="status"></p>
    <button type="button" class="btn secondary" id="apply" disabled>Recalculate route</button>
   </div>
-  <div class="card blue" id="moves-box"><details><summary>All moves</summary><ul class="rows" id="moves"></ul></details></div>
+  <div class="card deep" id="moves-box"><details><summary>All moves</summary><ul class="rows" id="moves"></ul></details></div>
   <div class="card wood"><details id="holds-box"><summary>Holds and pull directions</summary><ul class="rows" id="holds"></ul></details></div>
  </div>
 </section>
@@ -252,6 +254,19 @@
   <button class="btn secondary" value="hand">Hand</button><button class="btn secondary" value="start">Start</button>
   <button class="btn secondary" value="finish">Finish</button><button class="btn secondary" value="foot">Foot</button>
   <button class="btn quiet" value="cancel">Cancel</button>
+ </form>
+</dialog>
+
+<dialog id="reset-form" aria-labelledby="reset-title">
+ <h2 id="reset-title">Gym reset</h2>
+ <form method="dialog">
+  <label for="reset-date">Next reset</label>
+  <input type="date" id="reset-date" required>
+  <label for="reset-weeks">Repeats</label>
+  <select id="reset-weeks"><option value="0">Just this once</option><option value="1">Every week</option><option value="2">Every 2 weeks</option><option value="3">Every 3 weeks</option><option value="4">Every 4 weeks</option><option value="5">Every 5 weeks</option><option value="6">Every 6 weeks</option><option value="8">Every 8 weeks</option><option value="12">Every 12 weeks</option></select>
+  <button class="btn" value="save">Save</button>
+  <button class="btn quiet" value="cancel" formnovalidate>Cancel</button>
+  <button class="btn quiet" value="remove" id="reset-remove" formnovalidate>Remove the countdown</button>
  </form>
 </dialog>
 

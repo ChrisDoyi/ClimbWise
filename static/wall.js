@@ -1,6 +1,7 @@
 // A climbing wall in 3D that you can light by hand. WebGL 2, no library, works offline.
 //
-//   const wall=Wall.create(canvas,{holds:[{x,y,size,rot,type,color:'#ff6d52',lit:0..1,now:0|1}],fit:true});   // null without WebGL 2
+//   const wall=Wall.create(canvas,{holds:[{x,y,size,rot,type,color:'#ff6d52',lit:0..1,now:0|1}],fit:true});   // null without WebGL 2. No color: the day's
+//   wall.repaint()   // after the page's --paint changed
 //   wall.light(i,1)  wall.now(i)  wall.pop(i)  wall.puff(x,y)  wall.camera(x,y,{ms,from,done})
 //   wall.set({holds})  wall.toCss(x,y)  wall.picture()  wall.destroy()
 //
@@ -32,10 +33,12 @@ float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract
 const QUAD=`#version 300 es
 in vec2 a; out vec2 uv; void main(){uv=a;gl_Position=vec4(a,0.,1.);}`;
 const WALL=COMMON+`
-in vec2 uv; out vec4 o; uniform sampler2D A,S,D; uniform vec4 M[N];
+in vec2 uv; out vec4 o; uniform sampler2D A,S,D; uniform vec4 M[N]; uniform vec3 P;
+const vec3 PURPLE=vec3(.094,.042,.128);   // the paint in wall/panel.webp
 void main(){
  vec2 w=C.xy+uv*vec2(1.,R.y/R.x)*C.z, t=vec2(w.x,-w.y)/2.4;
  vec3 alb=pow(texture(A,t).rgb,vec3(2.2)), s=texture(S,t).rgb;
+ alb+=(P-PURPLE)*clamp((alb.b-alb.g)/(PURPLE.b-PURPLE.g),0.,1.3);   // repaint what is purple; chalk, bolts and bare wood stay
  vec3 n=vec3(s.xy*2.-1.,0.); n.z=sqrt(max(1.-dot(n.xy,n.xy),.05));
  float shade=texture(D,uv*.5+.5).r, sky=texture(D,uv*.5+.5).g; shade*=shade; sky*=sky;
  vec3 p=vec3(w,0.), l=normalize(L-p), v=normalize(vec3(C.xy-w,3.2)), h=normalize(l+v);
@@ -91,7 +94,7 @@ void main(){
  vec3 l=normalize(L-p), v=normalize(vec3(C.xy-p.xy,3.2)), h=normalize(l+v);
  vec3 alb=J.rgb*(.80+.40*grain);
  if(wood>.5) alb=mix(J.rgb*.62,J.rgb*1.22,smoothstep(.34,.68,grain));
- else alb*=mix(.34,1.,on);
+ else alb*=mix(.5,1.,on);
  alb=mix(alb,vec3(.80,.76,.78)*mix(.62,1.,on),clamp(chalk*.8,0.,.85));
  alb=mix(alb,vec3(.22,.21,.22),metal);
  float b=beam(p), vis=smoothstep(.05,.6,key);
@@ -127,12 +130,13 @@ void main(){vec2 p=gl_PointCoord*2.-1.; float a=max(1.-dot(p,p),0.); o=vec4(vec3
 const still=matchMedia('(prefers-reduced-motion: reduce)');
 const linear=hex=>[1,3,5].map(i=>Math.pow(parseInt(hex.slice(i,i+2),16)/255,2.2));
 const spring=t=>t>=1?1:1-Math.exp(-6*t)*Math.cos(9*t);
+const css=name=>getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const rand=(x,y,k)=>{const s=Math.sin(x*127.1+y*311.7+k*74.7)*43758.5453; return s-Math.floor(s);};
 const images={};
 const load=name=>images[name]||=new Promise((ok,no)=>{const i=new Image(); i.src=FOLDER+name+'.webp'; i.decode().then(()=>ok(i),()=>{delete images[name]; no(Error('wall/'+name));});});
 
 // What else is on the wall: volumes, foot chips and other people's routes, fixed per 0.8 unit cell.
-const OTHERS=['#5d4a78','#3f3a4d','#7a6f86','#4a3560'];
+const OTHERS=['#625b68','#3f3b44','#7d7680','#4b4651'];
 function scenery(cam,h,holds,middle){   // middle: half the width of the page's column, kept clear for text
   const out=[], S=.8;
   for(let j=Math.floor((cam.y-h)/S)-1;j<=(cam.y+h)/S+1;j++) for(let i=Math.floor((cam.x-cam.z)/S)-1;i<=(cam.x+cam.z)/S+1;i++){
@@ -154,7 +158,7 @@ function create(canvas,opts){
   if(!gl) return null;
   const top=Math.min(devicePixelRatio||1,3);
   let G, raf=0, scale=Math.min(top,2.5), slow=16, last=0, wake=0, visible=true, dead=false, ready=false;
-  let holds=[], decor=null, cam={x:0,y:0,z:1}, move=null, puff=null, w=0, h=0;
+  let holds=[], decor=null, paint=null, cam={x:0,y:0,z:1}, move=null, puff=null, w=0, h=0;
   const eye={x:0,y:0,tx:.08,ty:.06}, lamp={x:-.2,y:.45,tx:-.2,ty:.45}; let touched=-1e9;
 
   function program(vs,fs){
@@ -200,10 +204,11 @@ function create(canvas,opts){
   }
 
   function set(o){
-    holds=o.holds.slice(0,MAX).map((d,i)=>({rot:0,flip:1,size:.2,color:'#ff6d52',lit:0,now:0,delay:i*90,...d,type:(d.type??i)%SHAPES.length,
-      rgb:linear(d.color||'#ff6d52'),shown:0,born:performance.now(),popped:0}));
-    decor=null; kick();
+    holds=o.holds.slice(0,MAX).map((d,i)=>({rot:0,flip:1,size:.2,color:css('--accent'),lit:0,now:0,delay:i*90,...d,type:(d.type??i)%SHAPES.length,
+      rgb:linear(d.color||css('--accent')),shown:0,born:performance.now(),popped:0}));
+    repaint();
   }
+  function repaint(){const to=linear(css('--paint')); paint={now:paint?.now||to,to}; decor=null; kick();}   // the wall is painted like the page
   function kick(ms=9000){wake=Math.max(wake,performance.now()+ms); if(!raf&&visible&&!dead&&!document.hidden) raf=requestAnimationFrame(frame);}
   const fit=()=>{w=canvas.clientWidth; h=canvas.clientHeight; cam.z=opts.fit?Math.max(1,1.18*w/(h||1)):1;};
 
@@ -232,6 +237,7 @@ function create(canvas,opts){
       cam.x=move.a.x+(move.b.x-move.a.x)*k; cam.y=move.a.y+(move.b.y-move.a.y)*k; decor=null;
       if(t===1){const done=move.done; move=null; done?.();}
     }
+    paint.now=paint.now.map((v,i)=>v+(paint.to[i]-v)*f);
     let busy=!!move||!!puff;
     const H=new Float32Array(MAX*4),K=new Float32Array(MAX*4),M=new Float32Array(MAX*4);
     holds.forEach((o,i)=>{
@@ -246,7 +252,7 @@ function create(canvas,opts){
     const hh=cam.z*h/w, all=[...decor.map(o=>({...o,drawn:o.size,shown:0})),...holds].filter(o=>o.drawn>.002&&Math.abs(o.y-cam.y)<hh+o.size*1.6&&Math.abs(o.x-cam.x)<cam.z+o.size*1.6);
     const use=(g)=>{gl.useProgram(g.p); const u=g.u;
       if(u.R) gl.uniform2f(u.R,X,Y); if(u.C) gl.uniform3f(u.C,cam.x,cam.y,cam.z); if(u.L) gl.uniform3f(u.L,LX,LY,LZ);
-      if(u.T) gl.uniform1f(u.T,now/1000); if(u.B) gl.uniform1f(u.B,B); if(u.H) gl.uniform4fv(u.H,H); if(u.K) gl.uniform4fv(u.K,K); if(u.M) gl.uniform4fv(u.M,M); return u;};
+      if(u.P&&g===G.wall) gl.uniform3f(u.P,...paint.now); if(u.T) gl.uniform1f(u.T,now/1000); if(u.B) gl.uniform1f(u.B,B); if(u.H) gl.uniform4fv(u.H,H); if(u.K) gl.uniform4fv(u.K,K); if(u.M) gl.uniform4fv(u.M,M); return u;};
     const bind=(n,t,loc)=>{gl.activeTexture(gl.TEXTURE0+n); gl.bindTexture(gl.TEXTURE_2D,t); if(loc) gl.uniform1i(loc,n);};
     const sprite=(u,o)=>{bind(0,G.tex[SHAPES[o.type]],u.A); gl.uniform4f(u.I,o.x,o.y,o.drawn,o.rot); gl.uniform1f(u.F,o.flip<0?-1:1); gl.uniform1fv(u.W,mixOf(o,LX,LY,LZ));};
 
@@ -298,7 +304,7 @@ function create(canvas,opts){
   set(opts); fit();
 
   return {
-    set, kick,
+    set, kick, repaint,
     light(i,lit){if(holds[i]){holds[i].lit=lit; kick();}},
     now(i){holds.forEach((o,j)=>o.now=j===i?1:0); kick();},
     pop(i){const o=holds[i]; if(!o) return; o.popped=performance.now(); this.puff(o.x,o.y);},
@@ -315,5 +321,5 @@ function create(canvas,opts){
       area.removeEventListener('pointermove',follow); area.removeEventListener('pointerdown',follow); gl.getExtension('WEBGL_lose_context')?.loseContext();},
   };
 }
-return {create,COLORS:['#ff6d52','#ffc62e','#1fc0ab']};
+return {create,css};
 })();

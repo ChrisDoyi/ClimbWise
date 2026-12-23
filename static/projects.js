@@ -55,11 +55,25 @@ function sendIt(name){
 // ---------- pictures and small pieces
 // Without a photo a project gets a hold, always the same one, in the colour its name mentions if any.
 // wall/hold-0..5.webp are stills of the 3D wall: 0 and 3 coral, 1 and 4 yellow, 2 and 5 teal.
-function projectPicture(p,cls=''){
+function projectHold(p){
   const n=[...p.name].reduce((sum,c)=>sum*31+c.codePointAt(0)>>>0,7);
   const color=[/\b(red|orange|pink|coral)\b/i,/\b(yellow|gold)\b/i,/\b(green|blue|teal|mint)\b/i].findIndex(word=>word.test(p.name));
-  const image=`<img class="${cls}" src="${esc(p.picture||`wall/hold-${color<0?n%6:color+3*(n%2)}.webp`)}" alt="">`;
+  return color<0?n%6:color+3*(n%2);
+}
+function projectPicture(p,cls=''){
+  const image=`<img class="${cls}" src="${esc(p.picture||`wall/hold-${projectHold(p)}.webp`)}" alt="">`;
   return cls?image:`<span class="shot">${image}</span>`;   // on its own page the picture fills the top, elsewhere it is a print taped to the wall
+}
+// The same hold on today's wall, for the top of the project's page. Without WebGL the still stays.
+let cover=null;   // {name,canvas,wall}
+function liveCover(p){
+  if(p.picture){cover?.wall.destroy(); cover=null; return;}
+  const still=$('project').querySelector('img.cover');
+  if(cover?.name===p.name){still.replaceWith(cover.canvas); cover.wall.repaint(); return;}   // only the tries changed
+  cover?.wall.destroy(); cover=null;
+  const canvas=Object.assign(document.createElement('canvas'),{className:'cover'}); still.after(canvas);
+  const i=projectHold(p), wall=window.Wall?.create(canvas,{plain:true,holds:[{x:0,y:.12,size:.56,type:[0,3,5,4,1,2][i],rot:[-.05,.3,.1,0,-.1,.16][i],color:['#ff6d52','#ffc62e','#1fc0ab'][i%3],lit:1}]});
+  if(wall){still.remove(); cover={name:p.name,canvas,wall};} else canvas.remove();
 }
 const triesHtml=p=>`<span class="tries"><b>${p.times.length}</b> ${p.times.length===1?'try':'tries'}${p.days>1?` over ${p.days} days`:''}</span>`;
 
@@ -89,7 +103,7 @@ function renderProject(p){
   const name=esc(p.name), byDay=new Map();
   for(const t of p.times){const k=dayKey(new Date(t)); byDay.set(k,[...(byDay.get(k)||[]),t]);}
   const days=[...byDay.values()].slice(-7), sentDay=p.sent&&dayKey(new Date(p.sent));
-  const columns=days.map((tries,i)=>`<div class="${dayKey(new Date(tries[0]))===sentDay?'topped':''}" style="--c:${['#ff6d52','#1fc0ab'][i%2]};--n:${i}"><b>${tries.length}</b>${tries.slice(-12).map(()=>'<i class="lit"></i>').join('')}<span>${esc(shortDate(tries[0]))}</span></div>`).join('');
+  const columns=days.map((tries,i)=>`<div class="${dayKey(new Date(tries[0]))===sentDay?'topped':''}" style="--c:var(--day-${new Date(tries[0]).getDay()});--n:${i}"><b>${tries.length}</b>${tries.slice(-12).map(()=>'<i class="lit"></i>').join('')}<span>${esc(shortDate(tries[0]))}</span></div>`).join('');
   const videos=p.videos.slice().reverse().map(a=>{const v=a.verdict||{}, when=esc(fmtWhen(a.when));
     return `<li class="attempt"><label>${p.videos.length>1?`<input type="checkbox" class="hpick" data-id="${a.id}" aria-label="Pick ${when} to compare">`:'<span></span>'}`+
       (a.thumb?`<img src="${esc(a.thumb)}" alt="">`:'<span class="ph"></span>')+
@@ -104,11 +118,12 @@ function renderProject(p){
       :`<button type="button" class="btn" data-try="${name}">Add a try</button><button type="button" class="btn secondary" data-send="${name}">I sent it</button>`}
     ${columns?`<div class="ladder by-day" role="img" aria-label="Tries each day. ${days.map(t=>`${esc(shortDate(t[0]))}: ${t.length}`).join(', ')}">${columns}</div>`:''}</section>
     <div class="card wood"><h2 class="label"><label for="project-note">Beta</label></h2><textarea id="project-note" rows="4" maxlength="2000" placeholder="What worked, where you fell">${esc(p.note)}</textarea></div>
-    <div class="card blue"><h2 class="label">Videos</h2>${videos?`${ladder(p.videos)}<ul class="rows" id="history">${videos}</ul>`:''}
+    <div class="card deep"><h2 class="label">Videos</h2>${videos?`${ladder(p.videos)}<ul class="rows" id="history">${videos}</ul>`:''}
       <button type="button" class="btn secondary" data-film="${name}">Check a video</button></div>
     <div id="hcompare-bar" hidden><button type="button" class="btn" id="hcompare" disabled></button></div>
     <div class="card compare" id="hcompare-out" hidden></div>
     <button type="button" class="btn quiet" data-project-delete="${name}">Delete this project</button>`;
+  liveCover(p);
   $('project-note').onchange=e=>changeProject(p.name,q=>q.note=e.target.value.trim());
 }
 
@@ -181,7 +196,7 @@ function celebrate(p){
   const unit=2/canvas.clientWidth, floor=canvas.clientHeight-box.querySelector('.sent-actions').offsetTop, text=box.querySelector('.sent-text');
   const under=-half+floor*unit+.06, over=half-(text.offsetTop+text.offsetHeight)*unit-.06, size=Math.min(.22,Math.max(.12,(over-under)/n*.62)), low=under+size, top=over-size;
   const holds=Array.from({length:n},(_,i)=>({x:(i%2?1:-1)*(.34+.18*Math.sin(i*2.3+1)),y:low+(top-low)*i/(n-1),size,rot:Math.sin(i*4.1)*.35,
-    type:[0,3,5,4,1,2][i%6],color:Wall.COLORS[i%3],delay:i*50}));
+    type:[0,3,5,4,1,2][i%6],delay:i*50}));
   party=window.Wall?.create(canvas,{holds,area:box})||null;
   const mine=party, step=Math.min(280,2400/n);
   if(party) holds.forEach((_,i)=>setTimeout(()=>{if(party===mine){party.light(i,1); party.pop(i);}},calm()?0:700+i*step));
