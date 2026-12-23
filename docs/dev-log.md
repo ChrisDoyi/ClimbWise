@@ -236,3 +236,9 @@ queue and message file; they were removed when the repo was tidied.
 - A cancelled touch, a lost window or a hidden tab pauses the climb (`pause` in `play.js`) and it waits for both hands. Otherwise a notification would drop you.
 - Tiredness is all in `endure` in `engine.js`. The test holds it in place: resting tops the practice wall, never resting falls off it, and one arm lasts 1 to 3 seconds.
 - `me.js`: photo, oval, cut-out (colour histograms of the middle of the oval against its surroundings, then the part attached to the face), skin and shirt colours. If the colours are too alike it uses the plain oval. Kept in its own IndexedDB `climbwise-me`, left out of the backup, never sent to the server. A computer uses its live camera, a phone its camera app.
+
+## Claude, 2026-12-23: real workouts level up the climber
+- The owner's ask: the more you log, the more your character's stats go up. `static/game/stats.js` works four stats out of the training log (`training.v1` in localStorage) every time and only ever reads it, so old workouts count and a deleted entry takes its points along.
+- A workout of 15 minutes or more is one point for what it trains (`TRAINS`). A day earns at most one point per stat, a week at most two for fingers and three for the rest, so overtraining doesn't pay. Points never fade. The curve is `1-exp(-points/25)`: level 2 after 3 finger workouts, 4 after 12, 9 after 50.
+- `create({stats})` in `engine.js` turns 0 to 1 per stat into longer hangs (up to 25%), faster reaches and a stronger one-arm pull, faster recovery and longer smears. All zero is the game as it was. One arm can pass the owner's 3 seconds only with a high fingers level.
+- `statsSeen` is what the Climb tab last showed (what is new is orange), `statsTold` what the message after a workout last knew.

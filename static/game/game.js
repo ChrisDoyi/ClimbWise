@@ -20,6 +20,28 @@ const replaceAll=list=>run('readwrite',s=>{s.clear(); for(const c of list) if(c?
 const loadImage=src=>new Promise((ok,no)=>{const i=new Image(); i.onload=()=>ok(i); i.onerror=()=>no(Error('unreadable')); i.src=src;});
 const clock=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
 
+// ---------- your climber's stats, from the training log
+const inApp=()=>!!$('view-train');   // the game on its own has no training
+const stats=()=>Stats.from(inApp()?store.get('training.v1',{})?.log:[],dayKey(new Date()));
+function showStats(){
+  if(!inApp()) return;
+  const now=stats(), seen=store.get('statsSeen',{}); $('climb-stats').hidden=false;
+  $('climb-stats').innerHTML=`<h2 class="label">Your climber</h2><p>Workouts you log make you stronger here.</p><ul class="climber-stats">${Stats.LIST.map(s=>{
+    const v=now[s.id], lv=Stats.level(v), was=seen[s.id]||0, up=v>was+1e-6, old=Stats.level(was)===lv?Stats.into(was):0, full=Stats.into(v)*100;   // what is new since you last looked is orange
+    return `<li><b>${s.name}</b><span class="muted">${s.does}</span><i role="img" aria-label="${Math.round(full)}% of level ${lv}"><u style="width:${full}%"></u>${up?`<u class="new" style="left:${old*100}%;width:${full-old*100}%"></u>`:''}</i><strong aria-label="Level ${lv}">${lv}</strong></li>`;}).join('')}</ul>
+    <a class="btn secondary" href="#/train">Train</a>`;
+  store.set('statsSeen',now);
+}
+// After a workout: say what went up. The first time it only takes note of where you are.
+function tellStats(tab){
+  if(!inApp()) return;
+  const now=stats(), told=store.get('statsTold',null); store.set('statsTold',now); if(!told||tab==='climb') return;
+  const up=Stats.LIST.filter(s=>now[s.id]>(told[s.id]||0)+1e-6), levels=up.filter(s=>Stats.level(now[s.id])>Stats.level(told[s.id]||0)); if(!up.length) return;
+  const text=levels.length?`Level up! ${levels.map(s=>`${s.name} ${Stats.level(now[s.id])}`).join(', ')}`:`Your climber got stronger: ${up.map(s=>s.name).join(', ')}`;
+  toast(text,{label:'See',run:()=>{$('toast').hidden=true; location.hash='#/climb';}});
+  setTimeout(()=>{if($('toast').firstElementChild.textContent===text) $('toast').hidden=true;},8000);
+}
+
 // ---------- the list
 async function showList(){
   Me.get().then(me=>{$('me-face').hidden=!me; if(me) $('me-face').firstChild.src=me.head;});
@@ -42,7 +64,7 @@ async function play(id){
     const image=id==='practice'?await PracticeWall.picture(style.getPropertyValue('--paint').trim()):await loadImage(climb.photo);
     const you=await GameDraw.person(me); await document.fonts?.load?.('20px Knewave').catch(()=>{});
     if(away) return;
-    playing=GamePlay.play({climb,image,you,paint:style.getPropertyValue('--paint').trim(),onEnd:r=>{
+    playing=GamePlay.play({climb,image,you,stats:stats(),paint:style.getPropertyValue('--paint').trim(),onEnd:r=>{
       const best=(id==='practice'?store.get('practiceBest',null):climb.best)||{tries:0}, first=!best.tries&&r.topped;
       const record=r.topped&&!!best.time&&r.time<best.time, old={time:best.time,height:best.height};
       best.tries++; best.height=Math.max(best.height||0,r.height); if(r.topped) best.time=Math.min(best.time||Infinity,r.time);
@@ -163,6 +185,6 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-play],[data-edit]'); if(!b) return;
   if(b.dataset.play) play(b.dataset.play); else{const c=await get(b.dataset.edit); if(c) edit(c);}
 });
-document.addEventListener('tabshow',e=>{if(e.detail.tab==='climb'&&!draft) showList(); if(e.detail.tab!=='climb'){away=true; Me.close(); playing?.close?.();}});
+document.addEventListener('tabshow',e=>{tellStats(e.detail.tab); if(e.detail.tab==='climb'){showStats(); if(!draft) showList();} if(e.detail.tab!=='climb'){away=true; Me.close(); playing?.close?.();}});
 return {all,replaceAll,fromProject,play};
 })();

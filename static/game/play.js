@@ -22,7 +22,7 @@ function sound(kind){
 }
 
 // play({climb,image,you,paint,onEnd}): image is the photo or a canvas, you is a GameDraw.person. Resolves when the player leaves.
-function play({climb,image,you,paint='#4a3160',onEnd}){
+function play({climb,image,you,stats,paint='#4a3160',onEnd}){
   const box=document.createElement('div'); box.className='game'; box.setAttribute('role','dialog'); box.setAttribute('aria-label','Climbing game');
   box.innerHTML=`<canvas></canvas>
     <div class="game-top"><p class="game-height"><b>0.0</b> m</p><p class="game-time">0:00</p>
@@ -41,7 +41,7 @@ function play({climb,image,you,paint='#4a3160',onEnd}){
   const touch=matchMedia('(pointer:coarse)').matches, learned=()=>{try{return localStorage.getItem('gameHeld');}catch{return null;}};
 
   function start(){
-    game=Game.create({holds,floor:0}); overShown=false; moves=0; draw.view.ready=false;
+    game=Game.create({holds,floor:0,stats}); overShown=false; moves=0; draw.view.ready=false;
     q('.game-over').hidden=true; box.classList.remove('done');
     paused=false; fingers.clear(); down.clear(); clearTimeout(say.t); tip.textContent=touch?'Hold both hands to start.':'Hold E and I to start.'; pads.forEach((p,i)=>p.classList.toggle('hint',i<2));
     if(play.debug) window.gameNow=game;

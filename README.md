@@ -19,6 +19,8 @@ timer, animated exercises and a log of the climbs you're working on.
   Inspired by Bennett Foddy's [GIRP](https://foddy.net/blog/2011/03/girp/), with its own code and art.
 - **You're the climber.** A photo of you comes first. The phone cuts out your head and picks up your skin and shirt
   colors. The photo never leaves the device and isn't in the backup.
+- **Real workouts level you up.** What you log in Train raises your climber's fingers, power, endurance and footwork.
+  Long days and extra finger days earn nothing more, and rest never costs a level.
 - **Holds from a tap.** A tap outlines the hold by its color on the phone. "Find the rest" asks the computer for the
   other holds of that route.
 - **Video coach** (no longer linked in the app, still at `#/coach`)**.** Lines up the frames of a hand-held clip, removes the climber to read the wall, tracks the body with
@@ -98,7 +100,7 @@ This finds holds by color. For the trained detector, install `requirements-detec
 `download_detector_data.py` and `train_detector.py` ([steps](TESTING.md#3-yolov8n-seg-hold-detection)) and put the result at
 `models/holds.pt`. The weights aren't included because their training data is licensed for non-commercial use.
 
-Tests: `pip install -r requirements-dev.txt && python -m pytest -q`, and `node --test tests/training.test.mjs tests/game.test.mjs`.
+Tests: `pip install -r requirements-dev.txt && python -m pytest -q`, and `node --test tests/training.test.mjs tests/game.test.mjs tests/stats.test.mjs`.
 
 ### Use it as a phone app
 
