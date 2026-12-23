@@ -7,9 +7,9 @@ which hold each hand used, how long each move took, how often you re-placed a fo
 one thing to fix, with a drill for it. It also has training plans, a full-screen interval timer, animated exercises
 and a log of the climbs you're working on.
 
-<img src="docs/app.jpg" alt="Four phone screens: climbing days this week, a video result, a pull-up with its working muscles, and a route read from a photo">
+<img src="docs/app.jpg" alt="Four phone screens: climbing days this week, a video result, the training page, and a pull-up with its working muscles">
 
-*Screens use sample data. The wall in the last one is a drawn test image.*
+*Screens use sample data.*
 
 ## Highlights
 
