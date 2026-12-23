@@ -3,10 +3,10 @@
 [![Tests](https://github.com/ChrisDoyi/climbwise/actions/workflows/tests.yml/badge.svg?branch=master)](https://github.com/ChrisDoyi/climbwise/actions/workflows/tests.yml)
 
 Turn a photo of a real climb into a physics game on your phone. Take the photo, tap the holds, and climb it
-yourself: the climber wears your face. There is one button per limb, and letting go of it lets go of the wall. ClimbWise also has training plans, a full-screen interval
+yourself: the climber wears your face. You have a button per hand and one to pull in, and letting go of a button lets go of the wall. ClimbWise also has training plans, a full-screen interval
 timer, animated exercises and a log of the climbs you're working on.
 
-<img src="docs/game.jpg" alt="Three phone screens of the climbing game: fitting a head in an oval, the climber on a gym wall with four limb buttons, and an arm giving out">
+<img src="docs/game.jpg" alt="Three phone screens of the climbing game: fitting a head in an oval, the climber on a gym wall with two hand buttons and a pull bar, and an arm giving out">
 
 <img src="docs/app.jpg" alt="Four phone screens: climbing days this week, a video coach result, the training page, and a pull-up with its working muscles">
 
@@ -14,12 +14,13 @@ timer, animated exercises and a log of the climbs you're working on.
 
 ## Highlights
 
-- **Climb your own wall.** A limb stays on only while you hold its button. One arm lasts under three seconds and a
-  tired arm is slow to come back, so rest on both hands and good feet. Weight, reach and which limbs are on decide what you can do, so high feet matter and one arm only lets you swing.
+- **Climb your own wall.** Arms only: one button per hand and one to pull in. A hand stays on only while you hold its
+  button, and the body hangs and swings below it. Pulling in gets you to the next hold but costs the most strength, one
+  arm lasts under three seconds, and only two straight arms are a rest.
   Inspired by Bennett Foddy's [GIRP](https://foddy.net/blog/2011/03/girp/), with its own code and art.
 - **You're the climber.** A photo of you comes first. The phone cuts out your head and picks up your skin and shirt
   colors. The photo never leaves the device and isn't in the backup.
-- **Real workouts level you up.** What you log in Train raises your climber's fingers, power, endurance and footwork.
+- **Real workouts level you up.** What you log in Train raises your climber's fingers, power, endurance and control.
   Long days and extra finger days earn nothing more, and rest never costs a level.
 - **Holds from a tap.** A tap outlines the hold by its color on the phone. "Find the rest" asks the computer for the
   other holds of that route.

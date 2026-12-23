@@ -22,7 +22,7 @@ const clock=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`
 
 // ---------- your climber's stats, from the training log
 const inApp=()=>!!$('view-train');   // the game on its own has no training
-const stats=()=>Stats.from(inApp()?store.get('training.v1',{})?.log:[],dayKey(new Date()));
+const stats=()=>inApp()?Stats.from(store.get('training.v1',{})?.log,dayKey(new Date())):Stats.from([]);
 function showStats(){
   if(!inApp()) return;
   const now=stats(), seen=store.get('statsSeen',{}); $('climb-stats').hidden=false;
@@ -35,7 +35,7 @@ function showStats(){
 // After a workout: say what went up. The first time it only takes note of where you are.
 function tellStats(tab){
   if(!inApp()) return;
-  const now=stats(), told=store.get('statsTold',null); store.set('statsTold',now); if(!told||tab==='climb') return;
+  const now=stats(), told=store.get('statsTold',null); if(told?.feet) told.control=told.feet; store.set('statsTold',now); if(!told||tab==='climb') return;
   const up=Stats.LIST.filter(s=>now[s.id]>(told[s.id]||0)+1e-6), levels=up.filter(s=>Stats.level(now[s.id])>Stats.level(told[s.id]||0)); if(!up.length) return;
   const text=levels.length?`Level up! ${levels.map(s=>`${s.name} ${Stats.level(now[s.id])}`).join(', ')}`:`Your climber got stronger: ${up.map(s=>s.name).join(', ')}`;
   toast(text,{label:'See',run:()=>{$('toast').hidden=true; location.hash='#/climb';}});
