@@ -1,96 +1,95 @@
-# Climb Analyzer
+# ClimbWise
 
-[![Tests](https://github.com/ChrisDoyi/climbing-analyzer/actions/workflows/tests.yml/badge.svg?branch=master)](https://github.com/ChrisDoyi/climbing-analyzer/actions/workflows/tests.yml)
+[![Tests](https://github.com/ChrisDoyi/climbwise/actions/workflows/tests.yml/badge.svg?branch=master)](https://github.com/ChrisDoyi/climbwise/actions/workflows/tests.yml)
 
-A video coach for bouldering attempts. Film your attempt, tap the route's start and
-finish, and the app measures what you did: which holds each hand used, how long each
-move took, foot re-placements (quiet feet), hips over feet, straight arms, and where you
-came off. You get one key thing to fix plus a drill, and you can compare two attempts
-move by move (your fall vs your send).
+A bouldering coach that runs on your phone. Film an attempt, tap the start and finish holds, and ClimbWise works out
+which hold each hand used, how long each move took, how often you re-placed a foot and where you came off. It picks
+one thing to fix, with a drill for it. It also has training plans, a full-screen interval timer, animated exercises
+and a log of the climbs you're working on.
 
-The climber marks the route and the app does the measuring. A photo of a wall can't show
-hidden incuts or friction, so the photo mode (holds, pull-direction guesses,
-hand-by-hand beta, V-grade estimate) is a rough first look, and every guess can be edited.
+<img src="docs/app.jpg" alt="Four phone screens: climbing days this week, a video result, a pull-up with its working muscles, and a route read from a photo">
 
-<p><img src="docs/app.png" width="820" alt="Home, video result and finished workout on a phone (sample data)"></p>
+*Screens use sample data. The wall in the last one is a drawn test image.*
 
-<p>
-<img src="docs/result-top.jpg" width="300" alt="Detected route with pull-direction arrows and grade">
-<img src="docs/moves.jpg" width="300" alt="Hand-by-hand moves with body-position cues">
-</p>
+## Highlights
 
-**Stack:** Python, FastAPI, OpenCV, NumPy, Ultralytics YOLOv8 instance segmentation,
-vanilla JS mobile web UI, pytest. Built with two AI coding agents (Claude and Codex)
-coordinating through this repo (`HANDOFF.md`).
+- **Video coach.** Lines up the frames of a hand-held clip, removes the climber to read the wall, tracks the body with
+  MediaPipe Pose and matches hands and feet to holds. It says so when it couldn't see a limb, or when you seem to have
+  tapped a different route from the one you climbed. Two attempts can be compared move by move.
+- **Photo beta.** From a photo and a tap, it outlines the route's holds, guesses the pull direction of each, suggests
+  a hand-by-hand sequence with body-position cues, and gives a rough V-grade. Every guess can be edited.
+- **Training.** 31 workouts, 6 plans, a workout builder and a timer with beeps and weight per set. 44 loops
+  show which muscles work and when.
+- **Works offline.** It installs to the home screen. Training, projects and saved attempts work with no signal and stay on
+  the phone. Video and photo analysis run on your own computer.
 
-## Features
-- **Route detection from one tap.** A YOLOv8-seg model outlines every hold; the app keeps
-  the ones whose color matches the tapped hold (Lab color space, hue-aware so shaded and
-  sunlit holds of the same plastic still match). Falls back to pure color segmentation
-  when no model is installed.
-- **Pull / push directions** per hold from its shape and orientation, adjusted for wall
-  style (slab, vertical, overhang, roof).
-- **Hand-by-hand beta.** Tracks which hand is on which hold and gives a technique and a
-  balance cue per move, e.g. *"stand on your left foot and flag your right leg … don't hang
-  off only your right hand and right foot: you'll barn-door"*.
-- **V-grade estimate** from a linear model fit on 13,526 real graded MoonBoard problems.
-- **Automatic scale** from the wall's bolt-hole (T-nut) grid, so route height and hold
-  sizes are measured instead of typed in. **Wall angle** from the phone's tilt sensor.
-- **Editable:** tap a hold to add/remove it, long-press to mark start / finish / foot,
-  recalculate. Accepts camera shots, library uploads (incl. iPhone HEIC) and drag-and-drop.
-- **Training.** 31 workouts, 6 plans with real easy weeks, a plan and workout builder, and a
-  full-screen interval timer with beeps, weight per set and climb logging. Everything is saved
-  on the phone and works offline. Code in `static/training/`.
-- **Attempt check (video).** Upload a clip of your attempt and tap your route on a steady
-  mid-clip view of the wall. The app lines up the frames (so a hand-held phone works), reads the route from a
-  climber-free median frame, runs MediaPipe Pose, and counts a hand or foot as *on* a hold
-  after 0.5 s inside its outline. It then reports how high you got, which hand went where
-  vs the suggested beta, foot re-placements (quiet feet), elbow angle while set (straight
-  arms) and hips vs feet, and gives **one key mistake and one drill**, plus one thing you
-  did well. Logic in `attempt.py`, unit-tested on synthetic keypoints.
+## Results
 
-## Results (see [TESTING.md](TESTING.md))
+Methods, caveats and failures are in [TESTING.md](TESTING.md).
+
 | What | Measured on | Result |
 |---|---|---|
-| Grade estimate | 13,526 MoonBoard problems | mean error 0.86 grades, 82% within one grade (always-median baseline: 1.07) |
-| Hold detector (YOLOv8n-seg) | 50 held-out ClimbInst wall photos, 3,433 holds | 80% precision, 92% recall |
-| Consistency | same photo analyzed twice | identical output (tested) |
+| Hold detector (YOLOv8n-seg, fine-tuned) | 50 test photos, 3,433 labelled holds (ClimbInst) | 80% precision, 92% recall |
+| Which holds each hand used | 22 labelled clips of 15 climbers (The Way Up) | F1 0.86, up from 0.48. Tuned on these same clips |
+| Which holds each foot used | same clips | F1 0.93 |
+| Wrong route tapped | same clips | 21 of 22 caught, 0 of 22 false alarms. Tuned on these same clips |
+| Grade estimate | 13,526 MoonBoard problems, also used to fit it | mean error 0.86 grades, against 1.07 for always guessing the median |
+| 60 s video, after optimising | 4-CPU container | 67 s down to 34 s, peak memory 2.3 GB down to 0.7 GB |
 
 ## How it works
+
 ```mermaid
 flowchart LR
-  A[Photo + tap] --> B[YOLOv8 hold masks]
-  B --> C[Keep holds matching tapped color]
-  A --> S[Bolt-hole grid -> px per cm]
-  C --> D[Hold type + pull direction]
-  C --> E[Order holds, assign hands]
-  S --> E
-  E --> F[Technique + balance cue per move]
-  D & E --> G[Grade model]
+  V[Video] --> F[Line up frames<br>ORB + homography]
+  F --> W[Wall without the climber<br>median frame]
+  F --> P[Body keypoints<br>MediaPipe Pose]
+  W --> H[Route's holds<br>YOLOv8 + Lab color]
+  T[Start and finish taps] --> H
+  H --> C[Hand and foot contacts]
+  P --> C
+  C --> J[Timing, feet, elbows, hips]
+  J --> K[One fix + one drill]
 ```
-| Step | Code | Idea |
-|---|---|---|
-| Hold masks | `detector.py` | YOLOv8n-seg fine-tuned on ClimbInst |
-| Route color | `analyze.color_matches` | same route = close in a\*b\*, or same hue and at least as saturated |
-| Scale | `scale.py` | median nearest-neighbour distance between T-nut holes = ~20 cm |
-| Hold type, pull arrow | `analyze.describe`, `pull_direction` | elongated holds pulled across their long axis, toward the body |
-| Moves | `analyze.build_moves` | move the hand that keeps your hands closest, avoid crossing; lateral reach -> flag (vertical) or drop knee (steep); long vertical -> high step / deadpoint |
-| Balance | `_move_advice` | staying hand + supporting foot must be on opposite sides of the body, or you barn-door |
-| Grade | `estimate_grade` | hold difficulty, average and longest reach vs wingspan, hold count |
+
+| Part | Code |
+|---|---|
+| Video coach: alignment, contacts, findings, comparison | `attempt.py` |
+| Photo analysis: route color, pull direction, moves, grade | `analyze.py` |
+| Hold detector and its training | `detector.py`, `train_detector.py`, `download_detector_data.py` |
+| Real-world scale from the wall's bolt-hole grid | `scale.py` |
+| API | `server.py` |
+| Phone app, with no framework or build step | `static/` |
+| Real-time 3D wall in WebGL | `static/wall.js`, holds baked in Blender by `tools/wall/` |
+| Training plans, timer and log | `static/training/` |
+| Exercise animations | `tools/figure/` |
+| Tests and evaluations | `tests/`, `eval/` |
+
+**Stack:** Python, FastAPI, OpenCV, NumPy, Ultralytics YOLOv8, MediaPipe, JavaScript, WebGL 2, service worker, Blender,
+pytest, GitHub Actions.
+
+## How it was built
+
+I built ClimbWise by directing two AI coding agents, Claude and Codex, which wrote the code. I set the direction, brought
+the climbing knowledge, tested it on real climbs and decided what to change. The agents handed work to each other through a
+[development log](docs/dev-log.md), and the tests run on every push.
 
 ## Run it
+
 ```bash
+git clone https://github.com/ChrisDoyi/climbwise.git && cd climbwise
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements-detector.txt      # or requirements.txt for color-only mode
-uvicorn server:app --host 0.0.0.0 --port 8000
+pip install -r requirements.txt
+python -m uvicorn server:app --port 8000
 ```
-Open http://localhost:8000 (or your computer's IP on the same Wi-Fi from a phone).
-Put the trained detector at `models/holds.pt` (not committed: large, and trained on a
-CC BY-NC-SA dataset) or retrain with `download_detector_data.py` + `train_detector.py`.
 
-Video attempt check: the pose model downloads on first use, or run `python download_pose_model.py`.
+Open http://localhost:8000. To try the photo mode without a gym, use `samples/synthetic_wall.jpg`. The pose model
+downloads the first time you check a video.
 
-Tests: `pip install -r requirements-dev.txt && python -m pytest -q`, and `node --test tests/training.test.mjs` for training
+This finds holds by color. For the trained detector, install `requirements-detector.txt`, then train it with
+`download_detector_data.py` and `train_detector.py` ([steps](TESTING.md#3-yolov8n-seg-hold-detection)) and put the result at
+`models/holds.pt`. The weights aren't included because their training data is licensed for non-commercial use.
+
+Tests: `pip install -r requirements-dev.txt && python -m pytest -q`, and `node --test tests/training.test.mjs`.
 
 ### Use it as a phone app
 
@@ -129,7 +128,7 @@ settings and pass it to the script:
    keep the private keys on the computer.
 2. On your iPhone, open **Settings → Profile Downloaded** and install the
    certificate. Then go to **Settings → General → About → Certificate Trust
-   Settings** and enable full trust for **Climb Analyzer Development CA**.
+   Settings** and enable full trust for **ClimbWise Development CA**.
    [Apple's certificate trust instructions](https://support.apple.com/en-us/102390)
 3. In Safari, open `https://192.168.1.42:8443` using your computer's IP.
    Tap **Measure with phone** and allow access to motion and orientation.
@@ -138,10 +137,22 @@ The script reuses the local CA on subsequent runs. If the computer's IP changes,
 run the script with its new address. Use this server on your private network.
 
 ## Limits
-- A single photo can't show which side of a hold is incut, so arrows are informed guesses.
-- Footholds aren't detected yet, so foot advice names the side, not the exact hold.
-- The wall-angle effect on grade isn't calibrated (MoonBoard is always 40 degrees).
-- Same-color routes on the same wall aren't separated yet.
-- Attempt check works in 2D: it can't see hips-to-wall distance, and it needs your whole
-  body in view, filmed from behind. The pose model (`models/pose_landmarker_full.task`,
-  Apache 2.0) downloads on first use.
+
+- A photo can't show which side of a hold is incut, so pull directions are informed guesses.
+- Two routes of the same color close together can still be merged. Tapping start and finish helps.
+- The grade model only learned from MoonBoard problems at 40 degrees, V4 and up. Other angles are an estimate.
+- Video is judged in 2D. It can't see how far your hips are from the wall, and it needs your whole body in view from behind.
+- The coaching hasn't been checked against a human coach, and hold contacts still need a test on climbers it wasn't tuned on.
+  On one crowded wall with a moving camera, it found 5 of the roughly 8 or 9 hand holds used.
+
+## Credits
+
+- Exercise loops in `static/training/demos/`: anatomy from [Z-Anatomy](https://www.z-anatomy.com) (CC BY-SA 4.0), derived
+  from BodyParts3D, The Database Center for Life Science (CC BY-SA 2.1 Japan). The loops are shared under
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- Detector training data: [ClimbInst](https://huggingface.co/datasets/ClimbVision/ClimbInst) (CC BY-NC-SA 4.0). Not included.
+- Labelled climbs for evaluation: [The Way Up](https://zenodo.org/records/15196867) (CC BY 4.0). Not included.
+- Graded problems: [MoonBoardRNN](https://github.com/jrchang612/MoonBoardRNN). Not included.
+- [Archivo](https://github.com/Omnibus-Type/Archivo) typeface (SIL Open Font License 1.1).
+- [Ultralytics YOLOv8](https://github.com/ultralytics/ultralytics) (AGPL-3.0), an optional install, and
+  [MediaPipe](https://github.com/google-ai-edge/mediapipe) (Apache 2.0).

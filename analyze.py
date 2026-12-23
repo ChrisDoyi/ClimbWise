@@ -200,7 +200,7 @@ def pull_direction(hold: Hold, route_cx: float, wall_angle: float) -> None:
             nx, ny = w * nx, (1 - w) + w * ny
         if abs(nx) > 0.8 * math.hypot(nx, ny):      # near-vertical edge -> sidepull/gaston
             # Pull sideways toward your body. Only the sideways part flips: flipping the
-            # whole vector made diagonal holds point UP (Chris, 2026-12-18).
+            # whole vector made diagonal holds point UP.
             toward_body = 1.0 if route_cx > hold.x else -1.0
             nx, ny = toward_body * abs(nx), abs(ny)
             label = "sidepull: pull toward your body, hip close on this side"
@@ -245,7 +245,7 @@ def foot_score(hold: Hold, lowest_y: float, px_per_cm: float, median_area: float
         score += 1
     if (lowest_y - hold.y) / px_per_cm < LOW_ZONE_CM:
         score += 1                                    # low on the wall
-    # Shape (Chris): crimps are small too, but they have a long usable edge; feet are
+    # Shape: crimps are small too, but they have a long usable edge; feet are
     # round, bulby specks with no real width.
     if hold.elongation >= 1.8:
         score -= 2                                    # an edge: likely a crimp
@@ -430,7 +430,7 @@ def _move_advice(move_hand: str, stay: Hold, target: Hold, dx: float, dy: float,
                  feet: list[Hold] | None = None, px_per_cm: float = 1.0) -> tuple[str, str, list[str]]:
     """(technique, balance, extra hints) for one hand move.
 
-    Balance rule (from Chris, and standard coaching): during a reach you hold on with the
+    Balance rule (standard coaching): during a reach you hold on with the
     staying hand plus at least one foot. Those two contacts should be on OPPOSITE sides of
     your body (a diagonal). If they're on the same side, e.g. right hand + right foot while
     reaching left, your body swings open to the left: a barn door. So when reaching toward
@@ -565,8 +565,8 @@ def estimate_grade(holds: list[Hold], moves: list[Move], wall_angle: float) -> d
     """Linear grade model.
 
     Weights were fit on 13,526 real MoonBoard 2016 problems (40 degree wall,
-    benchmarks or 5+ repeats), 5-fold CV: 41% exact, 86% within one grade,
-    MAE 0.76 (always-guess-median baseline: 27% / 82% / 1.07).
+    benchmarks or 5+ repeats) and scored on the same set: 35% exact, 82% within
+    one grade, MAE 0.86 (always-guess-median baseline: 27% / 82% / 1.07).
     The wall-angle adjustment is NOT fit (MoonBoard is always 40 degrees);
     it is a guess of about 1 grade per 12 degrees.
     """

@@ -28,7 +28,7 @@ function route(){
   for(const t of TABS) $('view-'+t).hidden=t!==name;
   document.querySelectorAll('[data-tab]').forEach(a=>a.dataset.tab===lit?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   $('tab-blob').style.setProperty('--i',TABS.indexOf(lit));
-  document.title=$('view-'+name).dataset.title+' · Climb';
+  document.title=$('view-'+name).dataset.title+' · ClimbWise';
   if(name==='train') showTraining();
   if(name==='home') renderHome();
   document.dispatchEvent(new CustomEvent('tabshow',{detail:{tab:name,sub,changed:name!==shownTab}}));
@@ -87,7 +87,7 @@ $('restore').onchange=async e=>{
     const data=JSON.parse(await f.text());
     items=Object.entries(data.app==='climb'&&data.items||{}).filter(([,v])=>typeof v==='string');
   }catch{items=[];}
-  if(!items.length){toast("That isn't a Climb backup.");return;}
+  if(!items.length){toast("That isn't a ClimbWise backup.");return;}
   toast('Replace what is saved on this phone with the backup?',{label:'Replace',run:()=>{
     const before={...localStorage};
     try{localStorage.clear(); for(const [k,v] of items) localStorage.setItem(k,v); location.reload();}

@@ -1,4 +1,4 @@
-# Test results on real climbs (2026-12-17)
+# Test results on real climbs
 
 ## 1. Grade guesser vs. 13,526 real graded MoonBoard problems
 Data: MoonBoard 2016 problems scraped by the public `jrchang612/MoonBoardRNN` repo
@@ -14,6 +14,11 @@ Run: `git clone --depth 1 https://github.com/jrchang612/MoonBoardRNN` then
 | **New formula now in analyze.py** | **35.0%** | **81.9%** | **0.86** |
 | Best linear fit, full hold ratings (5-fold CV) | 44.7% | 86.8% | 0.71 |
 
+The new formula's weights were fit on these same problems, so its row is not a held-out score. The last row is
+cross-validated, but it uses the MoonBoard's own hold ratings, which a photo can't give. "Within 1 grade" is not
+better than the baseline: most problems are V4 to V6, so guessing the median is already close. The gains are in
+exact grades and mean error.
+
 What we learned:
 - The original formula was worse than guessing. It counted steepness far too heavily.
 - What actually predicts grade: hold quality (strongest), average move length vs. wingspan,
@@ -26,7 +31,7 @@ What we learned:
 
 ## 2. Hold detection on real gym photos
 Photos from public GitHub repos (`tonylay7/bouldering_route_classification`,
-`Csanicoder/climbing_route_detection`). Outputs in `test_results/`.
+`Csanicoder/climbing_route_detection`). The photos aren't ours, so they aren't in this repo.
 
 - **Grey/plain walls: works well after a fix.** The first version matched color with HSV and only caught
   the shadowed half of lit holds and ~6 of ~13 green holds. Switching to Lab color (ignore lightness,
@@ -68,7 +73,7 @@ the Lab route-color filter.
 
 I ran both paths on the original
 [painted-wall photo](https://github.com/Csanicoder/climbing_route_detection/blob/master/dataset/val/test_image2.jpg)
-behind the failure examples. Both paths used the same source-pixel taps and
+that color matching alone failed on. Both paths used the same source-pixel taps and
 default color tolerance.
 
 | Tap (x, y) | Color-only selections | Detector + Lab selections |
@@ -158,7 +163,7 @@ climber with a 500 px tall view: before, 13 of 120 frames were lost and some wer
 now all 120 align (median 1.0 px, worst 4.2 px) by chaining through the neighbouring frame.
 
 ## 6. "This doesn't look like the route you tapped" (2026-12-22)
-A real run on Chris's Mac with a tap on the wrong color reported a fall at hold 1. Now, when the
+A real run with a tap on the wrong color reported a fall at hold 1. Now, when the
 climber's hands stay put somewhere at least 4 times and under 40% of those places are holds of the
 tapped route, the key mistake says so instead (`attempt.off_route`). On The Way Up, each clip was
 checked against its own route and against the other route on the same wall: 0 of 22 false alarms
