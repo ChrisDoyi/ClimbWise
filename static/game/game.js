@@ -22,7 +22,7 @@ const clock=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`
 
 // ---------- your climber's stats, from the training log
 const inApp=()=>!!$('view-train');   // the game on its own has no training
-const stats=()=>Stats.from(inApp()?store.get('training.v1',{})?.log:[],dayKey(new Date()));
+const stats=()=>inApp()?Stats.from(store.get('training.v1',{})?.log,dayKey(new Date())):Stats.from([]);
 function showStats(){
   if(!inApp()) return;
   const now=stats(), seen=store.get('statsSeen',{}); $('climb-stats').hidden=false;
