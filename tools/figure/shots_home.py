@@ -4,6 +4,7 @@ import numpy as np
 import scene as S
 from moves import ease, mix
 from shots import Shot
+from shots_bar import ARM_CUT
 
 
 class _Mat(Shot):
@@ -162,7 +163,7 @@ class Turns(_Mat):
 
 class _Hand(Shot):
     """One raised forearm with its hand in glass, from the little finger's side: flexors in front, extensors behind."""
-    figure, ghost = {"clear": ("hand.L",), "only": "L"}, ("L",)
+    figure, ghost = {"clear": ("hand.L",), "hide": ARM_CUT, "only": "L"}, ("L",)
     size = (600, 800)
     cam = (.92, -1.32, .98), (.24, -.27, 1.29), 86
     main, help = ("extensors", "finger flexors"), ("hand", "thumb")
@@ -179,6 +180,11 @@ class _Hand(Shot):
 
 class FingerCurls(_Hand):
     move = "fingercurls"
+
+    def camera(self, t):
+        u = ease(t, .1, .9)                                           # round to the inside of the forearm as the fist closes
+        return mix([.92, -1.32, .98], [.03, -1.70, .70], u), (.24, -.27, 1.29), 86
+
     levels = {"extensors": [0, 1, .15, 1, .5, .3, 1, .3], ("finger flexors", "hand", "thumb"): [0, .1, .5, .5, 1, 1]}
     phases = [("Open wide", 0), ("Roll into a fist", .3), ("Open again", None)]
     labels = [

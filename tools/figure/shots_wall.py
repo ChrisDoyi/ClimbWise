@@ -85,7 +85,7 @@ class BigMove(_Wall):
         "lats.r": [0, .3, .33, .35, .5, .6, .56, .2, .66, .3, .73, 1, .85, 1, 1, .8], ("extensors.r", "finger flexors.r"): [0, .4, .33, .5, .5, .5, .56, .1, .66, .2, .72, 1, .88, 1, 1, .8],
         ("low traps", "obliques"): [0, .3, .4, .4, .72, 1, .9, 1, 1, .8],
     }
-    phases = [("Sink", 0), ("Drive with the legs", .65), ("Catch", 1.3)]
+    phases = [("Sink", 0), ("Legs drive", .65), ("Catch", 1.3)]
     labels = [
         ("Glutes", "start the move:\npush, do not pull", "glutes.l", "l", .74, "main"), ("Lats", "take over as\nyou catch", "lats.r", "r", .56, "main"),
     ]
