@@ -1,5 +1,5 @@
 // App shell: tabs, profile, home screen, install prompt, offline support.
-// Everything here works without the Python server; only coach.js calls /api.
+// Everything here works without the Python server; only coach.js and the game's "Find the rest" call /api.
 const $=id=>document.getElementById(id);
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={
@@ -30,13 +30,14 @@ document.addEventListener('visibilitychange',()=>{   // left open overnight
   openedOn=dayKey(new Date()); wearDay(); if(shownTab==='home') renderHome();
 });
 
-// ---------- tabs. Routes: #/home, #/train[/...], #/coach[/video|photo], #/progress
-const TABS=['home','train','coach','progress'];
+// ---------- tabs. Routes: #/home, #/train[/...], #/climb, #/progress.
+// #/coach[/video|photo] still opens the old video and photo coach, but nothing links to it.
+const TABS=['home','train','climb','progress','coach'];
 let shownTab=null, week=null;   // week: the 3D wall on Home; stays null without WebGL and the flat drawing shows instead
 function route(){
   const [tab,sub,id]=location.hash.replace(/^#\/?/,'').split('/');
   const name=TABS.includes(tab)?tab:'home';
-  const lit=name==='train'&&(sub==='test'||sub==='entry'&&id!=='new')?'progress':name;   // these open from Progress and go back there
+  const lit=name==='train'&&(sub==='test'||sub==='entry'&&id!=='new')?'progress':name==='coach'?'climb':name;   // these open from Progress and go back there
   for(const t of TABS) $('view-'+t).hidden=t!==name;
   document.querySelectorAll('[data-tab]').forEach(a=>a.dataset.tab===lit?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   $('tab-blob').style.setProperty('--i',TABS.indexOf(lit));
@@ -83,8 +84,8 @@ for(const id of ['height','ape']){
 $('open-profile').onclick=()=>$('profile').showModal();
 
 // ---------- backup: everything the app saves on this phone, as one JSON file
-$('backup').onclick=()=>{
-  const data={app:'climb',saved:new Date().toISOString(),items:{...localStorage}};
+$('backup').onclick=async()=>{
+  const data={app:'climb',saved:new Date().toISOString(),items:{...localStorage},climbs:await Climbs.all()};
   const link=Object.assign(document.createElement('a'),{
     href:URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'})),
     download:`climb-backup-${dayKey(new Date())}.json`});
@@ -95,15 +96,16 @@ $('restore').onchange=async e=>{
   const f=e.target.files[0]; e.target.value='';
   if(!f) return;
   $('profile').close();
-  let items;
+  let items, climbs;
   try{
     const data=JSON.parse(await f.text());
     items=Object.entries(data.app==='climb'&&data.items||{}).filter(([,v])=>typeof v==='string');
+    climbs=data.climbs;   // backups from before the game don't have them: then the climbs here stay
   }catch{items=[];}
   if(!items.length){toast("That isn't a ClimbWise backup.");return;}
-  toast('Replace what is saved on this phone with the backup?',{label:'Replace',run:()=>{
+  toast('Replace what is saved on this phone with the backup?',{label:'Replace',run:async()=>{
     const before={...localStorage};
-    try{localStorage.clear(); for(const [k,v] of items) localStorage.setItem(k,v); location.reload();}
+    try{localStorage.clear(); for(const [k,v] of items) localStorage.setItem(k,v); if(Array.isArray(climbs)) await Climbs.replaceAll(climbs); location.reload();}
     catch{localStorage.clear(); for(const k in before) localStorage.setItem(k,before[k]); toast("The backup didn't fit on this phone. Nothing changed.");}
   }});
 };

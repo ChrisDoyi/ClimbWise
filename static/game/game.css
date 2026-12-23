@@ -1,0 +1,46 @@
+/* The climbing game: the full-screen play view, and marking a photo. Colours, tape and panels come from app.css. */
+.playing,.playing body{overflow:hidden}
+.game{position:fixed;inset:0;z-index:80;background:#120a14;color:#fff;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+.game canvas{position:absolute;inset:0;width:100%;height:100%}
+.game-top{position:absolute;inset:0 0 auto;display:flex;align-items:flex-start;gap:14px;padding:calc(12px + env(safe-area-inset-top,0px)) 16px 40px;background:linear-gradient(#0e0614b0,#0e061400);pointer-events:none}
+.game-top p{margin:0;font:400 22px/1 var(--font-display)}.game-height b{font-size:46px;font-weight:400}.game-top .game-time{margin-top:18px;font-size:22px}
+.game-top .icon-btn{margin-left:auto;pointer-events:auto;background:#0e0614a6;color:#fff}
+.game-tip{position:absolute;left:50%;top:calc(112px + env(safe-area-inset-top,0px));translate:-50% 0;width:max-content;max-width:calc(100% - 40px);margin:0;padding:9px 20px 8px;color:var(--ink);font:400 19px/1.15 var(--font-display);text-align:center;border:0 solid #0000;border-image:url(../wall/tape-label.webp) 12 44 fill/6px 20px/6px round stretch;pointer-events:none}
+.game-tip:empty{display:none}
+.game-pads{position:absolute;inset:auto 0 0;display:grid;grid-template-columns:auto auto;justify-content:space-between;gap:10px;max-width:620px;margin:auto;padding:10px 18px calc(16px + env(safe-area-inset-bottom,0px));pointer-events:none}
+.pad{--pump:100;--dx:0px;--dy:0px;position:relative;width:96px;height:96px;padding:0;border:0;border-radius:50%;background:#1b0f1ce0;color:var(--c);pointer-events:auto;touch-action:none;box-shadow:0 3px 0 #0008,inset 0 0 0 5px color-mix(in srgb,var(--c) 45%,#1b0f1c);-webkit-tap-highlight-color:transparent}
+.pad:nth-child(1){margin-left:10px}.pad:nth-child(2){margin-right:10px}
+.pad>*{pointer-events:none}
+.pad .limb{position:absolute;inset:25px;width:46px;height:46px;fill:currentColor;transform:translate(var(--dx),var(--dy))}
+.pad .pump{position:absolute;inset:0;width:100%;height:100%;rotate:-90deg;fill:none;stroke-width:7}
+.pump circle:first-child{stroke:#ffffff26}.pump circle:last-child{stroke:var(--c);stroke-dasharray:var(--pump) 100}
+.pad.tired .pump circle:last-child{stroke:#ff4b3a;animation:tired .35s infinite alternate}@keyframes tired{to{opacity:.35}}
+.pad i{position:absolute;inset:-9px;border-radius:50%;border:4px solid var(--c);opacity:0;transition:opacity .12s}
+.pad.held{background:var(--c);color:#1b0f1c;transform:scale(1.05)}.pad.held .pump circle:first-child{stroke:#0003}.pad.held .pump circle:last-child{stroke:#1b0f1c}
+.pad.ready i{opacity:1}
+.pad.loose{box-shadow:0 3px 0 #0008,inset 0 0 0 5px #ffffff30;opacity:.8}
+.pad.hint i{animation:hint 1s ease-out infinite}@keyframes hint{from{opacity:1;transform:scale(.9)}to{opacity:0;transform:scale(1.3)}}
+.pad kbd{display:none;position:absolute;right:2px;bottom:2px;width:26px;height:26px;border-radius:50%;background:#fff;color:#1b0f1c;font:800 14px/26px var(--font)}
+@media (hover:hover) and (pointer:fine){.pad kbd{display:block}}
+.game-over{position:absolute;inset:auto 0 0;padding:70px var(--gut) calc(26px + env(safe-area-inset-bottom,0px));background:linear-gradient(#0e061400,#0e0614e8 34%)}
+.game-over h2{font-size:clamp(76px,25vw,118px);line-height:.95;color:var(--yellow);animation:sent .45s cubic-bezier(.2,1.5,.4,1) backwards}
+.game-over p{position:relative;margin-top:16px;font-size:19px;font-weight:700}
+.done .game-pads{display:none}
+@media (max-height:640px){.pad{width:78px;height:78px}.pad .limb{inset:19px;width:40px;height:40px}}
+
+/* the list of climbs */
+.climbs{list-style:none;margin:0;padding:0}
+.climbs li{display:grid;grid-template-columns:1fr 44px;align-items:center}.climbs li+li{border-top:1px solid var(--border)}
+.climbs button.climb{display:grid;grid-template-columns:78px 1fr;gap:20px;align-items:center;padding:18px 0 14px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.climbs .shot{height:92px;padding:4px 4px 10px}.climbs li:nth-child(even) .shot{rotate:2deg}
+.climbs b{display:block;font:400 24px/1.08 var(--font-display);overflow-wrap:anywhere}.climbs .muted{display:block;margin-top:4px}
+.climbs .edit{width:44px;height:44px;padding:10px;border:0;background:none;color:var(--muted);cursor:pointer}.climbs .edit svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* marking the holds */
+.marker{position:relative;margin:12px 0}
+.marker img{display:block;width:100%}
+.marker svg{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation;cursor:crosshair}
+.marker .hold{fill:#ffc62e33;stroke:#ffc62e;stroke-width:3;vector-effect:non-scaling-stroke}
+.marker .start{stroke:#42e069}.marker .finish{stroke:#ff5151}.marker .foot{stroke:#4ee7fa;stroke-dasharray:5 4}
+.marker text{font:400 5px var(--font-display);fill:#fff;stroke:#1b0f1c;stroke-width:1.2;paint-order:stroke;text-anchor:middle;pointer-events:none}
+.marker .size{fill:#fff;opacity:.45;pointer-events:none}

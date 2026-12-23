@@ -118,8 +118,8 @@ function renderProject(p){
       :`<button type="button" class="btn" data-try="${name}">Add a try</button><button type="button" class="btn secondary" data-send="${name}">I sent it</button>`}
     ${columns?`<div class="ladder by-day" role="img" aria-label="Tries each day. ${days.map(t=>`${esc(shortDate(t[0]))}: ${t.length}`).join(', ')}">${columns}</div>`:''}</section>
     <div class="card wood"><h2 class="label"><label for="project-note">Beta</label></h2><textarea id="project-note" rows="4" maxlength="2000" placeholder="What worked, where you fell">${esc(p.note)}</textarea></div>
-    <div class="card deep"><h2 class="label">Videos</h2>${videos?`${ladder(p.videos)}<ul class="rows" id="history">${videos}</ul>`:''}
-      <button type="button" class="btn secondary" data-film="${name}">Check a video</button></div>
+    ${p.photo?`<div class="card deep"><h2 class="label">Game</h2><button type="button" class="btn secondary" data-game="${name}">Climb it</button></div>`:''}
+    ${videos?`<div class="card deep"><h2 class="label">Videos</h2>${ladder(p.videos)}<ul class="rows" id="history">${videos}</ul></div>`:''}
     <div id="hcompare-bar" hidden><button type="button" class="btn" id="hcompare" disabled></button></div>
     <div class="card compare" id="hcompare-out" hidden></div>
     <button type="button" class="btn quiet" data-project-delete="${name}">Delete this project</button>`;
@@ -128,13 +128,13 @@ function renderProject(p){
 }
 
 document.addEventListener('click',e=>{
-  const b=e.target.closest('[data-try],[data-send],[data-film],[data-celebrate],[data-project-new],[data-project-edit],[data-project-delete]');
+  const b=e.target.closest('[data-try],[data-send],[data-game],[data-celebrate],[data-project-new],[data-project-edit],[data-project-delete]');
   if(!b) return;
   const d=b.dataset;
   if('try' in d) addTry(d.try);
   else if('send' in d) sendIt(d.send);
   else if('celebrate' in d) celebrate(findProject(d.celebrate));
-  else if('film' in d){$('vproblem').value=d.film; location.hash='#/coach/video';}
+  else if('game' in d) Climbs.fromProject(findProject(d.game));
   else if('projectNew' in d) openForm();
   else if('projectEdit' in d) openForm(findProject(d.projectEdit));
   else{

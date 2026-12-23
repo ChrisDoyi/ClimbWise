@@ -2,26 +2,32 @@
 
 [![Tests](https://github.com/ChrisDoyi/climbwise/actions/workflows/tests.yml/badge.svg?branch=master)](https://github.com/ChrisDoyi/climbwise/actions/workflows/tests.yml)
 
-A bouldering coach that runs on your phone. Film an attempt, tap the start and finish holds, and ClimbWise works out
-which hold each hand used, how long each move took, how often you re-placed a foot and where you came off. It picks
-one thing to fix, with a drill for it. It also has training plans, a full-screen interval timer, animated exercises
-and a log of the climbs you're working on.
+Turn a photo of a real climb into a physics game on your phone. Take the photo, tap the holds, and climb it with one
+button per limb while your forearms tire and the water rises. ClimbWise also has training plans, a full-screen interval
+timer, animated exercises and a log of the climbs you're working on.
 
-<img src="docs/app.jpg" alt="Four phone screens: climbing days this week, a video result, the training page, and a pull-up with its working muscles">
+<img src="docs/game.jpg" alt="Three phone screens of the climbing game: a climber on a gym wall with four limb buttons">
+
+<img src="docs/app.jpg" alt="Four phone screens: climbing days this week, a video coach result, the training page, and a pull-up with its working muscles">
 
 *Screens use sample data.*
 
 ## Highlights
 
-- **Video coach.** Lines up the frames of a hand-held clip, removes the climber to read the wall, tracks the body with
+- **Climb your own wall.** Hold a limb's button to let go and reach, release it to grab, or drag it to pick the hold.
+  Weight, reach and which limbs are on decide what you can do, so high feet matter and one arm only lets you swing.
+  Inspired by Bennett Foddy's [GIRP](https://foddy.net/blog/2011/03/girp/), with its own code and art.
+- **Holds from a tap.** A tap outlines the hold by its color on the phone. "Find the rest" asks the computer for the
+  other holds of that route.
+- **Video coach** (no longer linked in the app, still at `#/coach`)**.** Lines up the frames of a hand-held clip, removes the climber to read the wall, tracks the body with
   MediaPipe Pose and matches hands and feet to holds. It says so when it couldn't see a limb, or when you seem to have
   tapped a different route from the one you climbed. Two attempts can be compared move by move.
 - **Photo beta.** From a photo and a tap, it outlines the route's holds, guesses the pull direction of each, suggests
   a hand-by-hand sequence with body-position cues, and gives a rough V-grade. Every guess can be edited.
 - **Training.** 31 workouts, 6 plans, a workout builder and a timer with beeps and weight per set. 44 loops
   show which muscles work and when.
-- **Works offline.** It installs to the home screen. Training, projects and saved attempts work with no signal and stay on
-  the phone. Video and photo analysis run on your own computer.
+- **Works offline.** It installs to the home screen. The game, training and projects work with no signal and stay on
+  the phone. Finding a whole route from one tap runs on your own computer.
 
 ## Results
 
@@ -59,6 +65,7 @@ flowchart LR
 | Real-world scale from the wall's bolt-hole grid | `scale.py` |
 | API | `server.py` |
 | Phone app, with no framework or build step | `static/` |
+| The climbing game: physics, drawing, marking holds | `static/game/` |
 | Real-time 3D wall in WebGL | `static/wall.js`, holds baked in Blender by `tools/wall/` |
 | Training plans, timer and log | `static/training/` |
 | Exercise animations | `tools/figure/` |
@@ -89,7 +96,7 @@ This finds holds by color. For the trained detector, install `requirements-detec
 `download_detector_data.py` and `train_detector.py` ([steps](TESTING.md#3-yolov8n-seg-hold-detection)) and put the result at
 `models/holds.pt`. The weights aren't included because their training data is licensed for non-commercial use.
 
-Tests: `pip install -r requirements-dev.txt && python -m pytest -q`, and `node --test tests/training.test.mjs`.
+Tests: `pip install -r requirements-dev.txt && python -m pytest -q`, and `node --test tests/training.test.mjs tests/game.test.mjs`.
 
 ### Use it as a phone app
 
