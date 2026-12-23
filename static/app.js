@@ -22,11 +22,12 @@ function toast(text,action){
 const TABS=['home','train','coach','progress'];
 let shownTab=null;
 function route(){
-  const [tab,sub]=location.hash.replace(/^#\/?/,'').split('/');
+  const [tab,sub,id]=location.hash.replace(/^#\/?/,'').split('/');
   const name=TABS.includes(tab)?tab:'home';
+  const lit=name==='train'&&(sub==='test'||sub==='entry'&&id!=='new')?'progress':name;   // these open from Progress and go back there
   for(const t of TABS) $('view-'+t).hidden=t!==name;
-  document.querySelectorAll('[data-tab]').forEach(a=>a.dataset.tab===name?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
-  $('tab-blob').style.setProperty('--i',TABS.indexOf(name));
+  document.querySelectorAll('[data-tab]').forEach(a=>a.dataset.tab===lit?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  $('tab-blob').style.setProperty('--i',TABS.indexOf(lit));
   document.title=$('view-'+name).dataset.title+' · Climb';
   if(name==='train') showTraining();
   if(name==='home') renderHome();

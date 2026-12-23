@@ -228,3 +228,7 @@ Each entry records who, date, what changed, how to run, and what's next.
 - The anatomy is Z-Anatomy (CC BY-SA 4.0), derived from BodyParts3D, The Database Center for Life Science (CC BY-SA 2.1 Japan). Loops made with it must carry the credit (it is in the exercise sheet) and be shared under CC BY-SA 4.0.
 - Form follows written coaching guides, not one person's footage. The YouTube links were found by search and not watched.
 - Workout "Repeat and refine" (technique) follows the protocol of a small pilot study (Stien et al. 2024, https://pmc.ncbi.nlm.nih.gov/articles/PMC11250695/): four problems a session, at most five minutes each, twice a week. No significant difference between groups, and the workout page says so. It is not in a plan.
+
+## Claude, 2026-12-23 — Tab bar lifted on iPhone
+- In the home-screen app, pages shorter than the screen left the tab bar 62 px too high (the status bar's height; WebKit bug 313800). `html` in `app.css` now has a min-height of 100% plus the top safe area, so every page overflows slightly. Chromium can't show the bug, so check it on an iPhone.
+- Self-tests and saved log entries (`#/train/test/...`, `#/train/entry/<id>`) light up Progress in the tab bar, because that is where they open from.
