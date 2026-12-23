@@ -1,7 +1,7 @@
 // Draws the climbing game on a 2D canvas: the photo as the wall, the climber, who is you, the water and the pigeon.
 const GameDraw=(()=>{
 const INK='#1b0f1c', SHORTS='#2b2f45', PUMPED='#ff3b26';
-const LIMB=['#ff6d52','#ffc62e','#2fd0b8','#a98bff'];   // left hand, right hand, left foot, right foot
+const LIMB=['#ff6d52','#ffc62e','#2fd0b8','#a98bff'];   // left hand, right hand, left shoe, right shoe
 const mix=(a,b,k)=>a+(b-a)*k;
 const blend=(a,b,k)=>'#'+[1,3,5].map(i=>Math.round(mix(parseInt(a.slice(i,i+2),16),parseInt(b.slice(i,i+2),16),k)).toString(16).padStart(2,'0')).join('');
 
@@ -87,7 +87,7 @@ function create(canvas,{climb,wall,floor,mpw,paint,you}){
     const add=(path,fill,line=.017)=>parts.push({path,fill,line});
     const roots=[sl,sr,hl,hr], J=[];
     for(const m of L){
-      const arm=m.l<2, sd=m.l%2?1:-1, p=roots[m.l], a=arm?.3:.42, b=arm?.33:.46;
+      const arm=m.l<2, sd=m.l%2?1:-1, p=roots[m.l], a=arm?.35:.42, b=arm?.38:.46;
       // Elbows drop and point out, knees point up and out. The bend eases over, so a joint never flips in one frame.
       const e1=joint(p,m,a,b,1), e2=joint(p,m,a,b,-1), score=e=>arm?sd*(e.x-p.x)-(e.y-p.y)*.7:sd*(e.x-p.x)*1.2+(e.y-p.y)*.35;
       const want=score(e1)>score(e2)?1:-1; bends[m.l]=bends[m.l]?mix(bends[m.l],want,1-Math.exp(-dt*12)):want;
@@ -196,13 +196,13 @@ function create(canvas,{climb,wall,floor,mpw,paint,you}){
   }
   // Just the climber, for the preview.
   function still(game){
-    const c=game.chest(); Object.assign(view,{s:view.h/1.9,x:c.x,y:c.y-.06,mid:view.h/2}); g.setTransform(view.r,0,0,view.r,0,0); g.clearRect(0,0,view.w,view.h); climber(game,1);
+    const c=game.chest(); Object.assign(view,{s:view.h/2.4,x:c.x,y:c.y-.36,mid:view.h/2}); g.setTransform(view.r,0,0,view.r,0,0); g.clearRect(0,0,view.w,view.h); climber(game,1);
   }
   resize();
   return {frame,still,resize,burst,view,shake:v=>shake=v,toWorld:(x,y)=>({x:view.x+(x-view.w/2)/view.s,y:view.y+(view.mid-y)/view.s})};
 }
 async function portrait(canvas,me){
-  const you=await person(me), game=Game.create({holds:[{x:-.36,y:2,r:.05,role:'start'},{x:.36,y:2,r:.05,role:'start'},{x:-.24,y:.62,r:.05,role:'foot'},{x:.22,y:.8,r:.05,role:'foot'}],water:false,bird:false});
+  const you=await person(me), game=Game.create({holds:[{x:-.36,y:2,r:.05,role:'start'},{x:.36,y:2,r:.05,role:'start'}],water:false,bird:false});
   create(canvas,{climb:{},wall:{width:1,height:1},floor:-9,mpw:1,paint:'#000',you}).still(game);
 }
 return {create,paintWall,person,portrait,LIMB};

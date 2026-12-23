@@ -16,7 +16,7 @@ test('an empty or broken log is a new climber', () => {
 });
 test('each kind of training raises its own stat, and every kind but warm-ups raises one', () => {
   const up = cat => Stats.LIST.filter(s => Stats.from([workout(0, cat)])[s.id] > 0).map(s => s.id);
-  assert.deepEqual(up('fingers'), ['fingers']); assert.deepEqual(up('strength'), ['power']); assert.deepEqual(up('endurance'), ['endurance']); assert.deepEqual(up('technique'), ['feet']);
+  assert.deepEqual(up('fingers'), ['fingers']); assert.deepEqual(up('strength'), ['power']); assert.deepEqual(up('endurance'), ['endurance']); assert.deepEqual(up('technique'), ['control']);
   for (const cat of Object.keys(D.categories)) assert.equal(up(cat).length > 0, cat !== 'warmup', cat);
 });
 test('a climbing session logged by hand raises everything', () => {

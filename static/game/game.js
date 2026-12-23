@@ -35,7 +35,7 @@ function showStats(){
 // After a workout: say what went up. The first time it only takes note of where you are.
 function tellStats(tab){
   if(!inApp()) return;
-  const now=stats(), told=store.get('statsTold',null); store.set('statsTold',now); if(!told||tab==='climb') return;
+  const now=stats(), told=store.get('statsTold',null); if(told?.feet) told.control=told.feet; store.set('statsTold',now); if(!told||tab==='climb') return;
   const up=Stats.LIST.filter(s=>now[s.id]>(told[s.id]||0)+1e-6), levels=up.filter(s=>Stats.level(now[s.id])>Stats.level(told[s.id]||0)); if(!up.length) return;
   const text=levels.length?`Level up! ${levels.map(s=>`${s.name} ${Stats.level(now[s.id])}`).join(', ')}`:`Your climber got stronger: ${up.map(s=>s.name).join(', ')}`;
   toast(text,{label:'See',run:()=>{$('toast').hidden=true; location.hash='#/climb';}});

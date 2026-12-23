@@ -2,9 +2,9 @@
 const PracticeWall=(()=>{
 const W=1100, H=3500, UNIT=390;   // pixels, and pixels per metre
 // x from the left and y from the floor, in metres
+const UP=.45;   // the start is high enough to hang from
 const ROUTE=[[1.2,1.45,0,'start'],[1.62,1.5,3,'start'],[1.05,1.98,1],[1.6,2.2,5],[1.18,2.6,2],[1.75,2.85,1],[2.2,3.2,3],[1.75,3.6,4],[2.15,4.0,6],
-  [1.5,4.2,1],[1.0,4.45,3],[.62,4.9,5],[1.1,5.25,2],[.8,5.7,4],[1.4,5.95,0],[1.9,6.3,1],[1.45,6.7,6],[1.35,7.15,3,'finish'],
-  [1.0,.5,0,'foot'],[1.42,.42,0,'foot'],[1.85,.62,0,'foot'],[1.4,.95,0,'foot'],[2.35,2.45,0,'foot'],[.55,3.7,0,'foot'],[2.3,5.1,0,'foot']];
+  [1.5,4.2,1],[1.0,4.45,3],[.62,4.9,5],[1.1,5.25,2],[.8,5.7,4],[1.4,5.95,0],[1.9,6.3,1],[1.45,6.7,6],[1.35,7.15,3,'finish']].map(([x,y,...rest])=>[x,y+UP,...rest]);
 const KINDS=[['chip',.13],['crimp',.26],['pinch',.2],['jug',.25],['flake',.24],['pocket',.24],['sloper',.27]];
 const climb={id:'practice',name:'Practice wall',practice:true,aspect:H/W,size:1.75*UNIT/W,
   holds:ROUTE.map(([x,y,k,role])=>({x:x*UNIT/W,y:(H-y*UNIT)/W,r:KINDS[k][1]*.42*UNIT/W,role:role||'hand'}))};

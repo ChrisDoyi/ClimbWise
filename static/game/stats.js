@@ -2,12 +2,12 @@
 // Each stat is worked out from the whole log every time, so nothing can get out of step, and rest days cost nothing.
 const Stats=(()=>{
 const LIST=[{id:'fingers',name:'Fingers',does:'Longer hangs'},{id:'power',name:'Power',does:'Faster, stronger reaches'},
-  {id:'endurance',name:'Endurance',does:'Faster recovery'},{id:'feet',name:'Footwork',does:'Feet that stick'}];
+  {id:'endurance',name:'Endurance',does:'Faster recovery'},{id:'control',name:'Control',does:'Steadier swings'}];
 // What each kind of workout trains, a full workout being 1.
-const TRAINS={fingers:{fingers:1},strength:{power:1},pe:{endurance:1,power:.5},endurance:{endurance:1},technique:{feet:1},mobility:{feet:.5},conditioning:{power:.5,feet:.25}};
-const CLIMBING={fingers:.5,power:.5,endurance:.5,feet:.5};   // a climbing session you logged yourself
+const TRAINS={fingers:{fingers:1},strength:{power:1},pe:{endurance:1,power:.5},endurance:{endurance:1},technique:{control:1},mobility:{control:.5},conditioning:{power:.5,control:.25}};
+const CLIMBING={fingers:.5,power:.5,endurance:.5,control:.5};   // a climbing session you logged yourself
 const FULL=15;                                               // minutes that count as a full workout: longer earns no more
-const WEEK={fingers:2,power:3,endurance:3,feet:3};           // the most a week can earn. Fingers need the most rest.
+const WEEK={fingers:2,power:3,endurance:3,control:3};           // the most a week can earn. Fingers need the most rest.
 const LEVELS=10, SLOW=25;                                    // workouts it takes to get about two thirds of the way
 
 const monday=date=>{const [y,m,d]=date.split('-').map(Number), t=new Date(Date.UTC(y,m-1,d)); t.setUTCDate(t.getUTCDate()-(t.getUTCDay()+6)%7); return t.toISOString().slice(0,10);};

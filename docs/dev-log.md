@@ -242,3 +242,11 @@ queue and message file; they were removed when the repo was tidied.
 - A workout of 15 minutes or more is one point for what it trains (`TRAINS`). A day earns at most one point per stat, a week at most two for fingers and three for the rest, so overtraining doesn't pay. Points never fade. The curve is `1-exp(-points/25)`: level 2 after 3 finger workouts, 4 after 12, 9 after 50.
 - `create({stats})` in `engine.js` turns 0 to 1 per stat into longer hangs (up to 25%), faster reaches and a stronger one-arm pull, faster recovery and longer smears. All zero is the game as it was. One arm can pass the owner's 3 seconds only with a high fingers level.
 - `statsSeen` is what the Climb tab last showed (what is new is orange), `statsTold` what the message after a workout last knew.
+
+## Claude, 2026-12-23: arms only, and a button to pull in
+- The owner's ask: like GIRP, only arms, and another button pulls you in. Legs dangle. This replaces the foot controls, smearing and `step` described above.
+- `pull(true)` in `engine.js` drives the chest towards the gripping hands with a capped force (1.6 g on one arm, 2.1 g on two). Without it only gravity, a little drag and a small lean act, so the body swings. Hands reach .72 m, and `climberSize` keeps the biggest gap within that. `play.js` also grows climbers saved before this.
+- Costs in `endure`: one arm 2.8 s hanging, 1.7 s pulling; two arms 5 s pulling, and hanging on two straight arms recovers. In the tests an efficient bot tops the practice wall, and never resting or never letting go of the pull falls off it.
+- Two thumbs hold the hands on a phone, so the pull bar runs under both: slide a gripping thumb down onto it, or use a third finger. A thumb that was aiming downwards has to leave the bar first. On a keyboard: E and I (or Q and W), space or shift.
+- Holds marked `foot` in saved climbs stay in the data but nothing grips them, and the marker no longer offers the role. The practice wall lost its footholds.
+- The Footwork stat is now Control (id `control`): technique and mobility calm the swing. It is worked out from the same log, so no progress is lost.

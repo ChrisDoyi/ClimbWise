@@ -3,21 +3,20 @@
 // Units are metres and seconds, y points up, and the climber is always 1.75 m tall.
 // The body is a box of four points (shoulders and hips) plus two hands and two feet, moved with Verlet
 // integration. Arms and legs are ropes with a longest and a shortest length; the drawing adds elbows and knees.
-// Holding a limb's button makes it reach, and it grips the first moment it touches the hold. It grips only while the
-// button is held. Feet can also be placed with step(): then they stay on by themselves, because two thumbs can't hold four buttons.
-// A gripping limb is pinned to its hold. Everything about tiredness is in endure().
-// The gripping limbs pull and push the body towards the reach, but only as hard as those limbs could:
-// with both feet on you can move slowly and precisely, on one arm you can only hang and swing.
+// You climb with your arms only, like in GIRP. Holding a hand's button makes it reach, and it grips the first moment
+// it touches the hold. It grips only while the button is held. The body hangs from the gripping hands and swings; the
+// legs just dangle. pull(true) bends the gripping arms and brings the body up to them, which is what gets you to the
+// next hold and what tires you most. Everything about tiredness is in endure().
 const Game=(()=>{
-const LH=0, RH=1, LF=2, RF=3;
-const ARM=.62, LEG=.87, SHOULDER=.18, HIP=.115, TORSO=.5;
+const LH=0, RH=1;
+const ARM=.72, LEG=.87, SHOULDER=.18, HIP=.115, TORSO=.5;
 const G=9.8, DT=1/120, ITER=14;
 const hand=l=>l<2, side=l=>l%2?1:-1;
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const len=(x,y)=>Math.hypot(x,y);
 const dist=(a,b)=>len(a.x-b.x,a.y-b.y);
 
-// Hold: {x,y,r,role} with role 'hand' | 'start' | 'finish' | 'foot'.
+// Hold: {x,y,r,role} with role 'hand' | 'start' | 'finish' | 'foot'. A 'foot' hold, marked before the legs dangled, is no use to a hand.
 // How far each hold is from the finish, over the smallest gaps that still connect it. Reaching follows this,
 // so a route that goes sideways or down for a move works too.
 function rank(holds){
@@ -51,7 +50,7 @@ function bottleneck(holds){
 
 function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random,stats={}}){
   // What your real training adds, each from 0 to 1 (stats.js). A new climber has none.
-  const {fingers=0,power:arms=0,endurance=0,feet:sticky=0}=stats;
+  const {fingers=0,power:arms=0,endurance=0,control=0}=stats;
   holds=holds.map((h,i)=>({role:'hand',...h,i}));
   rank(holds);
   const starts=holds.filter(h=>h.role==='start').sort((a,b)=>a.x-b.x);
@@ -62,8 +61,8 @@ function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random,
   const pt=(x,y,w)=>({x,y,px:x,py:y,w});
   const b=g.body=[pt(cx-SHOULDER,cy,1),pt(cx+SHOULDER,cy,1),pt(cx-HIP,cy-TORSO,1),pt(cx+HIP,cy-TORSO,1)];
   const STIFF=[[0,1],[2,3],[0,2],[1,3],[0,3],[1,2]].map(([i,j])=>[b[i],b[j],dist(b[i],b[j])]);
-  const limbs=g.limbs=[0,1,2,3].map(l=>({...pt(cx+side(l)*.2,cy+(hand(l)?.3:-1.1),hand(l)?6:4),l,hold:null,smear:false,
-    grip:null,held:false,reach:false,stay:!hand(l),aim:null,target:null,pump:1,tired:false,rest:0,slip:0,since:0}));
+  const limbs=g.limbs=[0,1,2,3].map(l=>({...pt(cx+side(l)*.2,cy+(hand(l)?.3:-1.1),hand(l)?6:4),l,hold:null,
+    grip:null,held:false,reach:false,aim:null,target:null,pump:1,tired:false,rest:0,slip:0,since:0}));
   const chest=()=>({x:(b[0].x+b[1].x)/2,y:(b[0].y+b[1].y)/2});
   const hips=()=>({x:(b[2].x+b[3].x)/2,y:(b[2].y+b[3].y)/2});
   const root=l=>b[l];   // shoulders are 0 and 1, hips 2 and 3, the same order as the limbs
@@ -71,55 +70,38 @@ function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random,
   const emit=(type,data={})=>g.events.push({type,...data});
 
   function attach(m,hold){
-    const d=hold?dist(m,hold):0, k=hold&&d>hold.r*.8?hold.r*.8/d:1;
-    m.hold=hold; m.smear=!hold; m.grip=hold?{x:hold.x+(m.x-hold.x)*k,y:hold.y+(m.y-hold.y)*k}:{x:m.x,y:m.y};
+    const d=dist(m,hold), k=d>hold.r*.8?hold.r*.8/d:1;
+    m.hold=hold; m.grip={x:hold.x+(m.x-hold.x)*k,y:hold.y+(m.y-hold.y)*k};
     // two limbs on one hold sit side by side
-    if(hold) for(const o of limbs) if(o!==m&&o.hold===hold&&len(o.grip.x-m.grip.x,o.grip.y-m.grip.y)<.09)
+    for(const o of limbs) if(o!==m&&o.hold===hold&&len(o.grip.x-m.grip.x,o.grip.y-m.grip.y)<.09)
       m.grip.x=o.grip.x+(m.l%2===o.l%2?(m.x<o.x?-1:1):side(m.l))*.1;
-    m.since=m.tense=0; m.reach=false; m.target=null;
+    m.since=0; m.reach=false; m.target=null;
   }
-  function drop(m){m.hold=null; m.grip=null; m.smear=false;}
+  function drop(m){m.hold=null; m.grip=null;}
 
   // ---------- what a limb reaches for
   const taken=(h,m)=>limbs.some(o=>o!==m&&o.hold===h);
   function pick(m){
-    const c=chest(), hp=hips();
-    if(m.aim){   // steered: the hold closest to where you point
-      const r=root(m.l), R=(hand(m.l)?ARM+.42:LEG+.1);
-      const p=m.aim.point||{x:r.x+m.aim.x*R,y:r.y+m.aim.y*R};
-      let best=null, bd=m.aim.point?.2:.42;
-      for(const h of holds){if(hand(m.l)&&h.role==='foot') continue; const d=dist(h,p)-h.r*.5; if(d<bd){bd=d; best=h;}}
-      return best?{hold:best}:{x:p.x,y:p.y};
-    }
-    if(hand(m.l)) return nextHand(m,true);
-    // A foot goes under the hips, or as high as the next hand hold needs it. With no hold there it presses on the bare wall.
-    const slow=[limbs[0],limbs[1]].sort((p,q)=>(q.last?.rank??9)-(p.last?.rank??9))[0], next=nextHand(slow,false).hold;
-    const need=next?next.y-(LEG+TORSO+ARM-.32):-Infinity;
-    const want={x:hp.x+side(m.l)*.2,y:clamp(need,hp.y-.5,hp.y-.08)}, o=limbs[5-m.l];
-    let best=null, bs=-.66;
-    for(const h of holds){
-      if(h.y>hp.y+.22||len(h.x-hp.x,h.y-hp.y)>LEG+.02) continue;
-      const s=-dist(h,want)-(o.hold===h?.16:0)-(limbs[0].hold===h||limbs[1].hold===h?.25:0)-(h===m.last?.1:0)
-        -clamp((need-h.y)*2,0,1)+(h.role==='foot'?.05:0);
-      if(s>bs){bs=s; best=h;}
-    }
-    return best?{hold:best}:{x:want.x,y:Math.max(want.y,floor+.02)};
+    if(!m.aim) return nextHand(m);
+    // steered: the hold closest to where you point
+    const r=root(m.l), R=ARM+.42, p=m.aim.point||{x:r.x+m.aim.x*R,y:r.y+m.aim.y*R};
+    let best=null, bd=m.aim.point?.2:.42;
+    for(const h of holds){if(h.role==='foot') continue; const d=dist(h,p)-h.r*.5; if(d<bd){bd=d; best=h;}}
+    return best?{hold:best}:{x:p.x,y:p.y};
   }
-  function nextHand(m,mindFeet){
-    const c=chest(), o=limbs[1-m.l], from=m.last||o.hold, feet=mindFeet?[2,3].filter(on).map(l=>limbs[l].grip):[];
-    const over=h=>feet.length?Math.max(0,Math.min(...feet.map(f=>dist(f,h)))-(LEG+TORSO+ARM-.2)):0;   // out of reach until a foot moves up
+  function nextHand(m){
+    const c=chest(), o=limbs[1-m.l], from=m.last||o.hold;
     let best=null, bs=-Infinity;
     for(const h of holds){
       if(h.role==='foot'||h.rank===Infinity) continue;
-      const d=on(o.l)?dist(h,o.grip):dist(h,c)+.5;
-      if(d>1.5) continue;
+      const d=on(o.l)?dist(h,o.grip):dist(h,c);
+      if(d>1.3) continue;
       const gain=(from?from.rank:4)-h.rank, cross=on(o.l)?Math.max(0,-side(m.l)*(h.x-o.grip.x)-.1):0;
-      if(gain<=.01) continue;
-      const s=gain-Math.max(0,d-.85)*1.8-cross*1.1-(taken(h,m)&&h.role!=='finish'?.12:0)-(over(h)?1+over(h):0);
+      if(gain<=.01&&on(o.l)) continue;
+      const s=gain-Math.max(0,d-h.r-.68)*5-cross*1.1-(taken(h,m)&&h.role!=='finish'?.12:0);
       if(s>bs){bs=s; best=h;}
     }
-    // Nowhere better, or the feet are too low for it: back to where it was.
-    if(!best||mindFeet&&from&&over(best)&&!over(from)){if(best&&mindFeet) emit('low',{limb:m.l}); best=from||null;}
+    best||=from;   // nowhere better: back to where it was
     return best?{hold:best}:{x:c.x+side(m.l)*.25,y:c.y+.75};
   }
 
@@ -129,77 +111,54 @@ function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random,
     const m=limbs[l]; if(g.over||m.held) return;
     m.held=true;
     if(!g.started){if(limbs[0].held&&limbs[1].held){g.started=true; emit('start');} return;}   // take hold of the start first
-    if(hand(l)&&m.grip) return;
-    m.stay=false; go(m);
+    if(!m.grip) go(m);
   };
   g.release=l=>{
     const m=limbs[l]; if(!m.held) return; m.held=false; m.aim=null;
-    if(!g.started||m.stay||g.over) return;   // at the top you may relax
+    if(!g.started||g.over) return;   // at the top you may relax
     m.reach=false; if(m.grip){drop(m); m.since=0; emit('release',{limb:l});}
   };
-  // Move a foot that then stays by itself.
-  g.step=l=>{const m=limbs[l]; if(g.over||!g.started||hand(l)) return; m.stay=true; go(m);};
+  g.pulling=false;
+  g.pull=v=>{if(v&&!g.pulling&&g.started&&(on(0)||on(1))) emit('pull'); g.pulling=v;};
   g.aim=(l,v)=>{   // v: {x,y} of length up to 1, {point:{x,y}} on the wall, or null to choose by itself
     const m=limbs[l]; m.aim=v; if(m.reach) m.target=pick(m);
   };
-  // Grab the target on touch. Reaching freely takes whatever hold is there; a foot can also press on the bare wall.
+  // Grab the target on touch. Reaching freely takes whatever hold is there.
   function tryGrab(m){
     if(m.slip>0) return;
     const t=m.target, near=h=>dist(h,m)-h.r<.045;
-    const h=t?.hold?near(t.hold)&&t.hold:holds.find(h=>near(h)&&!(hand(m.l)&&h.role==='foot')&&!(h===m.last&&m.since<.4));
-    if(h){attach(m,h); m.last=h; emit('grab',{limb:m.l,hold:h.i,fall:airborne()}); return;}
-    if(!hand(m.l)&&(on(0)||on(1))&&m.y<root(m.l).y-.1&&m.y>g.water.y&&(!t?.hold&&dist(m,t)<.06||m.since>1)){attach(m,null); emit('smear',{limb:m.l});}
+    const h=t?.hold?near(t.hold)&&t.hold:holds.find(h=>near(h)&&h.role!=='foot'&&!(h===m.last&&m.since<.4));
+    if(h){const fall=airborne(); attach(m,h); m.last=h; emit('grab',{limb:m.l,hold:h.i,fall});}
   }
-  const airborne=()=>limbs.filter(m=>m.grip).length<=1&&len(b[0].x-b[0].px,b[0].y-b[0].py)/DT>2.2;
+  const airborne=()=>!on(0)&&!on(1)&&len(b[0].x-b[0].px,b[0].y-b[0].py)/DT>2.2;
   function lose(m,why){if(!m.grip) return; drop(m); m.reach=false; m.since=0; m.slip=why==='pump'?.9:.35; emit('slip',{limb:m.l,why});}
 
   // ---------- one step
-  let push=0;
   function step(){
     const dt=DT; if(g.started&&!g.over) g.time+=dt;
-    const c=chest(), hp=hips(), hands=[0,1].filter(on);
-    let feet=[2,3].filter(on);
+    const c=chest(), hp=hips(), hands=[0,1].filter(on), pulling=g.pulling&&g.started;
     const vx=(b[0].x-b[0].px+b[1].x-b[1].px)/2/dt, vy=(b[0].y-b[0].py+b[1].y-b[1].py)/2/dt;
     for(const m of limbs){m.since+=dt; m.slip=Math.max(0,m.slip-dt);}
 
-    // How much body weight the gripping limbs can carry or push with.
-    const solid=l=>limbs[l].smear?.2+.15*sticky:.62;
-    let power=hands.length?hands.length===2?1.2:.62+.12*arms:0;
-    let legs=0; for(const l of feet) legs+=solid(l)*clamp((hp.y-limbs[l].y+.4)/.3,0,1);
-    push=hands.length?.32:Math.max(0,push-dt);   // without hands the legs give one jump, then you peel off the wall
-    if(!hands.length&&push<=0){for(const l of feet) lose(limbs[l],'peel'); feet=[]; legs=0;}
-    if(!hands.length) legs*=1.9;
-    power+=legs;
-
-    // Where the body wants to be.
-    if((hands.length||feet.length)&&!g.over){
-      const mean=(ls,k)=>ls.reduce((s,l)=>s+limbs[l].grip[k],0)/ls.length;
-      const hx=hands.length?mean(hands,'x'):mean(feet,'x'), fx=feet.length?mean(feet,'x'):hx;
-      const tall=feet.length?Math.max(...feet.map(l=>limbs[l].grip.y))+LEG+TORSO-.1:Infinity;
-      let tx=hx*.55+fx*.45, ty=hands.length?Math.min(mean(hands,'y')-.45,tall):c.y+.4;
-      const reaches=[];
-      for(const m of limbs) if(m.reach&&m.target){
-        const t=m.target.hold||m.target;
-        if(hand(m.l)){   // bring the shoulder within reach of the target
-          const sx=c.x+side(m.l)*SHOULDER, d=len(t.x-sx,t.y-c.y)||1, k=Math.max(0,d-ARM*.84)/d;
-          reaches.push([c.x+(t.x-sx)*k,Math.max(c.y+(t.y-c.y)*k,t.y-.62)]);
-        }else{   // bring the hips over the foot, but leave the leg room to bend
-          const d=len(t.x-hp.x,t.y-hp.y), k=d>LEG*.86?(d-LEG*.86)/d:0;
-          reaches.push([c.x+(t.x-hp.x)*k,k?c.y+(t.y-hp.y)*k:Math.max(ty,t.y+TORSO+.32)]);
-        }
+    for(const p of b){p.fx=0; p.fy=-G;}
+    if(hands.length&&!g.over){
+      const lean=limbs.find(m=>m.reach&&m.target), t=lean&&(lean.target.hold||lean.target);
+      let ax, ay=0;
+      if(pulling){   // bend the arms: the chest goes up to the hands, and leans towards the reach
+        const mean=k=>hands.reduce((s,l)=>s+limbs[l].grip[k],0)/hands.length;
+        let tx=mean('x'), ty=mean('y')-.1;
+        if(t){tx+=clamp((t.x-tx)*.7,-.32,.32); ty+=clamp((t.y-ty)*.3,-.12,.08);} else if(hands.length===1) tx-=side(hands[0])*SHOULDER*.7;
+        ax=75*(tx-c.x)-9*vx; ay=75*(ty-c.y)-9*vy+G;
+        const cap=G*(hands.length===2?2.1:1.6+.3*arms), a=len(ax,ay); if(a>cap){ax*=cap/a; ay*=cap/a;}
+      }else{   // hanging: gravity does the work. A practised body kills an unwanted swing sooner, and you can lean a little.
+        ax=-vx*(.35+1.1*control)+(t?clamp((t.x-c.x)*4,-1,1)*(1.1+.8*control):0);
       }
-      if(reaches.length){   // the reach counts for three quarters, a comfortable position for the rest
-        tx=tx*.25+reaches.reduce((s,r)=>s+r[0],0)/reaches.length*.75;
-        ty=ty*.25+reaches.reduce((s,r)=>s+r[1],0)/reaches.length*.75;
-      }
-      tx+=Math.sin(g.time*2.1)*.008;   // nobody hangs perfectly still
-      let ax=70*(tx-c.x)-6.5*vx, ay=70*(ty-c.y)-6.5*vy+G;
-      const cap=power*G*1.25, a=len(ax,ay); if(a>cap){ax*=cap/a; ay*=cap/a;}
-      for(const p of b){p.fx=ax; p.fy=ay-G;}
-      // Keep the hips under the chest, leaning towards the feet. On one arm the body swings freely.
-      const firm=clamp(power-.3,.1,1), hx2=c.x*.7+fx*.3, e=clamp((hx2-hp.x)*60*firm-(hp.x-(b[2].px+b[3].px)/2)/dt*3*firm+vx*2*firm,-14,14);
+      ax+=Math.sin(g.time*2.1)*.05;   // nobody hangs perfectly still
+      for(const p of b){p.fx+=ax; p.fy+=ay;}
+      // The trunk hangs straight down from the shoulders, loosely.
+      const e=clamp((c.x-hp.x)*14-((b[2].x-b[2].px)-(b[0].x-b[0].px))/dt*(1+2*control),-6,6);
       b[2].fx+=e; b[3].fx+=e; b[0].fx-=e*.5; b[1].fx-=e*.5;
-    }else for(const p of b){p.fx=0; p.fy=-G;}
+    }
 
     const wet=c.y-.25<g.water.y;
     for(const p of b){
@@ -211,7 +170,7 @@ function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random,
       if(m.grip){const k=.25; m.px=m.x; m.py=m.y; m.x+=(m.grip.x-m.x)*k; m.y+=(m.grip.y-m.y)*k; continue;}
       let fx=0, fy=-G;
       if(m.reach&&m.target){
-        const t=m.target.hold||m.target, r=root(m.l), shake=hand(m.l)?(1-m.pump)*.05:0, quick=hand(m.l)?1+.25*arms:1;
+        const t=m.target.hold||m.target, r=root(m.l), shake=(1-m.pump)*.05, quick=1+.25*arms;
         const ex=t.x+Math.sin(g.time*9+m.l)*shake-m.x, ey=t.y+Math.cos(g.time*11)*shake-m.y;
         const mvx=(m.x-m.px)/dt, mvy=(m.y-m.py)/dt, k=95*quick, d=13*Math.sqrt(quick), most=38*quick;
         fx=k*ex-d*mvx; fy=k*ey-d*mvy; const f=len(fx,fy); if(f>most){fx*=most/f; fy*=most/f;}
@@ -222,29 +181,24 @@ function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random,
     }
 
     for(let i=0;i<ITER;i++){
-      for(const [p,q,d] of STIFF) pull(p,q,.5,.5,d,d);
+      for(const [p,q,d] of STIFF) tie(p,q,.5,.5,d,d);
       for(const m of limbs){
         const pinned=!!m.grip;
-        pull(m,root(m.l),pinned?0:.85,pinned?1:.15,hand(m.l)?.14:.3,hand(m.l)?ARM:LEG);
+        tie(m,root(m.l),pinned?0:.85,pinned?1:.15,hand(m.l)?.14:.3,hand(m.l)?ARM:LEG);
       }
       for(const p of b) ground(p,.1); for(const m of limbs) if(!m.grip) ground(m,.03);
     }
 
-    // Grips give way when they are stretched, tired or pecked.
+    // Grips give way when they are stretched or tired.
     for(const m of limbs) if(m.grip){
-      const s=dist(m.grip,root(m.l))/(hand(m.l)?ARM:LEG);
-      m.stretch=s>1.03?(m.stretch||0)+dt*(s-1)*18:0;
-      // A foot is pulled off when a hand keeps reaching higher than the leg allows.
-      if(!hand(m.l)){m.tense=s>.98&&limbs.some(o=>hand(o.l)&&o.reach&&o.since>.35)?(m.tense||0)+dt:0; if(m.tense>.2){lose(m,'cut'); continue;}}
-      if(m.stretch>(hand(m.l)?.5:.12)) {m.stretch=0; lose(m,'stretch');}
-      else if(m.smear&&m.since>4.5+4*sticky) lose(m,'smear');
-      else if(!hand(m.l)&&m.grip.y>hp.y+.45) lose(m,'stretch');
+      const s=dist(m.grip,root(m.l))/ARM; m.stretch=s>1.06?(m.stretch||0)+dt*(s-1)*18:0;
+      if(m.stretch>.5){m.stretch=0; lose(m,'stretch');}
     }
     if(g.started&&!g.over) endure(dt);
     for(const m of limbs) if(m.reach){
       if(!m.target||!m.target.hold&&!m.aim&&m.since>.4) m.target=pick(m);
       // It can't get there: take the closest hold within reach instead.
-      if(hand(m.l)&&!m.aim&&m.since>1.1){
+      if(!m.aim&&!g.pulling&&m.since>1.5){
         let best=null; for(const h of holds) if(h.role!=='foot'&&dist(h,root(m.l))<ARM+h.r&&(!best||dist(h,m)<dist(best,m))) best=h;
         if(best) m.target={hold:best}; m.since=.5;
       }
@@ -262,24 +216,23 @@ function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random,
     if(g.hold>.4) finish('top');
   }
   function finish(how){g.over=how; g.overAt=g.time; emit('over',{how}); if(how!=='top') for(const m of limbs){drop(m); m.held=m.reach=false;}}
-  function pull(p,q,kp,kq,min,max){
+  function tie(p,q,kp,kq,min,max){
     const dx=q.x-p.x, dy=q.y-p.y, d=len(dx,dy)||1e-6, want=d>max?max:d<min?min:d; if(want===d) return;
     const e=(d-want)/d; p.x+=dx*e*kp; p.y+=dy*e*kp; q.x-=dx*e*kq; q.y-=dy*e*kq;
   }
   function ground(p,r){if(p.y<floor+r){const vx=p.x-p.px; p.y=floor+r; p.px=p.x-vx*.8; if(p.py>p.y) p.py=p.y;}}
 
-  // Forearms. One arm alone lasts under three seconds, even with both feet on. Two hands and good feet are a rest,
-  // but arms that got low are slow to come back, so wasted moves add up.
+  // Forearms. One arm alone lasts under three seconds, and pulling in on it about half as long. Hanging from two
+  // straight arms is a rest, but arms that got low are slow to come back, so wasted pulls and moves add up.
   function endure(dt){
-    const hands=[0,1].filter(on), feet=[2,3].filter(on).reduce((s,l)=>s+(limbs[l].smear?.4+.35*sticky:1),0);
+    const two=on(0)&&on(1);
     for(const m of limbs.slice(0,2)){
       let drain=0;
-      if(m.grip&&hands.length===1) drain=1/((1.9+.45*feet)*(1+.25*fingers)*clamp(.75+m.hold.r*2.5,.85,1));
-      else if(m.grip&&feet<.7) drain=(feet?1/14:1/7)/(1+.25*fingers);
-      if(drain){m.pump-=drain*dt; m.rest=0;}
+      if(m.grip) drain=two?(g.pulling?1/5:0):1/((g.pulling?1.7:2.8)*clamp(.75+m.hold.r*2.5,.85,1));
+      if(drain){m.pump-=drain/(1+.25*fingers)*dt; m.rest=0;}
       else{
         m.rest+=dt;
-        if(m.rest>(m.tired?.8:.2)*(1-.3*endurance)) m.pump+=dt*(m.tired?.05:.12)*(1+.6*endurance)*(m.grip&&feet<1.4?.6:1);
+        if(m.rest>(m.tired?.8:.2)*(1-.3*endurance)) m.pump+=dt*(m.tired?.07:.17)*(1+.6*endurance);
       }
       m.pump=clamp(m.pump,0,1);
       if(m.pump<.3) m.tired=true; else if(m.pump>.5) m.tired=false;
@@ -316,12 +269,10 @@ function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random,
   g.update=dt=>{spare=Math.min(spare+dt,.1); while(spare>=DT){step(); spare-=DT;} const e=g.events; g.events=[]; return e;};
   g.chest=chest; g.hips=hips; g.pick=pick;
 
-  // Hands on the start, feet on whatever is there.
-  const put=(l,h)=>{const m=limbs[l]; m.x=m.px=h.x+(s0===s1&&hand(l)?side(l)*.05:0); m.y=m.py=h.y; attach(m,h); m.last=h;};
+  // Hands on the start, the rest hanging.
+  const put=(l,h)=>{const m=limbs[l]; m.x=m.px=h.x+(s0===s1?side(l)*.05:0); m.y=m.py=h.y; attach(m,h); m.last=h;};
   put(LH,s0); put(RH,s1);
-  for(let i=0;i<90;i++) step();   // settle before the first frame
-  for(const l of [LF,RF]){const m=limbs[l], t=pick(m); if(t.hold) put(l,t.hold); else{m.x=m.px=t.x; m.y=m.py=t.y; attach(m,null);}}
-  for(let i=0;i<90;i++){step(); for(const l of [LF,RF]) limbs[l].since=0;}
+  for(let i=0;i<240;i++) step();   // settle before the first frame
   g.time=0; g.events=[]; g.best=0; for(const m of limbs){m.pump=1; m.reach=false;}
   return g;
 }
@@ -329,8 +280,8 @@ function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random,
 // How tall the climber is on the photo, in photo widths, unless you set it yourself: about a third of the photo,
 // and tall enough that the biggest gap can be reached.
 function climberSize(holds,aspect){
-  return clamp(Math.max(aspect*.34,bottleneck(holds)/.56),.12,aspect*.75);
+  return clamp(Math.max(aspect*.34,bottleneck(holds)/.42),.12,aspect*.75);
 }
-return {create,bottleneck,climberSize,ARM,LEG,TORSO,SHOULDER,HIP,TALL:1.75,LH,RH,LF,RF};
+return {create,bottleneck,climberSize,ARM,LEG,TORSO,SHOULDER,HIP,TALL:1.75,LH,RH};
 })();
 if(typeof module!=='undefined') module.exports=Game;
