@@ -91,8 +91,11 @@
     { id: 'board-power', name: 'Board session', cat: 'strength', effort: 8, place: 'Board', climbs: true,
       summary: 'Short, steep, near flash level.',
       why: 'Body tension and accurate feet.',
-      how: ['Problems of 3 to 8 moves.', 'Keep your feet on.'],
-      blocks: [{ name: 'Board problem', sets: 10, reps: 1, count: 1, est: 30, setRest: 150, unit: 'problem' }] },
+      how: ['Problems of 3 to 8 moves.', 'Feet cut on an easy one? Climb it again.', 'Stop when your tries get worse.'],
+      blocks: [
+        { name: 'Easy board problem', sets: 3, reps: 1, count: 1, est: 30, setRest: 60, after: 180, unit: 'problem' },
+        { name: 'Board problem', sets: 8, reps: 1, count: 1, est: 30, setRest: 180, unit: 'problem' },
+      ] },
     { id: 'dynamic-moves', name: 'Dynamic movement', cat: 'strength', effort: 7, place: 'Gym', climbs: true,
       summary: 'Jumps on good holds.',
       why: 'Speed off the wall, and timing the catch.',

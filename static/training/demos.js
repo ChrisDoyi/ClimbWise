@@ -179,7 +179,7 @@ globalThis.TrainingDemos = (() => {
     'hang': [['hang', 'halfcrimp'], HANG, 'hang'], 'half crimp': [['halfcrimp', 'hang'], ['Middle finger joints near a right angle.', ...HANG.slice(0, 2)], 'hang'],
     'open hand': [['gripopen', 'hang'], ['Fingers long and draped over the edge.', ...HANG.slice(0, 2)], 'hang'],
     'lift and hold': [['pinch'], ['Thumb on one side, straight fingers on the other.', 'Stand up with your legs, arm straight.', 'Shoulders level while you hold.'], 'pinch'],
-    'one hard attempt': [['board', 'bigmove'], STEEP], 'board problem': [['board'], STEEP], 'four problems, no rest': [['board', 'easyclimb'], STEEP],
+    'one hard attempt': [['board', 'bigmove'], STEEP], 'board problem': [['board'], STEEP], 'easy board problem': [['board'], STEEP], 'four problems, no rest': [['board', 'easyclimb'], STEEP],
     'same problem': [['board', 'easyclimb'], STEEP], 'one problem': [['board', 'easyclimb'], STEEP],
     'one big move': [['bigmove'], ['Sink onto straight arms first.', 'Drive with your legs, arms only guide.', 'Grab the hold at the top of the rise, when you are weightless.'], 'dead'],
     'pull-ups': [['pullup', 'pulluparm'], ['Shoulder blades down first, then bend the elbows.', 'Chin over the bar without craning your neck.', 'Lower slower than you pulled, to straight arms.'], 'lock'],
