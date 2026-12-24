@@ -256,3 +256,8 @@ queue and message file; they were removed when the repo was tidied.
 - Tiredness (`tired` in `play.js`, `trembling` in `draw.js`): gripping arms shake below 45% and the chest heaves faster. The edges darken and the picture blurs only while an arm that is really draining is low, so resting clears it. With reduced motion there is no shake or blur, only the dark edges.
 - Ghost: `play.js` samples eight body points ten times a second in whole centimetres (`run.d`, three minutes at most). `game.js` keeps the fastest top, or the highest try until the first top, as `ghost` on the climb. The practice wall's is the record `practice` in the same store, which is why lists use `walls()` and only the backup uses `all()`. Changing the holds or size clears it.
 - Climbs have a grade and are listed easiest first. When the reset day from Home (`lastReset` in `app.js`) has come, climbs photographed before it get `retired` and move to the Collection. They stay playable, and can be put back; `kept` remembers which reset someone undid.
+
+## Claude, 2026-12-24: the weekly challenge
+- `static/game/challenge.js` picks one training goal and one game goal each Monday, the same all week, and the next piece of gear as the prize. Training progress is counted from the log every time, never stored. Game progress and the week are in localStorage `challenge`, what you own and wear in `gear`.
+- Fingers are never asked for on more than two days a week, and not at all from someone new to climbing. A day needs 10 minutes of the right kind. A test holds both in place.
+- Gear is drawn in code in `draw.js`: colours, and patterns clipped to the shirt or shoe in its own frame. Nothing depends on missing a week: the prize waits until you earn it.
