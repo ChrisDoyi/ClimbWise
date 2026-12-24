@@ -15,8 +15,8 @@ timer, animated exercises and a log of the climbs you're working on.
 ## Highlights
 
 - **Climb your own wall.** Arms only: one button per hand and one to pull in. A hand stays on only while you hold its
-  button, and the body hangs and swings below it. Pulling in gets you to the next hold but costs the most strength, one
-  arm lasts under three seconds, and only two straight arms are a rest.
+  button, and the body hangs and swings below it. Pulling in gets you to the next hold. One arm lasts three
+  seconds, and every new hold fills you up again.
   Inspired by Bennett Foddy's [GIRP](https://foddy.net/blog/2011/03/girp/), with its own code and art.
 - **You're the climber.** A photo of you comes first. The phone cuts out your head and picks up your skin and shirt
   colors. The photo never leaves the device and isn't in the backup.

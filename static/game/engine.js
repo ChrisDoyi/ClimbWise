@@ -6,7 +6,7 @@
 // You climb with your arms only, like in GIRP. Holding a hand's button makes it reach, and it grips the first moment
 // it touches the hold. It grips only while the button is held. The body hangs from the gripping hands and swings; the
 // legs just dangle. pull(true) bends the gripping arms and brings the body up to them, which is what gets you to the
-// next hold and what tires you most. Everything about tiredness is in endure().
+// next hold. Everything about tiredness is in endure().
 const Game=(()=>{
 const LH=0, RH=1;
 const ARM=.72, LEG=.87, SHOULDER=.18, HIP=.115, TORSO=.5;
@@ -62,7 +62,7 @@ function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random,
   const b=g.body=[pt(cx-SHOULDER,cy,1),pt(cx+SHOULDER,cy,1),pt(cx-HIP,cy-TORSO,1),pt(cx+HIP,cy-TORSO,1)];
   const STIFF=[[0,1],[2,3],[0,2],[1,3],[0,3],[1,2]].map(([i,j])=>[b[i],b[j],dist(b[i],b[j])]);
   const limbs=g.limbs=[0,1,2,3].map(l=>({...pt(cx+side(l)*.2,cy+(hand(l)?.3:-1.1),hand(l)?6:4),l,hold:null,
-    grip:null,held:false,reach:false,aim:null,target:null,pump:1,tired:false,rest:0,slip:0,since:0}));
+    grip:null,held:false,reach:false,aim:null,target:null,pump:1,slip:0,since:0}));
   const chest=()=>({x:(b[0].x+b[1].x)/2,y:(b[0].y+b[1].y)/2});
   const hips=()=>({x:(b[2].x+b[3].x)/2,y:(b[2].y+b[3].y)/2});
   const root=l=>b[l];   // shoulders are 0 and 1, hips 2 and 3, the same order as the limbs
@@ -128,7 +128,8 @@ function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random,
     if(m.slip>0) return;
     const t=m.target, near=h=>dist(h,m)-h.r<.045;
     const h=t?.hold?near(t.hold)&&t.hold:holds.find(h=>near(h)&&h.role!=='foot'&&!(h===m.last&&m.since<.4));
-    if(h){const fall=airborne(); attach(m,h); m.last=h; emit('grab',{limb:m.l,hold:h.i,fall});}
+    if(h){const fall=airborne(); attach(m,h); if(h!==m.last) limbs[0].pump=limbs[1].pump=1; m.last=h;   // the hold you just let go of refills nothing
+      emit('grab',{limb:m.l,hold:h.i,fall});}
   }
   const airborne=()=>!on(0)&&!on(1)&&len(b[0].x-b[0].px,b[0].y-b[0].py)/DT>2.2;
   function lose(m,why){if(!m.grip) return; drop(m); m.reach=false; m.since=0; m.slip=why==='pump'?.9:.35; emit('slip',{limb:m.l,why});}
@@ -222,30 +223,23 @@ function create({holds,floor=0,top=null,water=true,bird=true,random=Math.random,
   }
   function ground(p,r){if(p.y<floor+r){const vx=p.x-p.px; p.y=floor+r; p.px=p.x-vx*.8; if(p.py>p.y) p.py=p.y;}}
 
-  // Forearms. One arm alone lasts under three seconds, and pulling in on it about half as long. Hanging from two
-  // straight arms is a rest, but arms that got low are slow to come back, so wasted pulls and moves add up.
+  // Forearms. One arm alone lasts three seconds. Every new hold fills both arms up again (see tryGrab), so what matters is
+  // to keep moving. With both hands on nothing drains, and hanging on straight arms slowly brings them back too.
   function endure(dt){
     const two=on(0)&&on(1);
     for(const m of limbs.slice(0,2)){
-      let drain=0;
-      if(m.grip) drain=two?(g.pulling?1/5:0):1/((g.pulling?1.7:2.8)*clamp(.75+m.hold.r*2.5,.85,1));
-      if(drain){m.pump-=drain/(1+.25*fingers)*dt; m.rest=0;}
-      else{
-        m.rest+=dt;
-        if(m.rest>(m.tired?.8:.2)*(1-.3*endurance)) m.pump+=dt*(m.tired?.07:.17)*(1+.6*endurance);
-      }
+      if(m.grip&&!two) m.pump-=dt/(3*(1+.25*fingers)); else if(!g.pulling||!m.grip) m.pump+=dt/4;
       m.pump=clamp(m.pump,0,1);
-      if(m.pump<.3) m.tired=true; else if(m.pump>.5) m.tired=false;
       if(m.grip&&m.pump<=0){m.pump=.08; lose(m,'pump');}
     }
   }
 
-  // Slow at first, and never far behind.
+  // Slow at first, and never far behind. Endurance gives you more time.
   function tide(dt){
     if(!g.water.on) return;
     const lowest=Math.min(...limbs.map(m=>m.y));
     const speed=g.time<12?.02:.042+Math.min(.02,g.time*.0001);
-    g.water.y=Math.max(g.water.y+speed*dt,g.water.y+(lowest-3.2-g.water.y)*dt*.15);
+    g.water.y+=Math.max(speed,(lowest-3.2-g.water.y)*.15)*dt/(1+.6*endurance);
   }
   // A pigeon lives in the rafters. It lands by a gripping hand and pecks. Reach near it to scare it off.
   function pigeon(dt){
