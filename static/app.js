@@ -8,6 +8,14 @@ const store={
 };
 const dayKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 
+// Is the Python server there? A plain web host can answer any address with this page, so only its own reply counts.
+async function serverUp(){
+  const stop=new AbortController(), timer=setTimeout(()=>stop.abort(),5000);
+  try{return (await (await fetch('api/health',{signal:stop.signal,cache:'no-store'})).json()).ok===true;}
+  catch{return false;}
+  finally{clearTimeout(timer);}
+}
+
 let toastTimer;
 function toast(text,action){
   clearTimeout(toastTimer);

@@ -36,7 +36,8 @@ timer, animated exercises and a log of the climbs you're working on.
 - **Training.** 31 workouts, 6 plans, a workout builder and a timer with beeps and weight per set. 44 loops
   show which muscles work and when.
 - **Works offline.** It installs to the home screen. The game, training and projects work with no signal and stay on
-  the phone. Finding a whole route from one tap runs on your own computer.
+  the phone. Finding a whole route from one tap runs on your own computer, and
+  the button only shows when that answers.
 
 ## Results
 
@@ -106,6 +107,13 @@ This finds holds by color. For the trained detector, install `requirements-detec
 `models/holds.pt`. The weights aren't included because their training data is licensed for non-commercial use.
 
 Tests: `pip install -r requirements-dev.txt && python -m pytest -q`, and `node --test tests/training.test.mjs tests/game.test.mjs tests/stats.test.mjs tests/challenge.test.mjs tests/share.test.mjs`.
+
+### Put it online for friends
+
+`static/` works on any plain web host, without Python: everything except "Find the rest" and converting HEIC photos.
+Each person's data stays on their own phone. On [Cloudflare Pages](https://pages.cloudflare.com/), connect the repository
+(it can be private), leave the build command empty, set the output directory to `static` and add the variable
+`SKIP_DEPENDENCY_INSTALL` = `1`, since the site doesn't need the Python packages.
 
 ### Use it as a phone app
 

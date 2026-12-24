@@ -507,10 +507,7 @@ async function send(path,body,upload){
   }
 }
 async function checkServer(){
-  let up=false;
-  const stop=new AbortController(), timer=setTimeout(()=>stop.abort(),5000);
-  try{up=(await fetch('api/health',{signal:stop.signal,cache:'no-store'})).ok;}catch{}
-  clearTimeout(timer);
+  const up=await serverUp();
   $('server-off').hidden=up;
   return up;
 }
