@@ -126,6 +126,7 @@ details[open]>summary::after{transform:rotate(225deg)}
 #vscene.sent .count{max-width:none}#vscene.sent .count b{padding-right:.1em;font-size:clamp(70px,23vw,100px);color:var(--yellow)}
 
 .next{display:flex;align-items:center;justify-content:space-between;gap:14px;text-decoration:none}
+.chev.play{fill:var(--accent);stroke:var(--accent);width:34px;height:34px}
 .next b{display:block;font:400 30px/1.05 var(--font-display)}.next span{display:block}.next .muted{margin-top:5px;font-weight:650}.chev{width:26px;height:26px;flex:none}
 
 .hint{font-weight:650}
@@ -244,7 +245,7 @@ textarea::placeholder{color:var(--muted);opacity:1}
 .project-list a{display:grid;grid-template-columns:62px 1fr auto;gap:18px;align-items:center;min-height:98px;padding:16px 0 12px;text-decoration:none}
 .project-list .shot{height:70px;padding:4px 4px 9px}.project-list li:nth-child(even) .shot{rotate:2.5deg}.project-list .shot::before{height:15px;top:-8px}
 .project-list b{display:block;font:400 21px/1.1 var(--font-display);overflow-wrap:anywhere}.project-list .muted{display:block;margin-top:3px}
-.sent-mark{color:var(--yellow);font:400 23px/1 var(--font-display);rotate:-6deg}
+.sent-mark{color:var(--accent);font:400 23px/1 var(--font-display);rotate:-6deg}
 .project-top{position:relative;display:flex;justify-content:space-between;align-items:flex-start;height:clamp(300px,48vh,460px);margin:calc(-1*env(safe-area-inset-top,0px)) calc(-1*var(--gut)) 0;padding:calc(14px + env(safe-area-inset-top,0px)) var(--gut) 0}
 .project-top .cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .project-top::after{content:"";position:absolute;inset:40% 0 0;background:linear-gradient(#0e061400,#0e0614c0)}

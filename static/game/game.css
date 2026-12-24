@@ -69,7 +69,7 @@
 .climber-stats li{display:grid;grid-template-columns:1fr 40px;align-items:center;column-gap:16px;padding:9px 0}
 .climber-stats b{font:400 21px/1.1 var(--font-display)}.climber-stats span{grid-area:2/1}.climber-stats strong{grid-area:1/2/4/3;font:400 40px/1 var(--font-display);text-align:right}
 .climber-stats i{position:relative;display:block;height:14px;margin-top:7px;overflow:hidden;border-radius:3px;background:#1a0d2640}
-.climber-stats u{position:absolute;inset:0 auto 0 0;background:#241a2c;border-radius:3px}.climber-stats u.new{background:#ff5a2b;animation:rise .9s ease-out backwards .3s;transform-origin:left}
+.climber-stats u{position:absolute;inset:0 auto 0 0;background:#241a2c;border-radius:3px}.climber-stats u.new{background:var(--accent);animation:rise .9s ease-out backwards .3s;transform-origin:left}
 @keyframes rise{from{transform:scaleX(0)}}@media (prefers-reduced-motion:reduce){.climber-stats u.new{animation:none}}
 
 /* climbs from before the last gym reset */

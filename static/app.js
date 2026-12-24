@@ -19,15 +19,17 @@ function toast(text,action){
 }
 
 // ---------- the app wears the colour of today's hold (--day-0..6 in app.css)
-function wearDay(day=new Date().getDay()){
-  const root=document.documentElement;
+// Tapping another day on Home picks its colour for every tab, until today's hold is tapped, the app is reopened or the day ends.
+let pickedDay=null;
+function wearDay(){
+  const root=document.documentElement, day=pickedDay??new Date().getDay();
   if(+root.dataset.day!==day){root.dataset.day=day; week?.repaint();}
   document.querySelector('meta[name=theme-color]').content=Wall.css('--paint');
 }
 let openedOn=dayKey(new Date());
 document.addEventListener('visibilitychange',()=>{   // left open overnight
   if(document.hidden||openedOn===dayKey(new Date())) return;
-  openedOn=dayKey(new Date()); wearDay(); if(shownTab==='home') renderHome();
+  openedOn=dayKey(new Date()); pickedDay=null; wearDay(); if(shownTab==='home') renderHome();
 });
 
 // ---------- tabs. Routes: #/home, #/train[/...], #/climb, #/progress.
@@ -139,7 +141,7 @@ async function renderHome(){
   if(!week) $('week-wall').innerHTML=days.map(({on,now},i)=>`<g transform="translate(${SPOTS[i]})"><path d="${HOLDS[i]}" fill="var(--day-${(i+1)%7})" fill-opacity="${on?1:.35}" stroke="#fff" stroke-width="${now?2.5:0}"/></g>`).join('');
   placeDays();
   [...$('week-days').children].forEach((b,i)=>b.onclick=()=>{
-    week?.pop(i); wearDay((i+1)%7);   // try on another day's colour; leaving Home puts today's back
+    week?.pop(i); pickedDay=days[i].now?null:(i+1)%7; wearDay();
     const {date,on,tries}=days[i], name=date.toLocaleDateString([],{weekday:'long'});
     $('week-count').textContent=name+': '+(tries?`${tries} ${tries>1?'tries':'try'} on your projects`:on?'trained':date>today?'still to come':'no climbing logged');
   });
@@ -150,7 +152,13 @@ async function renderHome(){
     $('home-training-detail').textContent=next.detail||'';
     if(/^#\/train/.test(next.href||'')) $('home-training').href=next.href;
   }
-  renderReset(); renderHomeProject();
+  renderTip(); renderReset(); renderHomeProject();
+}
+
+function renderTip(){
+  const {title,minutes,url}=tipOfTheDay(), link=$('home-tip').querySelector('a');
+  link.href=url; link.querySelector('b').textContent=title;
+  link.querySelector('.muted').textContent='Paradigm Climbing on YouTube'+(minutes?`, ${minutes} min`:'');
 }
 
 function placeDays(){
