@@ -50,12 +50,12 @@ function play({climb,image,you,ghost,stats,paint='#4a3160',onEnd}){
   const mpw=Game.TALL/Math.max(climb.size,Game.bottleneck(climb.holds)/.48), aspect=image.height/image.width, height=aspect*mpw;   // metres per photo width
   const holds=climb.holds.map(h=>({x:h.x*mpw,y:height-h.y*mpw,r:Math.max(.035,Math.min(.22,h.r*mpw)),role:h.role}));
   const wall=GameDraw.paintWall(image,climb), draw=GameDraw.create(canvas,{climb,wall,floor:0,mpw,paint,you});
-  let game, stop=false, last=0, clock=0, overShown=false, moves=0, pulls=0, mouse=null, paused=false, run=[], danger=0, breath=0, beat=0;
+  let game, stop=false, last=0, clock=0, overShown=false, moves=0, pulls=0, slips=0, mouse=null, paused=false, run=[], danger=0, breath=0, beat=0;
   const dark=q('.game-dark'), calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
   const touch=matchMedia('(pointer:coarse)').matches, learned=()=>{try{return localStorage.getItem('gamePulled');}catch{return null;}};
 
   function start(){
-    game=Game.create({holds,floor:0,stats}); overShown=false; moves=0; pulls=0; run=[]; danger=0; draw.view.ready=false;
+    game=Game.create({holds,floor:0,stats}); overShown=false; moves=0; pulls=0; slips=0; run=[]; danger=0; draw.view.ready=false;
     q('.game-over').hidden=true; box.classList.remove('done');
     paused=false; fingers.clear(); down.clear(); pullers.clear(); clearTimeout(say.t); tip.textContent=touch?'Hold both hands to start.':'Hold E and I to start.'; pads.forEach((p,i)=>p.classList.add('hint'));
     if(play.debug) window.gameNow=game;
@@ -68,7 +68,7 @@ function play({climb,image,you,ghost,stats,paint='#4a3160',onEnd}){
       else if(e.type==='pull'){sound('pull'); if(!learned()&&!moves&&!pulls++) {bar.classList.remove('hint'); say(touch?'Keep pulling. Lift the other thumb and press it again to reach.':'Keep pulling. Let go of I and hold it again to reach.',12); pads[1].classList.add('hint');}}
       else if(e.type==='grab'){sound('grab'); draw.burst('chalk',m.x,m.y,9); moves++;
         if(e.fall) say('Caught it!'); else if(!learned()) lesson();}
-      else if(e.type==='slip'){sound('slip'); if(e.why==='pump') say('Your arm gave out. Rest on two straight arms.');}
+      else if(e.type==='slip'){sound('slip'); if(e.why==='pump') slips++, say('Your arm gave out. Rest on two straight arms.');}
       else if(e.type==='bird'){sound('bird');}
       else if(e.type==='peck'){sound('peck'); draw.burst('feather',game.bird.x,game.bird.y,2); say('Reach at the pigeon to scare it.');}
       else if(e.type==='scared') draw.burst('feather',game.bird.x,game.bird.y,6);
@@ -86,7 +86,7 @@ function play({climb,image,you,ghost,stats,paint='#4a3160',onEnd}){
   }
   const time=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
   function finish(){
-    overShown=true; tip.textContent=''; const top=game.over==='top', panel=q('.game-over'), best=onEnd?.({topped:top,time:game.overAt,height:game.best,run:{d:run}})||{}; ghost=best.ghost||ghost;
+    overShown=true; tip.textContent=''; const top=game.over==='top', panel=q('.game-over'), best=onEnd?.({topped:top,time:game.overAt,height:game.best,slips,run:{d:run}})||{}; ghost=best.ghost||ghost;
     q('.game-over h2').textContent=top?(best.first?'Flash':'Sent'):game.over==='water'?'Soaked':'Splat';
     q('.game-over p').textContent=top?`${time(game.overAt)}${best.record?', your best yet':best.time?`. Your best is ${time(best.time)}`:''}`:`You got to ${game.best.toFixed(1)} m${best.height>game.best+.05?`. Your best is ${best.height.toFixed(1)} m`:''}`;
     panel.hidden=false; box.classList.add('done');

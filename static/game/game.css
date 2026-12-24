@@ -79,3 +79,10 @@
 .collection .shot{height:150px;margin-bottom:12px}.collection li:nth-child(even) .shot{rotate:1.5deg}.collection b{display:block;font:400 20px/1.1 var(--font-display);overflow-wrap:anywhere}
 .collection .sent-mark{position:absolute;right:4px;bottom:22px}
 .collection .edit{position:absolute;right:-6px;bottom:-8px;width:44px;height:44px;padding:12px;border:0;background:none;color:var(--muted);cursor:pointer}.collection .edit svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* this week's challenge, and what you wear */
+.goals{list-style:none;margin:0;padding:0}.goals li{display:grid;grid-template-columns:1fr auto;gap:8px 14px;align-items:center;padding:10px 0}
+.goals a,.goals span{color:inherit;font-weight:700;font-size:17px}.goals strong{font:400 22px/1 var(--font-display)}.goals .done strong{color:var(--good)}
+.goals i{grid-column:1/-1;display:block;height:14px;border-radius:3px;background:#1a0d2680;overflow:hidden}.goals u{display:block;height:100%;background:#fbf3fc;border-radius:3px}.goals .done u{background:var(--good)}
+.prize{margin-top:12px}.prize b{font:400 20px/1.1 var(--font-display)}
+.look{display:grid;grid-template-columns:140px 1fr;gap:18px;align-items:center;margin:14px 0 10px}.look[hidden]{display:none}.look canvas{width:140px;height:170px}.look label{margin:8px 0}

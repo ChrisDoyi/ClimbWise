@@ -5,14 +5,26 @@ const LIMB=['#ff6d52','#ffc62e','#2fd0b8','#a98bff'];   // left hand, right hand
 const mix=(a,b,k)=>a+(b-a)*k;
 const blend=(a,b,k)=>'#'+[1,3,5].map(i=>Math.round(mix(parseInt(a.slice(i,i+2),16),parseInt(b.slice(i,i+2),16),k)).toString(16).padStart(2,'0')).join('');
 
+// What you unlocked in the weekly challenge (challenge.js). Colours first; the patterns are drawn on top in the shirt's,
+// shoe's or bag's own frame, in metres.
+const SHIRTS={'shirt-tiedye':'#ff5fa2','shirt-flannel':'#c8342c','shirt-bones':'#1c1a26'}, SHOES={'shoes-lime':'#b9ff3d','shoes-check':'#f4efe6','shoes-bunny':'#ffb3cf','shoes-gold':'#ffd24a'};
+const BAGS={'bag-bear':'#9a6238','bag-melon':'#3fae4c','bag-spook':'#f3f0ff','bag-gold':'#ffd24a'};
+const dot=(g,x,y,r,c)=>{g.fillStyle=c; g.beginPath(); g.arc(x,y,r,0,7); g.fill();};
+const PATTERNS={   // the origin is the chest, y down
+  'shirt-stripes'(g){g.fillStyle='#ffffffd0'; for(let y=-.09;y<.6;y+=.1) g.fillRect(-.3,y,.6,.045);},
+  'shirt-tiedye'(g){['#ffd23f','#3ddc97','#38b6ff','#a56bff','#ff5fa2','#ffd23f'].forEach((c,i)=>dot(g,0,.17,.36-i*.06,c));},
+  'shirt-flannel'(g){g.fillStyle='#1b0f1c88'; for(let x=-.27;x<.3;x+=.12) g.fillRect(x,-.2,.05,.9); for(let y=-.14;y<.7;y+=.12) g.fillRect(-.3,y,.6,.05); g.fillStyle='#ffe9b080'; for(let x=-.2;x<.3;x+=.12) g.fillRect(x,-.2,.008,.9);},
+  'shirt-bones'(g){g.fillStyle='#f4efe6'; g.fillRect(-.013,-.02,.026,.5); g.lineWidth=.022; g.strokeStyle='#f4efe6'; g.lineCap='round'; for(let i=0;i<4;i++) for(const sd of [-1,1]){g.beginPath(); g.moveTo(0,.03+i*.07); g.quadraticCurveTo(sd*(.13-i*.012),.0+i*.07,sd*(.13-i*.014),.07+i*.07); g.stroke();}},
+};
+
 // Your head as a cut-out: the picture with an ink line around it, and a red one for when you are pumped.
-async function person(me){
+async function person(me,wear={}){
   const i=new Image(); i.src=me.head; await i.decode();
   const pad=14, make=()=>{const c=Object.assign(document.createElement('canvas'),{width:i.width+pad*2,height:i.height+pad*2}); return [c,c.getContext('2d')];};
   const tint=color=>{const [c,g]=make(); g.drawImage(i,pad,pad); g.globalCompositeOperation='source-in'; g.fillStyle=color; g.fillRect(0,0,c.width,c.height); return c;};
   const ink=tint(INK), [head,g]=make(); for(let a=0;a<24;a++) g.drawImage(ink,Math.cos(a/24*Math.PI*2)*11,Math.sin(a/24*Math.PI*2)*11);
   g.drawImage(i,pad,pad);
-  return {head,red:(()=>{const [c,k]=make(); k.drawImage(tint(PUMPED),0,0); return c;})(),skin:me.skin,shirt:me.shirt};
+  return {head,red:(()=>{const [c,k]=make(); k.drawImage(tint(PUMPED),0,0); return c;})(),skin:me.skin,shirt:SHIRTS[wear.shirt]||me.shirt,wear};
 }
 
 // The wall: outside the holds the picture is darker, so the route stands out.
@@ -81,7 +93,7 @@ function create(canvas,{climb,wall,floor,mpw,paint,you}){
     g.arc(X(p.x),Y(p.y),a*view.s,ang+Math.PI/2,ang-Math.PI/2); g.arc(X(q.x),Y(q.y),b*view.s,ang-Math.PI/2,ang+Math.PI/2); g.closePath();
   }
   function climber(game,dt,pose=mine,look=you){
-    const {bends}=pose, SKIN=look.skin, SHIRT=look.shirt;
+    const {bends}=pose, SKIN=look.skin, SHIRT=look.shirt, wear=look.wear||{};
     // A tired arm shakes, and the chest heaves.
     const worn=1-Math.min(game.limbs[0].pump,game.limbs[1].pump), trembling=m=>calm||!m.grip?0:Math.max(0,.45-m.pump)/.45;
     pose.breath+=dt*(1.6+worn*worn*8); const chestOut=Math.sin(pose.breath)*(.004+worn*.02), wobble=k=>Math.sin(pose.breath*1.7+performance.now()/k);
@@ -89,7 +101,8 @@ function create(canvas,{climb,wall,floor,mpw,paint,you}){
     const up={x:c.x-hp.x,y:c.y-hp.y}, ul=Math.hypot(up.x,up.y)||1; up.x/=ul; up.y/=ul; const rt={x:up.y,y:-up.x};
     const at=(o,u,r)=>({x:o.x+up.x*u+rt.x*r,y:o.y+up.y*u+rt.y*r});
     const parts=[];   // {path, fill, line}
-    const add=(path,fill,line=.017)=>parts.push({path,fill,line});
+    const add=(path,fill,line=.017,extra)=>parts.push({path,fill,line,extra});   // extra: drawn on top, inside the shape
+    const frame=(o,angle,draw)=>()=>{g.translate(X(o.x),Y(o.y)); g.rotate(angle); g.scale(s,s); draw(g);};
     const roots=[sl,sr,hl,hr], J=[];
     for(const m of L){
       const arm=m.l<2, sd=m.l%2?1:-1, p=roots[m.l], a=arm?.35:.42, b=arm?.38:.46;
@@ -105,7 +118,8 @@ function create(canvas,{climb,wall,floor,mpw,paint,you}){
       add(()=>limbPath(roots[l],k,.092,.058),SKIN); add(()=>limbPath(roots[l],mid(roots[l],k,.62),.098,.084),SHORTS);
       // the shoe points at the hold, toes out
       const toe={x:m.x+sd*.045,y:m.y+(m.grip?.012:-.04)}, heel={x:m.x-sd*.045,y:m.y-.03};
-      add(()=>limbPath(heel,toe,.04,.032),LIMB[l]); add(()=>limbPath({x:heel.x,y:heel.y-.018},{x:toe.x,y:toe.y-.02},.013,.01),INK,0);
+      if(wear.shoes==='shoes-bunny') for(const e of [.35,.6]) add(()=>limbPath(mid(heel,toe,e),{x:mid(heel,toe,e).x-sd*.012,y:heel.y+.1},.012,.012),'#ffe3ee',.01);
+      add(()=>limbPath(heel,toe,.04,.032),SHOES[wear.shoes]||LIMB[l],.017,wear.shoes==='shoes-check'&&frame(mid(heel,toe,.5),0,()=>{g.fillStyle=INK; for(let i=-4;i<4;i++) for(let j=-3;j<3;j++) if((i+j)%2) g.fillRect(i*.022,j*.022,.022,.022);})); add(()=>limbPath({x:heel.x,y:heel.y-.018},{x:toe.x,y:toe.y-.02},.013,.01),INK,0);
     };
     const armParts=l=>{
       const m=L[l], e=J[l], up1=mid(roots[l],e,.45), fore=blend(SKIN,PUMPED,.62*(1-m.pump)**1.5);
@@ -124,7 +138,7 @@ function create(canvas,{climb,wall,floor,mpw,paint,you}){
     const blob=pts=>()=>{const n=pts.length, q=pts.map(p=>[X(p.x),Y(p.y)]); g.beginPath(); g.moveTo((q[n-1][0]+q[0][0])/2,(q[n-1][1]+q[0][1])/2);
       q.forEach((p,i)=>{const o=q[(i+1)%n]; g.quadraticCurveTo(p[0],p[1],(p[0]+o[0])/2,(p[1]+o[1])/2);}); g.closePath();};
     add(()=>limbPath(at(hp,.02,-.06),at(hp,.02,.06),.105,.105),SHORTS);
-    add(blob(T),SHIRT);
+    add(blob(T),SHIRT,.017,PATTERNS[wear.shirt]&&frame(c,Math.atan2(up.x,up.y),PATTERNS[wear.shirt]));
     const bag=at(hp,.0,-.165), sway=(hp.x-(game.body[2].px+game.body[3].px)/2)*4;
     armParts(0); armParts(1);
     // look up at the reaching hand, or up the wall
@@ -132,14 +146,18 @@ function create(canvas,{climb,wall,floor,mpw,paint,you}){
     const head=at(c,.315+chestOut*.5,turn*.03);
     add(()=>limbPath(at(c,.05,0),at(c,.16,turn*.02),.052,.05),SKIN);
     for(const p of parts) if(p.line){p.path(); g.strokeStyle=INK; g.lineWidth=p.line*2*s; g.lineJoin='round'; g.stroke();}
-    for(const p of parts){p.path(); g.fillStyle=p.fill; g.fill();}
+    for(const p of parts){p.path(); g.fillStyle=p.fill; g.fill(); if(p.extra){g.save(); g.clip(); p.extra(); g.restore();}}
 
     // the collar, the folds under the arms and the chalk bag on the hip
     const line=(pts,w,col)=>{g.beginPath(); pts.forEach((p,i)=>g[i?'lineTo':'moveTo'](X(p.x),Y(p.y))); g.strokeStyle=col; g.lineWidth=w*s; g.lineCap='round'; g.stroke();};
     g.fillStyle=SKIN; blob([at(c,.09,-.075),at(c,.09,.075),at(c,.03,.05),at(c,.012,0),at(c,.03,-.05)])(); g.fill();
     for(const sd of [-1,1]) line([at(c,-.04,sd*.165),at(c,-.12,sd*.12)],.01,'#0003');
     line([at(hp,.05,-.09),at(hp,.03,.02),at(hp,.05,.1)],.008,'#0002');
-    g.save(); g.translate(X(bag.x-sway),Y(bag.y)); g.fillStyle=INK; g.beginPath(); g.roundRect(-.058*s,-.05*s,.116*s,.135*s,.035*s); g.fill(); g.fillStyle=LIMB[1]; g.beginPath(); g.roundRect(-.043*s,-.03*s,.086*s,.1*s,.026*s); g.fill();
+    g.save(); g.translate(X(bag.x-sway),Y(bag.y)); g.fillStyle=INK; g.beginPath(); g.roundRect(-.058*s,-.05*s,.116*s,.135*s,.035*s); g.fill(); g.fillStyle=BAGS[wear.bag]||LIMB[1]; g.beginPath(); g.roundRect(-.043*s,-.03*s,.086*s,.1*s,.026*s); g.fill();
+    if(wear.bag==='bag-bear'){dot(g,-.03*s,-.036*s,.018*s,BAGS[wear.bag]); dot(g,.03*s,-.036*s,.018*s,BAGS[wear.bag]); dot(g,0,.034*s,.02*s,'#e2b98a'); dot(g,0,.027*s,.008*s,INK);}
+    if(wear.bag==='bag-melon'){g.fillStyle='#ff5a5f'; g.beginPath(); g.roundRect(-.033*s,-.022*s,.066*s,.08*s,.02*s); g.fill(); for(const [x,y] of [[-.015,.02],[.015,.02],[0,.042]]) dot(g,x*s,y*s,.005*s,INK);}
+    if(wear.bag==='bag-bear'||wear.bag==='bag-spook') for(const x of [-.017,.017]) dot(g,x*s,.006*s,.0075*s,INK);
+    if(wear.bag==='bag-spook') dot(g,0,.034*s,.011*s,INK);
     g.fillStyle='#fff'; g.beginPath(); g.ellipse(0,-.032*s,.042*s,.015*s,0,0,7); g.fill(); g.restore();
     // your head: big, tilting towards where you reach, red when an arm is nearly done
     const hw=.6*s, hh=hw*look.head.height/look.head.width, lean=Math.atan2(up.x,up.y)*.6+turn*.16;
@@ -222,8 +240,8 @@ function create(canvas,{climb,wall,floor,mpw,paint,you}){
   resize();
   return {frame,still,resize,burst,view,shake:v=>shake=v,toWorld:(x,y)=>({x:view.x+(x-view.w/2)/view.s,y:view.y+(view.mid-y)/view.s})};
 }
-async function portrait(canvas,me){
-  const you=await person(me), game=Game.create({holds:[{x:-.36,y:2,r:.05,role:'start'},{x:.36,y:2,r:.05,role:'start'}],water:false,bird:false});
+async function portrait(canvas,me,wear){
+  const you=await person(me,wear), game=Game.create({holds:[{x:-.36,y:2,r:.05,role:'start'},{x:.36,y:2,r:.05,role:'start'}],water:false,bird:false});
   create(canvas,{climb:{},wall:{width:1,height:1},floor:-9,mpw:1,paint:'#000',you}).still(game);
 }
 return {create,paintWall,person,portrait,LIMB};

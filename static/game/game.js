@@ -30,11 +30,11 @@ const stats=()=>inApp()?Stats.from(store.get('training.v1',{})?.log,dayKey(new D
 function showStats(){
   if(!inApp()) return;
   const now=stats(), seen=store.get('statsSeen',{}); $('climb-stats').hidden=false;
-  $('climb-stats').innerHTML=`<h2 class="label">Your climber</h2><p>Workouts you log make you stronger here.</p><ul class="climber-stats">${Stats.LIST.map(s=>{
+  $('climb-stats').innerHTML=`<h2 class="label">Your climber</h2><div class="look" id="climb-look" hidden><canvas width="280" height="340" aria-label="Your climber"></canvas><div id="climb-wear"></div></div><p>Workouts you log make you stronger here.</p><ul class="climber-stats">${Stats.LIST.map(s=>{
     const v=now[s.id], lv=Stats.level(v), was=seen[s.id]||0, up=v>was+1e-6, old=Stats.level(was)===lv?Stats.into(was):0, full=Stats.into(v)*100;   // what is new since you last looked is orange
     return `<li><b>${s.name}</b><span class="muted">${s.does}</span><i role="img" aria-label="${Math.round(full)}% of level ${lv}"><u style="width:${full}%"></u>${up?`<u class="new" style="left:${old*100}%;width:${full-old*100}%"></u>`:''}</i><strong aria-label="Level ${lv}">${lv}</strong></li>`;}).join('')}</ul>
     <a class="btn secondary" href="#/train">Train</a>`;
-  store.set('statsSeen',now);
+  store.set('statsSeen',now); showLook().catch(console.error);
 }
 // After a workout: say what went up. The first time it only takes note of where you are.
 function tellStats(tab){
@@ -45,6 +45,37 @@ function tellStats(tab){
   toast(text,{label:'See',run:()=>{$('toast').hidden=true; location.hash='#/climb';}});
   setTimeout(()=>{if($('toast').firstElementChild.textContent===text) $('toast').hidden=true;},8000);
 }
+
+// ---------- this week's challenge and what you wear
+const gear=()=>{const g=store.get('gear',{}); return {own:g.own||[],wear:g.wear||{}};};
+function challenge(){
+  const now=Challenge.week(store.get('challenge',null),gear().own,dayKey(new Date()),store.get('training.v1',{})?.settings?.experience==='new'); store.set('challenge',now); return now;
+}
+// Done? Then the gear is yours, once.
+function settleChallenge(){
+  if(!inApp()) return;
+  const c=challenge(); if(c.done||!Challenge.complete(c,store.get('training.v1',{})?.log)) return;
+  store.set('challenge',{...c,done:true}); const g=gear(), won=Challenge.gear(c.reward);
+  if(won&&!g.own.includes(won.id)) store.set('gear',{own:[...g.own,won.id],wear:{...g.wear,[won.slot]:won.id}});
+  showChallenge(); showStats();
+  const text=won?`Challenge done! You unlocked: ${won.name}`:'Challenge done!'; toast(text,{label:'See',run:()=>{$('toast').hidden=true; location.hash='#/climb'; $('climb-stats').scrollIntoView({behavior:'smooth'});}});
+}
+function showChallenge(){
+  if(!inApp()) return;
+  const c=challenge(), {train,game,reward}=Challenge.goal(c), left=Challenge.daysLeft(dayKey(new Date())), did=Challenge.trained(c,store.get('training.v1',{})?.log);
+  const row=(t,n,href)=>`<li class="${n>=t.n-1e-9?'done':''}">${href?`<a href="${href}">${t.text}</a>`:`<span>${t.text}</span>`}<strong>${n>=t.n-1e-9?'Done':t.n>1?`${Math.floor(n)}/${t.n}`:''}</strong><i role="img" aria-label="${Math.round(n/t.n*100)}%"><u style="width:${n/t.n*100}%"></u></i></li>`;
+  $('climb-week').hidden=false;
+  $('climb-week').innerHTML=`<h2 class="label">This week</h2><ul class="goals">${row(train,did,'#/train')}${row(game,c.count)}</ul>
+    <p class="prize">${c.done?(reward?`<b>${reward.name}</b> is yours.`:'All done.'):`${reward?`Unlocks <b>${reward.name}</b>. `:''}${left===1?'Last day':left+' days left'}`}</p>`;
+}
+const SLOTS={shirt:'Shirt',shoes:'Shoes',bag:'Chalk bag'};
+async function showLook(){
+  const me=await Me.get(), g=gear(), box=$('climb-look'); if(!box) return; box.hidden=!me; if(!me) return;
+  $('climb-wear').innerHTML=Object.entries(SLOTS).map(([slot,name])=>{const mine=Challenge.GEAR.filter(x=>x.slot===slot&&g.own.includes(x.id)); if(!mine.length) return '';
+    return `<label>${name}<select data-wear="${slot}"><option value="">Plain</option>${mine.map(x=>`<option value="${x.id}"${g.wear[slot]===x.id?' selected':''}>${esc(x.name.replace(/ (shirt|shoes|chalk bag)$/,''))}</option>`).join('')}</select></label>`;}).join('')||'<p class="muted">Finish a weekly challenge to unlock gear.</p>';
+  await GameDraw.portrait(box.querySelector('canvas'),me,g.wear);
+}
+document.addEventListener('change',e=>{const slot=e.target.dataset?.wear; if(!slot) return; const g=gear(); store.set('gear',{...g,wear:{...g.wear,[slot]:e.target.value||undefined}}); showLook();});
 
 // ---------- gym resets. When the countdown on Home runs out, the climbs from before it go to the collection. Nothing is deleted.
 async function retireOld(){
@@ -81,12 +112,13 @@ async function play(id){
     const saved=id==='practice'?await get(id).catch(()=>null):climb; let ghost=saved?.ghost;
     const style=getComputedStyle(document.documentElement);
     const image=id==='practice'?await PracticeWall.picture(style.getPropertyValue('--paint').trim()):await loadImage(climb.photo);
-    const you=await GameDraw.person(me); await document.fonts?.load?.('20px Knewave').catch(()=>{});
+    const you=await GameDraw.person(me,inApp()?gear().wear:{}); await document.fonts?.load?.('20px Knewave').catch(()=>{});
     if(away) return;
     playing=GamePlay.play({climb,image,ghost:ghost&&{name:'Your best',run:ghost},you,stats:stats(),paint:style.getPropertyValue('--paint').trim(),onEnd:r=>{
       const best=(id==='practice'?store.get('practiceBest',null):climb.best)||{tries:0}, first=!best.tries&&r.topped;
       const record=r.topped&&!!best.time&&r.time<best.time, old={time:best.time,height:best.height};
       best.tries++; best.height=Math.max(best.height||0,r.height); if(r.topped) best.time=Math.min(best.time||Infinity,r.time);
+      if(inApp()) store.set('challenge',Challenge.played(challenge(),{...r,record:!!ghost?.time&&r.time<ghost.time,photo:id!=='practice'&&Challenge.monday(dayKey(new Date(climb.made)))===Challenge.monday(dayKey(new Date()))}));
       // The ghost is your fastest top, or the highest you got until you top it.
       const better=r.topped?!ghost?.time||r.time<ghost.time:!ghost?.time&&r.height>(ghost?.height||0);
       if(better) ghost={d:r.run.d,height:r.height,...(r.topped&&{time:r.time})};
@@ -95,7 +127,7 @@ async function play(id){
     }});
     await playing.left;
   }catch(err){console.error(err); toast("That climb couldn't be opened.");}
-  finally{playing=null; showList();}
+  finally{playing=null; showList(); if(inApp()&&!$('view-climb').hidden){showChallenge(); settleChallenge();}}
 }
 
 // ---------- mark the holds
@@ -198,7 +230,7 @@ async function pick(e){
     catch{toast("That photo couldn't be opened. Try a JPEG.");}
   }finally{URL.revokeObjectURL(url);}
 }
-$('me-face').onclick=async()=>{await Me.ask(); showList();};
+$('me-face').onclick=async()=>{await Me.ask(); showList(); showLook();};
 $('climb-camera').onchange=pick; $('climb-file').onchange=pick;
 // From a project: play its climb, or mark its photo the first time.
 async function fromProject(p){
@@ -208,7 +240,7 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-play],[data-edit]'); if(!b) return;
   if(b.dataset.play) play(b.dataset.play); else{const c=await get(b.dataset.edit); if(c) edit(c);}
 });
-document.addEventListener('click',e=>{if(e.target.closest?.('.t-player [data-act=rate]')) setTimeout(tellStats,300,'train');},true);   // a workout that ends on the page it started from
-document.addEventListener('tabshow',e=>{tellStats(e.detail.tab); if(!playing) retireOld().catch(console.error); if(e.detail.tab==='climb'){showStats(); if(!draft) showList();} if(e.detail.tab!=='climb'){away=true; Me.close(); playing?.close?.();}});
+document.addEventListener('click',e=>{if(e.target.closest?.('.t-player [data-act=rate]')) setTimeout(()=>{tellStats('train'); settleChallenge();},300);},true);   // a workout that ends on the page it started from
+document.addEventListener('tabshow',e=>{tellStats(e.detail.tab); if(!playing) retireOld().catch(console.error); if(e.detail.tab==='climb'){showChallenge(); showStats(); if(!draft) showList();} settleChallenge(); if(e.detail.tab!=='climb'){away=true; Me.close(); playing?.close?.();}});
 return {all,replaceAll,fromProject,play};
 })();

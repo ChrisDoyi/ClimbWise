@@ -21,6 +21,7 @@ timer, animated exercises and a log of the climbs you're working on.
 - **You're the climber.** A photo of you comes first. The phone cuts out your head and picks up your skin and shirt
   colors. The photo never leaves the device and isn't in the backup.
 - **Race yourself.** Your best climb goes up beside you as a ghost. Arms shake and the picture blurs just before they give out.
+- **A challenge every week.** One goal in training and one in the game unlock shirts, shoes and chalk bags for your climber.
 - **Your gym as levels.** Climbs are listed by grade. On your gym's reset day the old ones move to a collection you can still play.
 - **Real workouts level you up.** What you log in Train raises your climber's fingers, power, endurance and control.
   Long days and extra finger days earn nothing more, and rest never costs a level.
@@ -103,7 +104,7 @@ This finds holds by color. For the trained detector, install `requirements-detec
 `download_detector_data.py` and `train_detector.py` ([steps](TESTING.md#3-yolov8n-seg-hold-detection)) and put the result at
 `models/holds.pt`. The weights aren't included because their training data is licensed for non-commercial use.
 
-Tests: `pip install -r requirements-dev.txt && python -m pytest -q`, and `node --test tests/training.test.mjs tests/game.test.mjs tests/stats.test.mjs`.
+Tests: `pip install -r requirements-dev.txt && python -m pytest -q`, and `node --test tests/training.test.mjs tests/game.test.mjs tests/stats.test.mjs tests/challenge.test.mjs`.
 
 ### Use it as a phone app
 
