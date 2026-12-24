@@ -78,6 +78,8 @@
    </div>
    <input type="file" id="climb-camera" accept="image/*" capture="environment" hidden>
    <input type="file" id="climb-file" accept="image/*" hidden>
+   <label class="btn quiet" for="climb-friend" role="button" tabindex="0">Open a climb from a friend</label>
+   <input type="file" id="climb-friend" accept=".html,text/html" hidden>
   </div>
   <div class="card deep"><h2 class="label">Climbs</h2><ul class="climbs" id="climb-list"></ul></div>
   <div class="card" id="climb-week" hidden></div>
@@ -351,6 +353,7 @@
 <script src="game/challenge.js"></script>
 <script src="game/me.js"></script>
 <script src="game/play.js"></script>
+<script src="game/share.js"></script>
 <script src="game/game.js"></script>
 <script src="coach.js"></script>
 </body>

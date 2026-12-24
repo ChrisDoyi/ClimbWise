@@ -88,7 +88,7 @@ function play({climb,image,you,ghost,stats,paint='#4a3160',onEnd}){
   function finish(){
     overShown=true; tip.textContent=''; const top=game.over==='top', panel=q('.game-over'), best=onEnd?.({topped:top,time:game.overAt,height:game.best,slips,run:{d:run}})||{}; ghost=best.ghost||ghost;
     q('.game-over h2').textContent=top?(best.first?'Flash':'Sent'):game.over==='water'?'Soaked':'Splat';
-    q('.game-over p').textContent=top?`${time(game.overAt)}${best.record?', your best yet':best.time?`. Your best is ${time(best.time)}`:''}`:`You got to ${game.best.toFixed(1)} m${best.height>game.best+.05?`. Your best is ${best.height.toFixed(1)} m`:''}`;
+    q('.game-over p').textContent=best.note||(top?`${time(game.overAt)}${best.record?', your best yet':best.time?`. Your best is ${time(best.time)}`:''}`:`You got to ${game.best.toFixed(1)} m${best.height>game.best+.05?`. Your best is ${best.height.toFixed(1)} m`:''}`);
     panel.hidden=false; box.classList.add('done');
   }
   function frame(now){
