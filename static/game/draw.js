@@ -42,10 +42,11 @@ function joint(p,q,a,b,bend){
 }
 
 function create(canvas,{climb,wall,floor,mpw,paint,you}){
-  const g=canvas.getContext('2d'), view={x:0,y:0,s:200,w:0,h:0,ready:false}, bends=[0,0,0,0], bits=[];
+  const main=canvas.getContext('2d'), view={x:0,y:0,s:200,w:0,h:0,ready:false}, bits=[], calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const pose=()=>({bends:[0,0,0,0],turn:0,breath:0}), mine=pose();
+  let g=main, faded=null, theirs=null;   // g is where things are drawn now. The ghost is drawn apart first, to fade it as a whole.
   const wallH=wall.height/wall.width*mpw;
-  const SKIN=you.skin, SHIRT=you.shirt;
-  let turn=0, shake=0, blink=0;
+  let shake=0, blink=0;
   const X=x=>view.w/2+(x-view.x)*view.s, Y=y=>view.mid-(y-view.y)*view.s;
 
   function resize(){
@@ -79,7 +80,11 @@ function create(canvas,{climb,wall,floor,mpw,paint,you}){
     const ang=Math.atan2(Y(q.y)-Y(p.y),X(q.x)-X(p.x)); g.beginPath();
     g.arc(X(p.x),Y(p.y),a*view.s,ang+Math.PI/2,ang-Math.PI/2); g.arc(X(q.x),Y(q.y),b*view.s,ang-Math.PI/2,ang+Math.PI/2); g.closePath();
   }
-  function climber(game,dt){
+  function climber(game,dt,pose=mine,look=you){
+    const {bends}=pose, SKIN=look.skin, SHIRT=look.shirt;
+    // A tired arm shakes, and the chest heaves.
+    const worn=1-Math.min(game.limbs[0].pump,game.limbs[1].pump), trembling=m=>calm||!m.grip?0:Math.max(0,.45-m.pump)/.45;
+    pose.breath+=dt*(1.6+worn*worn*8); const chestOut=Math.sin(pose.breath)*(.004+worn*.02), wobble=k=>Math.sin(pose.breath*1.7+performance.now()/k);
     const [sl,sr,hl,hr]=game.body, L=game.limbs, c=game.chest(), hp=game.hips(), s=view.s;
     const up={x:c.x-hp.x,y:c.y-hp.y}, ul=Math.hypot(up.x,up.y)||1; up.x/=ul; up.y/=ul; const rt={x:up.y,y:-up.x};
     const at=(o,u,r)=>({x:o.x+up.x*u+rt.x*r,y:o.y+up.y*u+rt.y*r});
@@ -92,6 +97,7 @@ function create(canvas,{climb,wall,floor,mpw,paint,you}){
       const e1=joint(p,m,a,b,1), e2=joint(p,m,a,b,-1), score=e=>arm?sd*(e.x-p.x)-(e.y-p.y)*.7:sd*(e.x-p.x)*1.2+(e.y-p.y)*.35;
       const want=score(e1)>score(e2)?1:-1; bends[m.l]=bends[m.l]?mix(bends[m.l],want,1-Math.exp(-dt*12)):want;
       J[m.l]=joint(p,m,a,b,bends[m.l]); J[m.l].y=Math.max(J[m.l].y,floor+.05);
+      if(arm){const q=trembling(m); J[m.l].x+=wobble(9)*.022*q; J[m.l].y+=wobble(11)*.016*q;}
     }
     const leg=l=>{
       const m=L[l], k=J[l], sd=l%2?1:-1;
@@ -114,7 +120,7 @@ function create(canvas,{climb,wall,floor,mpw,paint,you}){
     };
     leg(0+2); leg(3);
     // the T-shirt
-    const T=[at(c,.045,-.2),at(c,.075,-.07),at(c,.075,.07),at(c,.045,.2),at(c,-.17,.185),at(hp,.12,.125),at(hp,-.04,.15),at(hp,-.04,-.15),at(hp,.12,-.125),at(c,-.17,-.185)];
+    const T=[at(c,.045,-.2),at(c,.075+chestOut*.6,-.07),at(c,.075+chestOut*.6,.07),at(c,.045,.2),at(c,-.17,.185+chestOut),at(hp,.12,.125),at(hp,-.04,.15),at(hp,-.04,-.15),at(hp,.12,-.125),at(c,-.17,-.185-chestOut)];
     const blob=pts=>()=>{const n=pts.length, q=pts.map(p=>[X(p.x),Y(p.y)]); g.beginPath(); g.moveTo((q[n-1][0]+q[0][0])/2,(q[n-1][1]+q[0][1])/2);
       q.forEach((p,i)=>{const o=q[(i+1)%n]; g.quadraticCurveTo(p[0],p[1],(p[0]+o[0])/2,(p[1]+o[1])/2);}); g.closePath();};
     add(()=>limbPath(at(hp,.02,-.06),at(hp,.02,.06),.105,.105),SHORTS);
@@ -122,8 +128,8 @@ function create(canvas,{climb,wall,floor,mpw,paint,you}){
     const bag=at(hp,.0,-.165), sway=(hp.x-(game.body[2].px+game.body[3].px)/2)*4;
     armParts(0); armParts(1);
     // look up at the reaching hand, or up the wall
-    const busy=L.find(m=>m.reach)||{x:c.x,y:c.y+1}; turn=mix(turn,Math.max(-1,Math.min(1,(busy.x-c.x)*1.6)),1-Math.exp(-dt*6));
-    const head=at(c,.315,turn*.03);
+    const busy=L.find(m=>m.reach)||{x:c.x,y:c.y+1}; const turn=pose.turn=mix(pose.turn,Math.max(-1,Math.min(1,(busy.x-c.x)*1.6)),1-Math.exp(-dt*6));
+    const head=at(c,.315+chestOut*.5,turn*.03);
     add(()=>limbPath(at(c,.05,0),at(c,.16,turn*.02),.052,.05),SKIN);
     for(const p of parts) if(p.line){p.path(); g.strokeStyle=INK; g.lineWidth=p.line*2*s; g.lineJoin='round'; g.stroke();}
     for(const p of parts){p.path(); g.fillStyle=p.fill; g.fill();}
@@ -136,9 +142,9 @@ function create(canvas,{climb,wall,floor,mpw,paint,you}){
     g.save(); g.translate(X(bag.x-sway),Y(bag.y)); g.fillStyle=INK; g.beginPath(); g.roundRect(-.058*s,-.05*s,.116*s,.135*s,.035*s); g.fill(); g.fillStyle=LIMB[1]; g.beginPath(); g.roundRect(-.043*s,-.03*s,.086*s,.1*s,.026*s); g.fill();
     g.fillStyle='#fff'; g.beginPath(); g.ellipse(0,-.032*s,.042*s,.015*s,0,0,7); g.fill(); g.restore();
     // your head: big, tilting towards where you reach, red when an arm is nearly done
-    const hw=.6*s, hh=hw*you.head.height/you.head.width, worn=1-Math.min(L[0].pump,L[1].pump), lean=Math.atan2(up.x,up.y)*.6+turn*.16;
-    g.save(); g.translate(X(head.x),Y(head.y)+(worn>.7?Math.sin(s+performance.now()/28)*.004*s:0)); g.rotate(lean); g.drawImage(you.head,-hw/2,-hh/2,hw,hh);
-    if(worn>.3){g.globalAlpha=(worn-.3)*.55; g.drawImage(you.red,-hw/2,-hh/2,hw,hh);} g.restore();
+    const hw=.6*s, hh=hw*look.head.height/look.head.width, lean=Math.atan2(up.x,up.y)*.6+turn*.16;
+    g.save(); g.translate(X(head.x),Y(head.y)+(worn>.6&&!calm?wobble(13)*.012*(worn-.6)*s:0)); g.rotate(lean); g.drawImage(look.head,-hw/2,-hh/2,hw,hh);
+    if(worn>.3){g.globalAlpha=(worn-.3)*.55; g.drawImage(look.red,-hw/2,-hh/2,hw,hh);} g.restore();
     if(L.some(m=>m.l<2&&m.grip&&m.pump<.35)){blink+=dt; if(blink>.35){blink=0; bits.push({kind:'drop',x:head.x+(Math.random()-.5)*.24,y:head.y+.13,vx:(Math.random()-.5),vy:.9,g:-5,t:0,life:.6,r:.014});}}
   }
   const mid=(p,q,k)=>({x:mix(p.x,q.x,k),y:mix(p.y,q.y,k)});
@@ -148,6 +154,20 @@ function create(canvas,{climb,wall,floor,mpw,paint,you}){
     g.lineCap='round'; g.setLineDash(on?[]:[r*.42,r*.3]); g.lineDashOffset=-t*18;
     g.strokeStyle=INK; g.lineWidth=on?10:7; g.beginPath(); g.arc(x,y,r,0,7); g.stroke();
     g.strokeStyle=color; g.lineWidth=on?6:3.5; g.stroke(); g.setLineDash([]);
+  }
+  // An earlier climb going up beside you: the same body, see-through.
+  function ghost(o,dt){
+    faded||=Object.assign(document.createElement('canvas'),{width:canvas.width,height:canvas.height}); theirs||=pose();
+    if(faded.width!==canvas.width||faded.height!==canvas.height) Object.assign(faded,{width:canvas.width,height:canvas.height});
+    const y=Y(o.chest().y); if(y<-90||y>view.h+90) return offscreen(o,y);
+    g=faded.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,faded.width,faded.height); g.setTransform(view.r,0,0,view.r,0,0);
+    climber(o,dt,theirs,o.look||you); g.setTransform(1,0,0,1,0,0); g.globalCompositeOperation='source-atop'; g.fillStyle='#bfe6ff80'; g.fillRect(0,0,faded.width,faded.height); g.globalCompositeOperation='source-over';
+    g=main; g.save(); g.setTransform(1,0,0,1,0,0); g.globalAlpha=.42*o.show; g.drawImage(faded,0,0); g.restore();
+  }
+  function offscreen(o,y){   // how far ahead or behind it is
+    const up=y<0, x=Math.max(60,Math.min(view.w-60,X(o.chest().x))), ty=up?view.safe+112:view.mid*1.62;
+    g.globalAlpha=.85; g.font='400 16px Knewave, sans-serif'; g.textAlign='center'; g.fillStyle='#bfe6ff'; g.strokeStyle=INK; g.lineWidth=5; g.lineJoin='round';
+    const text=`${o.name} ${up?'+':'−'}${Math.abs(o.chest().y-o.you).toFixed(1)} m`; g.strokeText(text,x,ty); g.fillText(text,x,ty); g.globalAlpha=1;
   }
   // How much is left in an arm, around the hand, because your thumb covers the button.
   function strength(m,t){
@@ -181,7 +201,7 @@ function create(canvas,{climb,wall,floor,mpw,paint,you}){
     for(let x=0;x<=view.w+12;x+=12){const wx=view.x+(x-view.w/2)/view.s, p=Y(y+Math.sin(wx*5+t*1.7)*.03+Math.sin(wx*11-t*2.3)*.012); g[x?'lineTo':'moveTo'](x,p);} g.stroke();
   }
 
-  function frame(game,dt,controls,t){
+  function frame(game,dt,controls,t,other){
     follow(game,dt,controls); shake=Math.max(0,shake-dt*3);
     g.setTransform(view.r,0,0,view.r,Math.sin(t*70)*shake*9*view.r,Math.cos(t*61)*shake*9*view.r);
     g.fillStyle=paint; g.fillRect(-20,-20,view.w+40,view.h+40); g.fillStyle='#150a1870'; g.fillRect(-20,-20,view.w+40,view.h+40);
@@ -189,6 +209,7 @@ function create(canvas,{climb,wall,floor,mpw,paint,you}){
     // the pads on the floor
     const fy=Y(floor); if(fy<view.h+20){g.fillStyle='#1f2f52'; g.fillRect(-20,fy,view.w+40,view.h); g.fillStyle='#2f4a80'; g.fillRect(-20,fy,view.w+40,.05*view.s); g.fillStyle='#0004'; g.fillRect(-20,fy+.05*view.s,view.w+40,4);}
     for(const m of game.limbs) if(m.reach&&m.target?.hold) ring(m.target.hold,LIMB[m.l],false,t);
+    if(other) ghost(other,dt);
     climber(game,dt); if(game.started&&!game.over) for(const m of game.limbs.slice(0,2)) strength(m,t); pigeon(game.bird,t); drawBits(dt); if(game.water.on) water(game.water.y,t);
     // the top, when it is off screen
     const top=game.holds.find(h=>h.role==='finish'); if(top&&!game.over&&Y(top.y)<70){const x=Math.max(70,Math.min(view.w-70,X(top.x))); g.font='400 17px Knewave, sans-serif'; g.textAlign='center'; g.fillStyle='#fff'; g.strokeStyle=INK; g.lineWidth=5; g.lineJoin='round';

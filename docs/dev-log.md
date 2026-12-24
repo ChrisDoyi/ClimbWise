@@ -250,3 +250,9 @@ queue and message file; they were removed when the repo was tidied.
 - Two thumbs hold the hands on a phone, so the pull bar runs under both: slide a gripping thumb down onto it, or use a third finger. A thumb that was aiming downwards has to leave the bar first. On a keyboard: E and I (or Q and W), space or shift.
 - Holds marked `foot` in saved climbs stay in the data but nothing grips them, and the marker no longer offers the role. The practice wall lost its footholds.
 - The Footwork stat is now Control (id `control`): technique and mobility calm the swing. It is worked out from the same log, so no progress is lost.
+
+## Claude, 2026-12-24: tiredness you can see, your ghost, and gym levels
+- The owner picked five ideas from other climbing games. These are the first three.
+- Tiredness (`tired` in `play.js`, `trembling` in `draw.js`): gripping arms shake below 45% and the chest heaves faster. The edges darken and the picture blurs only while an arm that is really draining is low, so resting clears it. With reduced motion there is no shake or blur, only the dark edges.
+- Ghost: `play.js` samples eight body points ten times a second in whole centimetres (`run.d`, three minutes at most). `game.js` keeps the fastest top, or the highest try until the first top, as `ghost` on the climb. The practice wall's is the record `practice` in the same store, which is why lists use `walls()` and only the backup uses `all()`. Changing the holds or size clears it.
+- Climbs have a grade and are listed easiest first. When the reset day from Home (`lastReset` in `app.js`) has come, climbs photographed before it get `retired` and move to the Collection. They stay playable, and can be put back; `kept` remembers which reset someone undid.

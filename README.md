@@ -20,6 +20,8 @@ timer, animated exercises and a log of the climbs you're working on.
   Inspired by Bennett Foddy's [GIRP](https://foddy.net/blog/2011/03/girp/), with its own code and art.
 - **You're the climber.** A photo of you comes first. The phone cuts out your head and picks up your skin and shirt
   colors. The photo never leaves the device and isn't in the backup.
+- **Race yourself.** Your best climb goes up beside you as a ghost. Arms shake and the picture blurs just before they give out.
+- **Your gym as levels.** Climbs are listed by grade. On your gym's reset day the old ones move to a collection you can still play.
 - **Real workouts level you up.** What you log in Train raises your climber's fingers, power, endurance and control.
   Long days and extra finger days earn nothing more, and rest never costs a level.
 - **Holds from a tap.** A tap outlines the hold by its color on the phone. "Find the rest" asks the computer for the

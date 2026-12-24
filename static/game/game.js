@@ -1,6 +1,8 @@
 // Climb tab: your climbs, marking the holds on a photo, and starting the game.
 // Climbs are kept in IndexedDB, because photos would soon fill localStorage:
-// {id,name,photo (JPEG data URL),aspect,size,holds:[{x,y,r,role,poly}],best:{time,height,tries},made}.
+// {id,name,photo (JPEG data URL),aspect,size,holds:[{x,y,r,role,poly}],best:{time,height,tries},made,
+// grade ('V4' or empty), ghost:{d,time,height} (your best run, see play.js), retired (the day it went to the collection), kept}.
+// The practice wall has only {id:'practice',ghost}.
 // x, y and r are in photo widths, y from the top. size is the climber's height, also in photo widths.
 const Climbs=(()=>{
 let db=null;
@@ -11,7 +13,9 @@ async function run(mode,work){
   const store=(await open()).transaction('climbs',mode).objectStore('climbs'), r=work(store);
   return new Promise((ok,no)=>{store.transaction.oncomplete=()=>ok(r?.result); store.transaction.onerror=store.transaction.onabort=()=>no(store.transaction.error);});
 }
-const all=async()=>{try{return (await run('readonly',s=>s.getAll())).sort((a,b)=>a.made<b.made?1:-1);}catch{return [];}};
+const all=async()=>{try{return await run('readonly',s=>s.getAll());}catch{return [];}};   // for the backup
+const number=c=>+(/\d+/.exec(c.grade||'')?.[0]??-1);
+const walls=async()=>(await all()).filter(c=>c.photo).sort((a,b)=>number(a)-number(b)||(a.made<b.made?1:-1));   // easiest first
 const get=id=>run('readonly',s=>s.get(id));
 const save=climb=>run('readwrite',s=>{s.put(climb);});
 const remove=id=>run('readwrite',s=>{s.delete(id);});
@@ -42,14 +46,28 @@ function tellStats(tab){
   setTimeout(()=>{if($('toast').firstElementChild.textContent===text) $('toast').hidden=true;},8000);
 }
 
+// ---------- gym resets. When the countdown on Home runs out, the climbs from before it go to the collection. Nothing is deleted.
+async function retireOld(){
+  const reset=inApp()&&lastReset(); if(!reset) return;
+  const old=(await walls()).filter(c=>!c.retired&&c.kept!==reset&&dayKey(new Date(c.made))<reset); if(!old.length) return;
+  for(const c of old) await save({...c,retired:reset});
+  showList();
+  toast(`Your gym reset. ${old.length===1?'1 climb':old.length+' climbs'} moved to your collection.`,{label:'Undo',run:async()=>{
+    $('toast').hidden=true; for(const c of old) await save({...await get(c.id),retired:undefined,kept:reset}); showList();}});
+  setTimeout(()=>{if(/^Your gym reset/.test($('toast').firstElementChild.textContent)) $('toast').hidden=true;},15000);
+}
+
 // ---------- the list
+const PEN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19zM13.5 6.5l4 4"/></svg>';
 async function showList(){
   Me.get().then(me=>{$('me-face').hidden=!me; if(me) $('me-face').firstChild.src=me.head;});
-  const list=await all(), practice=store.get('practiceBest',{});
-  const row=(id,name,picture,best={})=>`<li><button type="button" class="climb" data-play="${esc(id)}"><span class="shot"><img src="${esc(picture)}" alt=""></span><span><b>${esc(name)}</b>
-    <span class="muted">${best.time?'Topped in '+clock(best.time):best.height?`Got to ${best.height.toFixed(1)} m`:'Not climbed yet'}</span></span></button>
-    ${id==='practice'?'<span></span>':`<button type="button" class="edit" data-edit="${esc(id)}" aria-label="Edit ${esc(name)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19zM13.5 6.5l4 4"/></svg></button>`}</li>`;
-  $('climb-list').innerHTML=list.map(c=>row(c.id,c.name,c.photo,c.best)).join('')+row('practice','Practice wall','wall/hold-0.webp',practice);
+  const list=await walls(), practice=store.get('practiceBest',{}), now=list.filter(c=>!c.retired), old=list.filter(c=>c.retired).sort((a,b)=>a.retired<b.retired?1:-1);
+  const row=(id,name,picture,best={},grade='')=>`<li><button type="button" class="climb" data-play="${esc(id)}"><span class="shot"><img src="${esc(picture)}" alt=""></span><span><b>${esc(name)}</b>${grade?`<span class="chip">${esc(grade)}</span>`:''}
+    <span class="muted">${best.time?'Best '+clock(best.time):best.height?`Got to ${best.height.toFixed(1)} m`:'Not climbed yet'}</span></span></button>
+    ${id==='practice'?'<span></span>':`<button type="button" class="edit" data-edit="${esc(id)}" aria-label="Edit ${esc(name)}">${PEN}</button>`}</li>`;
+  $('climb-list').innerHTML=now.map(c=>row(c.id,c.name,c.photo,c.best,c.grade)).join('')+row('practice','Practice wall','wall/hold-0.webp',practice);
+  const sent=old.filter(c=>c.best?.time).length; $('climb-old').hidden=!old.length;
+  $('climb-old').innerHTML=old.length?`<h2 class="label">Collection</h2><p>${sent} of ${old.length} sent.</p><ul class="collection">${old.map(c=>`<li><button type="button" data-play="${esc(c.id)}"><span class="shot"><img src="${esc(c.photo)}" alt="">${c.best?.time?'<span class="sent-mark">Sent</span>':''}</span><b>${esc(c.name)}</b><span class="muted">${[c.grade,c.best?.time&&clock(c.best.time)].filter(Boolean).map(esc).join(', ')||'Not sent'}</span></button><button type="button" class="edit" data-edit="${esc(c.id)}" aria-label="Edit ${esc(c.name)}">${PEN}</button></li>`).join('')}</ul>`:'';
 }
 
 // ---------- play
@@ -60,16 +78,20 @@ async function play(id){
   try{
     const climb=id==='practice'?PracticeWall.climb:await get(id); if(!climb) return;
     const me=await Me.get()||await Me.ask(); if(!me||away) return;   // no climbing without a photo of you
+    const saved=id==='practice'?await get(id).catch(()=>null):climb; let ghost=saved?.ghost;
     const style=getComputedStyle(document.documentElement);
     const image=id==='practice'?await PracticeWall.picture(style.getPropertyValue('--paint').trim()):await loadImage(climb.photo);
     const you=await GameDraw.person(me); await document.fonts?.load?.('20px Knewave').catch(()=>{});
     if(away) return;
-    playing=GamePlay.play({climb,image,you,stats:stats(),paint:style.getPropertyValue('--paint').trim(),onEnd:r=>{
+    playing=GamePlay.play({climb,image,ghost:ghost&&{name:'Your best',run:ghost},you,stats:stats(),paint:style.getPropertyValue('--paint').trim(),onEnd:r=>{
       const best=(id==='practice'?store.get('practiceBest',null):climb.best)||{tries:0}, first=!best.tries&&r.topped;
       const record=r.topped&&!!best.time&&r.time<best.time, old={time:best.time,height:best.height};
       best.tries++; best.height=Math.max(best.height||0,r.height); if(r.topped) best.time=Math.min(best.time||Infinity,r.time);
-      if(id==='practice') store.set('practiceBest',best); else{climb.best=best; get(id).then(now=>now&&save({...now,best})).catch(()=>{});}
-      return {...old,first,record};
+      // The ghost is your fastest top, or the highest you got until you top it.
+      const better=r.topped?!ghost?.time||r.time<ghost.time:!ghost?.time&&r.height>(ghost?.height||0);
+      if(better) ghost={d:r.run.d,height:r.height,...(r.topped&&{time:r.time})};
+      if(id==='practice'){store.set('practiceBest',best); save({id,ghost}).catch(()=>{});} else{climb.best=best; get(id).then(now=>now&&save({...now,best,ghost})).catch(()=>{});}
+      return {...old,first,record,ghost:ghost&&{name:'Your best',run:ghost}};
     }});
     await playing.left;
   }catch(err){console.error(err); toast("That climb couldn't be opened.");}
@@ -79,14 +101,14 @@ async function play(id){
 // ---------- mark the holds
 let draft=null, pixels=null, picked=null;
 const svg=()=>$('mark-svg');
-async function begin(photo,name=''){
+async function begin(photo,name='',grade=''){
   let image; try{image=await loadImage(photo);}catch{toast("That photo couldn't be opened. Try a JPEG.");return;}
   const k=Math.min(1,1500/Math.max(image.naturalWidth,image.naturalHeight)), c=document.createElement('canvas');
   c.width=Math.round(image.naturalWidth*k); c.height=Math.round(image.naturalHeight*k); c.getContext('2d').drawImage(image,0,0,c.width,c.height);
-  edit({id:crypto.randomUUID?.()||String(Date.now()),name,photo:c.toDataURL('image/jpeg',.8),aspect:c.height/c.width,size:0,holds:[],made:new Date().toISOString()});
+  edit({id:crypto.randomUUID?.()||String(Date.now()),name,grade,photo:c.toDataURL('image/jpeg',.8),aspect:c.height/c.width,size:0,holds:[],made:new Date().toISOString()});
 }
 async function edit(climb){
-  draft=structuredClone(climb); pixels=null; $('mark-photo').src=draft.photo; $('mark-name').value=draft.name;
+  draft=structuredClone(climb); pixels=null; $('mark-photo').src=draft.photo; $('mark-name').value=draft.name; $('mark-grade').value=draft.grade||''; $('mark-retire').hidden=!climb.holds.length; $('mark-retire').textContent=climb.retired?'Back on the wall':'Move to the collection';
   svg().setAttribute('viewBox',`0 0 100 ${100*draft.aspect}`); $('mark-delete').hidden=!climb.holds.length;
   $('climb-main').hidden=true; $('climb-mark').hidden=false; scrollTo(0,0); render();
   const image=await loadImage(draft.photo), c=document.createElement('canvas'); c.width=Math.min(700,image.naturalWidth); c.height=Math.round(c.width*draft.aspect);
@@ -158,9 +180,10 @@ $('mark-delete').onclick=async()=>{
   const old=await get(draft.id); await remove(draft.id); closeMarker();
   if(old) toast('Climb deleted.',{label:'Undo',run:async()=>{await save(old); $('toast').hidden=true; showList();}});
 };
+$('mark-retire').onclick=async()=>{const c=await get(draft.id); if(c) await save({...c,retired:c.retired?undefined:dayKey(new Date()),kept:c.retired&&inApp()&&lastReset()||undefined}); closeMarker();};
 $('mark-go').onclick=async()=>{
-  draft.name=$('mark-name').value.trim()||'My climb'; draft.size=draft.size||autoSize();
-  const old=await get(draft.id).catch(()=>null); if(old&&JSON.stringify([old.holds,old.size])!==JSON.stringify([draft.holds,draft.size])) draft.best=undefined;   // a changed route starts over
+  draft.name=$('mark-name').value.trim()||'My climb'; draft.grade=$('mark-grade').value.trim(); draft.size=draft.size||autoSize();
+  const old=await get(draft.id).catch(()=>null); if(old&&JSON.stringify([old.holds,old.size])!==JSON.stringify([draft.holds,draft.size])) draft.best=draft.ghost=undefined;   // a changed route starts over
   try{await save(draft);}catch{toast('This phone has no room left for another climb.');return;}
   const id=draft.id; closeMarker(); play(id);
 };
@@ -179,13 +202,13 @@ $('me-face').onclick=async()=>{await Me.ask(); showList();};
 $('climb-camera').onchange=pick; $('climb-file').onchange=pick;
 // From a project: play its climb, or mark its photo the first time.
 async function fromProject(p){
-  const known=(await all()).find(c=>c.name===p.name); location.hash='#/climb'; if(known) play(known.id); else begin(p.photo,p.name);
+  const known=(await walls()).find(c=>c.name===p.name); location.hash='#/climb'; if(known) play(known.id); else begin(p.photo,p.name,p.grade);
 }
 document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-play],[data-edit]'); if(!b) return;
   if(b.dataset.play) play(b.dataset.play); else{const c=await get(b.dataset.edit); if(c) edit(c);}
 });
 document.addEventListener('click',e=>{if(e.target.closest?.('.t-player [data-act=rate]')) setTimeout(tellStats,300,'train');},true);   // a workout that ends on the page it started from
-document.addEventListener('tabshow',e=>{tellStats(e.detail.tab); if(e.detail.tab==='climb'){showStats(); if(!draft) showList();} if(e.detail.tab!=='climb'){away=true; Me.close(); playing?.close?.();}});
+document.addEventListener('tabshow',e=>{tellStats(e.detail.tab); if(!playing) retireOld().catch(console.error); if(e.detail.tab==='climb'){showStats(); if(!draft) showList();} if(e.detail.tab!=='climb'){away=true; Me.close(); playing?.close?.();}});
 return {all,replaceAll,fromProject,play};
 })();

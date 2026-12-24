@@ -171,6 +171,13 @@ function nextReset(){
   while(step&&date<today) date=dayFrom(date,step);
   return {date,weeks:saved.weeks,left:Math.round((date-today)/864e5)};   // rounded: a day is 23 or 25 hours when the clocks change
 }
+// The day of the latest reset so far, today included, or null.
+function lastReset(){
+  const saved=store.get('gymReset',null), [y,m,d]=(saved?.date||'').split('-').map(Number); if(!y||!m||!d) return null;
+  const today=dayFrom(new Date(),0), step=7*saved.weeks; let date=new Date(y,m-1,d); if(date>today) return null;
+  while(step&&dayFrom(date,step)<=today) date=dayFrom(date,step);
+  return dayKey(date);
+}
 function renderReset(){
   const r=nextReset(), day=r?.date.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'});
   const chev='<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
