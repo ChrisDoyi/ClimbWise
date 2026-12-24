@@ -60,7 +60,7 @@ test('without pulling, the next hold up stays out of reach', () => {
   const g = still(), from = g.limbs[1].hold; g.release(Game.RH); g.press(Game.RH); run(g, 1.2); assert.ok(!g.limbs[1].grip || g.limbs[1].hold === from);
 });
 test('a new hold fills both arms up, and the hold you just let go of does not', () => {
-  const g = still(), [arm, free] = g.limbs, touch = hold => { g.press(Game.RH); Object.assign(free, { x: hold.x, y: hold.y, target: { hold } }); g.update(1 / 60); assert.equal(free.hold, hold); };
+  const g = still(), [arm, free] = g.limbs, touch = hold => { g.press(Game.RH); Object.assign(free, { x: hold.x, y: hold.y, px: hold.x, py: hold.y, target: { hold } }); g.update(1 / 60); assert.equal(free.hold, hold); };
   g.release(Game.RH); run(g, 2); const low = arm.pump, same = free.last; assert.ok(low < .4);
   touch(same); assert.ok(arm.pump < low + .05);
   g.release(Game.RH); run(g, .3); touch(Object.assign(g.holds.find(h => h.role === 'hand'), { x: same.x, y: same.y })); assert.ok(arm.pump > .99 && free.pump > .99);
