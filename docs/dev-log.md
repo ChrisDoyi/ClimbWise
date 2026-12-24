@@ -273,3 +273,7 @@ queue and message file; they were removed when the repo was tidied.
 - The owner found the tiredness too hard: "should be like 3 seconds and refreshed everytime you get to a new hold". This replaces the costs in `endure` described above and the slow recovery.
 - One arm alone lasts 3 seconds, pulling or not, on any hold (a little longer with Fingers). Gripping a hold that hand wasn't just on fills both arms. With both hands on nothing drains, and straight arms come back in 4 seconds.
 - Endurance was faster recovery, which no longer matters, so it now slows the water by up to 38%. It is worked out from the same log, so no progress is lost. Best times and ghosts are kept.
+
+## Claude, 2026-12-24: online for friends
+- The owner chose Cloudflare Pages so friends can try the app and send feedback. It serves `static/` only. No accounts: everyone's data is on their own phone.
+- `serverUp()` in `app.js` asks `/api/health` when you mark a climb, and "Find the rest" shows only if the Python server itself replies. Cloudflare answers unknown addresses with the home page and status 200, so it checks the JSON, not the status.

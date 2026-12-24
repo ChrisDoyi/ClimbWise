@@ -135,7 +135,7 @@ async function play(id){
 }
 
 // ---------- mark the holds
-let draft=null, pixels=null, picked=null;
+let draft=null, pixels=null, picked=null, finder=false;   // finder: a server is there to find the rest of a route
 const svg=()=>$('mark-svg');
 async function begin(photo,name='',grade=''){
   let image; try{image=await loadImage(photo);}catch{toast("That photo couldn't be opened. Try a JPEG.");return;}
@@ -147,6 +147,7 @@ async function edit(climb){
   draft=structuredClone(climb); pixels=null; $('mark-photo').src=draft.photo; $('mark-name').value=draft.name; $('mark-grade').value=draft.grade||''; $('mark-retire').hidden=!climb.holds.length; $('mark-retire').textContent=climb.retired?'Back on the wall':'Move to the collection';
   svg().setAttribute('viewBox',`0 0 100 ${100*draft.aspect}`); $('mark-delete').hidden=!climb.holds.length;
   $('climb-main').hidden=true; $('climb-mark').hidden=false; scrollTo(0,0); render();
+  serverUp().then(up=>{finder=up; if(draft) render();});
   const image=await loadImage(draft.photo), c=document.createElement('canvas'); c.width=Math.min(700,image.naturalWidth); c.height=Math.round(c.width*draft.aspect);
   const g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(image,0,0,c.width,c.height); pixels=g.getImageData(0,0,c.width,c.height);
 }
@@ -169,7 +170,7 @@ function render(){
   svg().innerHTML=draft.holds.map(h=>path(h)+(label[h.role]?`<text x="${h.x*100}" y="${(h.y-h.r)*100-2.5}">${label[h.role]}</text>`:'')).join('')
     +(n?`<g class="size" transform="translate(${x} ${y}) scale(${u})"><circle cy="-163" r="12"/><path d="M-20-146h40q8 0 8 9v52q0 6-6 6t-6-6v-42h-2v118q0 8-7 8t-6-8v-62h-2v62q0 8-7 8t-6-8v-118h-2v42q0 6-6 6t-6-6v-52q0-9 8-9z"/></g>`:'');
   $('mark-hint').textContent=!n?'Tap the start hold.':n===1?'Tap the other holds, up to the top one.':'Tap a hold again to change or remove it.';
-  $('mark-find').hidden=n!==1; $('mark-more').hidden=n<2; $('mark-undo').hidden=!n; $('mark-go').disabled=n<2;
+  $('mark-find').hidden=n!==1||!finder; $('mark-more').hidden=n<2; $('mark-undo').hidden=!n; $('mark-go').disabled=n<2;
   $('mark-size').value=Math.round(size/draft.aspect*100);
 }
 function addHold(x,y){
@@ -208,7 +209,7 @@ $('mark-find').onclick=async()=>{
       const every=Math.ceil(poly.length/40); draft.holds.push({x,y,r:Math.max(.01,Math.sqrt(area/Math.PI)),poly:poly.filter((_,i)=>i%every===0).map(p=>p.map(v=>+v.toFixed(4))),role:'hand'});
     }
     toast(draft.holds.length>1?'Check the holds. Tap to add or remove.':'No other holds in that color. Tap them yourself.');
-  }catch{toast("Can't reach your computer. Tap the holds yourself.");}
+  }catch{toast("Couldn't find the rest. Tap the holds yourself.");}
   finally{b.disabled=false; b.textContent='Find the rest'; $('mark-photo').parentElement.classList.remove('scanning'); if(draft===mine) render();}
 };
 $('mark-back').onclick=closeMarker;
