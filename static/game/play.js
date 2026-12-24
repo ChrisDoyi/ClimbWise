@@ -5,7 +5,7 @@ const HAND='<path d="M9 21c-2-2-4.600-5-5.400-7-.5-1.300 1.200-2.100 2.200-1L8 1
 const PULL='<path d="M5 14l7-7 7 7M5 20l7-7 7 7"/>';
 
 let audio=null, noiseBuffer=null;
-function sound(kind){
+function sound(kind,...how){
   try{
     audio??=new (window.AudioContext||window.webkitAudioContext)(); audio.resume?.();
     const t=audio.currentTime, out=audio.createGain(); out.connect(audio.destination);
@@ -16,15 +16,26 @@ function sound(kind){
     };
     const tone=(a,b,vol,len,type='sine',at=0)=>{const o=audio.createOscillator(), g=audio.createGain(); o.type=type; o.frequency.setValueAtTime(a,t+at); o.frequency.exponentialRampToValueAtTime(b,t+at+len); g.gain.setValueAtTime(vol,t+at); g.gain.exponentialRampToValueAtTime(.001,t+at+len); o.connect(g).connect(out); o.start(t+at); o.stop(t+at+len);};
     ({grab(){noise(900,.8,.35,.09); tone(170,70,.35,.1);}, pull(){noise(300,1.2,.16,.2,520);},
-      slip(){noise(2400,3,.22,.22,700);}, peck(){tone(900,500,.12,.05,'square');}, bird(){for(const i of [0,.16,.32]) tone(420,300,.08,.13,'triangle',i);},
-      splash(){noise(1200,.4,.6,.8,250);}, thud(){noise(180,.7,.8,.3); tone(90,35,.6,.3);}, top(){[392,494,587,784].forEach((f,i)=>tone(f,f,.14,.35,'triangle',i*.11));}})[kind]();
+      breath(hard,out){noise(out?620:950,1.1,.03+.1*hard,out?.5:.34,out?320:1250);}, heart(){tone(62,38,.4,.12); tone(58,36,.28,.12,'sine',.17);}, slip(){noise(2400,3,.22,.22,700);}, peck(){tone(900,500,.12,.05,'square');}, bird(){for(const i of [0,.16,.32]) tone(420,300,.08,.13,'triangle',i);},
+      splash(){noise(1200,.4,.6,.8,250);}, thud(){noise(180,.7,.8,.3); tone(90,35,.6,.3);}, top(){[392,494,587,784].forEach((f,i)=>tone(f,f,.14,.35,'triangle',i*.11));}})[kind](...how);
   }catch{/* no sound is fine */}
 }
 
-// play({climb,image,you,paint,onEnd}): image is the photo or a canvas, you is a GameDraw.person. Resolves when the player leaves.
-function play({climb,image,you,stats,paint='#4a3160',onEnd}){
+// play({climb,image,you,ghost,paint,stats,onEnd}): image is the photo or a canvas, you is a GameDraw.person.
+// ghost: {name,run,look}, a run as onEnd gives it, and look is a person when it isn't you. Resolves when the player leaves.
+// A run is where the body was ten times a second, in whole centimetres: four torso points, two hands and two feet.
+const STEP=.1, LONGEST=180;
+function replay(run,t){
+  const n=run.d.length/16, k=Math.min(n-1,t/STEP), i=Math.floor(k), f=k-i, j=Math.min(n-1,i+1), at=p=>{const v=q=>(run.d[i*16+q]*(1-f)+run.d[j*16+q]*f)/100; return {x:v(p*2),y:v(p*2+1)};};
+  const body=[0,1,2,3].map(p=>({...at(p)})); for(const p of body){p.px=p.x; p.py=p.y;}
+  const mid=(p,q)=>({x:(p.x+q.x)/2,y:(p.y+q.y)/2});
+  return {body,limbs:[4,5,6,7].map((p,l)=>({l,...at(p),grip:l<2,pump:1})),chest:()=>mid(body[0],body[1]),hips:()=>mid(body[2],body[3]),ended:t>(n-1)*STEP};
+}
+
+function play({climb,image,you,ghost,stats,paint='#4a3160',onEnd}){
   const box=document.createElement('div'); box.className='game'; box.setAttribute('role','dialog'); box.setAttribute('aria-label','Climbing game');
   box.innerHTML=`<canvas></canvas>
+    <div class="game-dark"></div>
     <div class="game-top"><p class="game-height"><b>0.0</b> m</p><p class="game-time">0:00</p>
       <button type="button" class="icon-btn" data-close aria-label="Leave the climb"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <p class="game-tip" role="status"></p>
@@ -39,11 +50,12 @@ function play({climb,image,you,stats,paint='#4a3160',onEnd}){
   const mpw=Game.TALL/Math.max(climb.size,Game.bottleneck(climb.holds)/.48), aspect=image.height/image.width, height=aspect*mpw;   // metres per photo width
   const holds=climb.holds.map(h=>({x:h.x*mpw,y:height-h.y*mpw,r:Math.max(.035,Math.min(.22,h.r*mpw)),role:h.role}));
   const wall=GameDraw.paintWall(image,climb), draw=GameDraw.create(canvas,{climb,wall,floor:0,mpw,paint,you});
-  let game, stop=false, last=0, clock=0, overShown=false, moves=0, pulls=0, mouse=null, paused=false;
+  let game, stop=false, last=0, clock=0, overShown=false, moves=0, pulls=0, mouse=null, paused=false, run=[], danger=0, breath=0, beat=0;
+  const dark=q('.game-dark'), calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
   const touch=matchMedia('(pointer:coarse)').matches, learned=()=>{try{return localStorage.getItem('gamePulled');}catch{return null;}};
 
   function start(){
-    game=Game.create({holds,floor:0,stats}); overShown=false; moves=0; pulls=0; draw.view.ready=false;
+    game=Game.create({holds,floor:0,stats}); overShown=false; moves=0; pulls=0; run=[]; danger=0; draw.view.ready=false;
     q('.game-over').hidden=true; box.classList.remove('done');
     paused=false; fingers.clear(); down.clear(); pullers.clear(); clearTimeout(say.t); tip.textContent=touch?'Hold both hands to start.':'Hold E and I to start.'; pads.forEach((p,i)=>p.classList.add('hint'));
     if(play.debug) window.gameNow=game;
@@ -74,7 +86,7 @@ function play({climb,image,you,stats,paint='#4a3160',onEnd}){
   }
   const time=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
   function finish(){
-    overShown=true; tip.textContent=''; const top=game.over==='top', panel=q('.game-over'), best=onEnd?.({topped:top,time:game.overAt,height:game.best})||{};
+    overShown=true; tip.textContent=''; const top=game.over==='top', panel=q('.game-over'), best=onEnd?.({topped:top,time:game.overAt,height:game.best,run:{d:run}})||{}; ghost=best.ghost||ghost;
     q('.game-over h2').textContent=top?(best.first?'Flash':'Sent'):game.over==='water'?'Soaked':'Splat';
     q('.game-over p').textContent=top?`${time(game.overAt)}${best.record?', your best yet':best.time?`. Your best is ${time(best.time)}`:''}`:`You got to ${game.best.toFixed(1)} m${best.height>game.best+.05?`. Your best is ${best.height.toFixed(1)} m`:''}`;
     panel.hidden=false; box.classList.add('done');
@@ -85,11 +97,26 @@ function play({climb,image,you,stats,paint='#4a3160',onEnd}){
   }
   function tick(dt){
     clock+=dt; if(!paused) events(game.update(dt));
-    draw.frame(game,dt,q('.game-pads').offsetHeight||q('.game-over').offsetHeight-60,clock);
+    if(game.started&&!game.over&&game.time<LONGEST&&run.length/16<=game.time/STEP) for(const p of [...game.body,...game.limbs]) run.push(Math.round(p.x*100),Math.round(p.y*100));
+    let other=null;
+    if(ghost?.run?.d?.length>=16){other=replay(ghost.run,game.over?game.overAt:game.time); Object.assign(other,{name:ghost.name,look:ghost.look,you:game.chest().y,show:other.ended?Math.max(0,1-(game.time-ghost.run.d.length/16*STEP)):1}); if(!other.show) other=null;}
+    draw.frame(game,dt,q('.game-pads').offsetHeight||q('.game-over').offsetHeight-60,clock,other);
+    tired(dt);
     q('.game-height b').textContent=Math.max(0,game.over?game.best:Math.max(game.limbs[0].y,game.limbs[1].y)).toFixed(1); q('.game-time').textContent=time(game.over?game.overAt:game.time);
     pads.forEach((p,l)=>{const m=game.limbs[l]; p.classList.toggle('held',game.started?!!m.grip:m.held); p.classList.toggle('reach',m.reach); p.classList.toggle('loose',!m.grip&&!m.reach);
       p.style.setProperty('--pump',(m.pump*100).toFixed(0)); p.classList.toggle('tired',m.pump<.3);}); bar.classList.toggle('held',game.pulling);
     if(game.over&&!overShown&&(game.after=(game.after||0)+dt)>(game.over==='top'?.9:.7)) finish();
+  }
+
+  // Tiredness you can feel: harder breathing, and just before an arm gives out the edges go dark and the wall blurs.
+  function tired(dt){
+    const arms=game.limbs.filter(m=>m.l<2&&m.grip), low=arms.length?Math.min(...arms.map(m=>m.pump)):1, using=arms.length===1||game.pulling;
+    const want=game.over||paused||!using?0:Math.max(0,Math.min(1,(.42-low)/.36)); danger+=(want-danger)*(1-Math.exp(-dt*(want>danger?9:4)));
+    dark.style.opacity=danger.toFixed(2); canvas.style.filter=!calm&&danger>.45?`blur(${((danger-.45)*5).toFixed(1)}px)`:'';
+    if(game.over||paused||!game.started) return;
+    const worn=1-Math.min(game.limbs[0].pump,game.limbs[1].pump);
+    breath-=dt*(.7+worn*1.7); if(breath<=0){breath+=1; tired.out=!tired.out; if(worn>.35) sound('breath',worn,tired.out);}
+    beat-=dt; if(danger>.35&&beat<=0){beat=.62-danger*.2; sound('heart');}
   }
 
   // ---------- buttons: hold to reach and to stay on, drag to aim, let go to come off. Each finger has its own.

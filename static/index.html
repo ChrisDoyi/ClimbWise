@@ -81,6 +81,7 @@
   </div>
   <div class="card deep"><h2 class="label">Climbs</h2><ul class="climbs" id="climb-list"></ul></div>
   <div class="card wood" id="climb-stats" hidden></div>
+  <div class="card deep" id="climb-old" hidden></div>
  </div>
  <div id="climb-mark" hidden>
   <header class="top"><h1>Holds</h1><button type="button" class="icon-btn" id="mark-back" aria-label="Back without saving"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
@@ -93,10 +94,13 @@
     <input type="range" id="mark-size" min="8" max="80">
     <label for="mark-name">Name</label>
     <input type="text" id="mark-name" placeholder="Green V4 in the cave" maxlength="60" autocomplete="off">
+    <label for="mark-grade">Grade (optional)</label>
+    <input type="text" id="mark-grade" placeholder="V4" maxlength="10" autocomplete="off">
     <button type="button" class="btn" id="mark-go">Climb it</button>
    </div>
    <button type="button" class="btn quiet" id="mark-undo" hidden>Undo the last hold</button>
-   <button type="button" class="btn quiet" id="mark-delete" hidden>Delete this climb</button>
+   <button type="button" class="btn quiet" id="mark-retire" hidden></button>
+  <button type="button" class="btn quiet" id="mark-delete" hidden>Delete this climb</button>
   </div>
  </div>
 </section>
