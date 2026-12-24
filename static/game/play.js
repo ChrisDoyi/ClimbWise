@@ -68,7 +68,7 @@ function play({climb,image,you,ghost,stats,paint='#4a3160',onEnd}){
       else if(e.type==='pull'){sound('pull'); if(!learned()&&!moves&&!pulls++) {bar.classList.remove('hint'); say(touch?'Keep pulling. Lift the other thumb and press it again to reach.':'Keep pulling. Let go of I and hold it again to reach.',12); pads[1].classList.add('hint');}}
       else if(e.type==='grab'){sound('grab'); draw.burst('chalk',m.x,m.y,9); moves++;
         if(e.fall) say('Caught it!'); else if(!learned()) lesson();}
-      else if(e.type==='slip'){sound('slip'); if(e.why==='pump') slips++, say('Your arm gave out. Rest on two straight arms.');}
+      else if(e.type==='slip'){sound('slip'); if(e.why==='pump') slips++, say('Your arm gave out. A new hold refills you.');}
       else if(e.type==='bird'){sound('bird');}
       else if(e.type==='peck'){sound('peck'); draw.burst('feather',game.bird.x,game.bird.y,2); say('Reach at the pigeon to scare it.');}
       else if(e.type==='scared') draw.burst('feather',game.bird.x,game.bird.y,6);
@@ -79,8 +79,7 @@ function play({climb,image,you,ghost,stats,paint='#4a3160',onEnd}){
   }
   function lesson(){
     pads.forEach(p=>p.classList.remove('hint'));
-    if(moves===1) say(touch?'Slide back up. Hanging on two straight arms is a rest.':'Let Space go. Hanging on two straight arms is a rest.',7);
-    else if(moves===2) say('One arm lasts under 3 seconds, and pulling costs more.',6);
+    if(moves===1) say('One arm lasts 3 seconds. Every new hold refills you.',7);
     else if(moves===4) say(touch?'While reaching, drag to choose the hold.':'While reaching, point at a hold to choose it.',5);
     else if(moves===6){say('Keep moving. The water is rising.',4); try{localStorage.setItem('gamePulled','1');}catch{}}
   }

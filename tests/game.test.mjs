@@ -39,18 +39,19 @@ test('resting on straight arms tops most walls', () => {
   const results = Array.from({ length: 12 }, (_, i) => climb(Game.create({ holds: wall((i + 1) * 77), random: seeded(5) })).over);
   assert.ok(results.filter(r => r === 'top').length >= 10, results.join(' '));
 });
-test('the practice wall goes for an efficient climber, not for one who never rests or never stops pulling', () => {
+test('the practice wall goes for a steady climber, with or without rests, and not for one who hangs around', () => {
   const c = Practice.climb, m = Game.TALL / c.size, holds = c.holds.map(h => ({ x: h.x * m, y: (c.aspect - h.y) * m, r: Math.max(.035, Math.min(.22, h.r * m)), role: h.role }));
   for (const seed of [31, 62, 93]) {
     assert.equal(climb(Game.create({ holds, random: seeded(seed) })).over, 'top');
-    assert.equal(climb(Game.create({ holds, random: seeded(seed) }), { rest: 0 }).over, 'fell');
-    assert.equal(climb(Game.create({ holds, random: seeded(seed) }), { always: true }).over, 'fell');
+    assert.equal(climb(Game.create({ holds, random: seeded(seed) }), { rest: 0, react: .3 }).over, 'top');
+    const g = start(Game.create({ holds, random: seeded(seed) })); run(g, .3); g.release(Game.RH); run(g, 5); assert.equal(g.over, 'fell');
   }
 });
 const still = () => start(Game.create({ holds: wall(77), random: seeded(5), water: false, bird: false }));
-test('one arm lasts less than three seconds, and less again when it pulls', () => {
-  const last = pull => { const g = still(), t = g.time; g.release(Game.RH); g.pull(pull); while (g.limbs[0].grip && g.time < 10) g.update(1 / 60); return g.time - t; };
-  assert.ok(last(false) < 3 && last(false) > 1.5, `${last(false)}`); assert.ok(last(true) < last(false) * .75 && last(true) > .8, `${last(true)}`);
+test('one arm lasts three seconds, pulling or not, and longer with stronger fingers', () => {
+  const last = (pull, stats) => { const g = start(Game.create({ holds: wall(77), random: seeded(5), water: false, bird: false, stats })), t = g.time; g.release(Game.RH); g.pull(pull); while (g.limbs[0].grip && g.time < 10) g.update(1 / 60); return g.time - t; };
+  for (const pull of [false, true]) assert.ok(Math.abs(last(pull) - 3) < .1, `${last(pull)}`);
+  assert.ok(last(false, { fingers: 1 }) > 3.6);
 });
 test('pulling brings the body up to the hands, and letting go lowers it again', () => {
   const g = still(); run(g, 1); const low = g.chest().y; g.pull(true); run(g, 1); assert.ok(g.chest().y > low + .3); g.pull(false); run(g, 1.5); assert.ok(g.chest().y < low + .08);
@@ -58,11 +59,16 @@ test('pulling brings the body up to the hands, and letting go lowers it again', 
 test('without pulling, the next hold up stays out of reach', () => {
   const g = still(), from = g.limbs[1].hold; g.release(Game.RH); g.press(Game.RH); run(g, 1.2); assert.ok(!g.limbs[1].grip || g.limbs[1].hold === from);
 });
-test('a tired arm is slow to come back', () => {
-  const g = still(), arm = g.limbs[0];
-  g.release(Game.RH); while (arm.pump > .29) g.update(1 / 60);
-  g.press(Game.RH); Object.assign(g.limbs[1], { x: g.limbs[1].last.x, y: g.limbs[1].last.y, target: { hold: g.limbs[1].last } }); g.update(1 / 60); assert.ok(g.limbs[1].grip);
-  const low = arm.pump; run(g, 2); assert.ok(arm.pump > low && arm.pump < low + .2); run(g, 12); assert.ok(arm.pump > .8);
+test('a new hold fills both arms up, and the hold you just let go of does not', () => {
+  const g = still(), [arm, free] = g.limbs, touch = hold => { g.press(Game.RH); Object.assign(free, { x: hold.x, y: hold.y, target: { hold } }); g.update(1 / 60); assert.equal(free.hold, hold); };
+  g.release(Game.RH); run(g, 2); const low = arm.pump, same = free.last; assert.ok(low < .4);
+  touch(same); assert.ok(arm.pump < low + .05);
+  g.release(Game.RH); run(g, .3); touch(Object.assign(g.holds.find(h => h.role === 'hand'), { x: same.x, y: same.y })); assert.ok(arm.pump > .99 && free.pump > .99);
+});
+test('two hands on is a rest, and endurance slows the water', () => {
+  const g = still(), arm = g.limbs[0]; arm.pump = .2; run(g, 2); assert.ok(arm.pump > .6);
+  const water = endurance => { const w = start(Game.create({ holds: wall(77), random: seeded(5), bird: false, stats: { endurance } })), y = w.water.y; run(w, 20); return w.water.y - y; };
+  assert.ok(water(1) < water(0) * .7);
 });
 test('a hand stays on only while its button is held, and the legs never hold anything', () => {
   const g = still(); run(g, 1); g.release(Game.LH); assert.equal(g.limbs[0].grip, null); assert.ok(g.limbs[1].grip); assert.ok(!g.limbs[2].grip && !g.limbs[3].grip);

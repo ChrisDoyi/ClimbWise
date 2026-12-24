@@ -44,9 +44,7 @@ test('levels go from 1 to 10', () => {
 const holds = [{ x: -.2, y: 1.6, r: .08, role: 'start' }, { x: .2, y: 1.6, r: .08, role: 'start' }, { x: 0, y: 4, r: .08, role: 'finish' }, { x: -.2, y: .6, r: .05, role: 'foot' }, { x: .2, y: .6, r: .05, role: 'foot' }];
 const game = stats => { const g = Game.create({ holds, water: false, bird: false, random: () => .5, stats }); g.press(0); g.press(1); return g; };
 const until = (g, done) => { const t = g.time; while (!done() && g.time - t < 60) g.update(1 / 60); return g.time - t; };
-test('fingers hang longer and endurance recovers faster', () => {
+test('fingers hang longer', () => {
   const hang = stats => { const g = game(stats); g.release(1); return until(g, () => !g.limbs[0].grip); };
-  assert.ok(hang() < 3); assert.ok(hang({ fingers: 1 }) > hang() * 1.15 && hang({ fingers: 1 }) < 4);
-  const rest = stats => { const g = game(stats); g.limbs[0].pump = .1; g.limbs[0].tired = true; return until(g, () => g.limbs[0].pump > .8); };
-  assert.ok(rest({ endurance: 1 }) < rest() * .8);
+  assert.ok(hang({ fingers: 1 }) > hang() * 1.15 && hang({ fingers: 1 }) < 4);
 });

@@ -267,3 +267,8 @@ queue and message file; they were removed when the repo was tidied.
 - The friend races your ghost and is told who was faster. In your own list a climb from a friend carries `rival`; their ghost comes first until you beat it. "Open a climb from a friend" on the Climb tab reads the same file.
 - Your face and skin colour go along only when you tick "Show my face", which is off every time. Without it the ghost has a plain head. Ids, dates and tries stay home. Files from others are data only: `clean` keeps what has the right shape and refuses the rest.
 - iPhones show such a file as a preview without running it, so it says to open it on a computer or an Android phone, with the photo and the time to beat above it.
+
+## Claude, 2026-12-24: three seconds, refilled by every new hold
+- The owner found the tiredness too hard: "should be like 3 seconds and refreshed everytime you get to a new hold". This replaces the costs in `endure` described above and the slow recovery.
+- One arm alone lasts 3 seconds, pulling or not, on any hold (a little longer with Fingers). Gripping a hold that hand wasn't just on fills both arms. With both hands on nothing drains, and straight arms come back in 4 seconds.
+- Endurance was faster recovery, which no longer matters, so it now slows the water by up to 38%. It is worked out from the same log, so no progress is lost. Best times and ghosts are kept.
