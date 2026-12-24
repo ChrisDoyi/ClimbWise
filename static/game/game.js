@@ -2,6 +2,7 @@
 // Climbs are kept in IndexedDB, because photos would soon fill localStorage:
 // {id,name,photo (JPEG data URL),aspect,size,holds:[{x,y,r,role,poly}],best:{time,height,tries},made,
 // grade ('V4' or empty), ghost:{d,time,height} (your best run, see play.js), retired (the day it went to the collection), kept}.
+// rival (the friend who sent it, see share.js).
 // The practice wall has only {id:'practice',ghost}.
 // x, y and r are in photo widths, y from the top. size is the climber's height, also in photo widths.
 const Climbs=(()=>{
@@ -89,14 +90,15 @@ async function retireOld(){
 }
 
 // ---------- the list
+const SEND='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M5 12v8h14v-8"/></svg>';
 const PEN='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19zM13.5 6.5l4 4"/></svg>';
 async function showList(){
   Me.get().then(me=>{$('me-face').hidden=!me; if(me) $('me-face').firstChild.src=me.head;});
   const list=await walls(), practice=store.get('practiceBest',{}), now=list.filter(c=>!c.retired), old=list.filter(c=>c.retired).sort((a,b)=>a.retired<b.retired?1:-1);
-  const row=(id,name,picture,best={},grade='')=>`<li><button type="button" class="climb" data-play="${esc(id)}"><span class="shot"><img src="${esc(picture)}" alt=""></span><span><b>${esc(name)}</b>${grade?`<span class="chip">${esc(grade)}</span>`:''}
-    <span class="muted">${best.time?'Best '+clock(best.time):best.height?`Got to ${best.height.toFixed(1)} m`:'Not climbed yet'}</span></span></button>
-    ${id==='practice'?'<span></span>':`<button type="button" class="edit" data-edit="${esc(id)}" aria-label="Edit ${esc(name)}">${PEN}</button>`}</li>`;
-  $('climb-list').innerHTML=now.map(c=>row(c.id,c.name,c.photo,c.best,c.grade)).join('')+row('practice','Practice wall','wall/hold-0.webp',practice);
+  const row=(id,name,picture,best={},grade='',rival)=>`<li><button type="button" class="climb" data-play="${esc(id)}"><span class="shot"><img src="${esc(picture)}" alt=""></span><span><b>${esc(name)}</b>${grade?`<span class="chip">${esc(grade)}</span>`:''}
+    <span class="muted">${best.time?'Best '+clock(best.time):best.height?`Got to ${best.height.toFixed(1)} m`:rival?'':'Not climbed yet'}${rival?` <span class="rival">${Share.beaten(rival,best)?'You beat '+esc(rival.name):esc(Share.goal(rival))}</span>`:''}</span></span></button>
+    ${id==='practice'?'<span></span>':`<span class="tools">${inApp()?`<button type="button" class="edit" data-share="${esc(id)}" aria-label="Send ${esc(name)} to a friend">${SEND}</button>`:''}<button type="button" class="edit" data-edit="${esc(id)}" aria-label="Edit ${esc(name)}">${PEN}</button></span>`}</li>`;
+  $('climb-list').innerHTML=now.map(c=>row(c.id,c.name,c.photo,c.best,c.grade,c.rival)).join('')+row('practice','Practice wall','wall/hold-0.webp',practice);
   const sent=old.filter(c=>c.best?.time).length; $('climb-old').hidden=!old.length;
   $('climb-old').innerHTML=old.length?`<h2 class="label">Collection</h2><p>${sent} of ${old.length} sent.</p><ul class="collection">${old.map(c=>`<li><button type="button" data-play="${esc(c.id)}"><span class="shot"><img src="${esc(c.photo)}" alt="">${c.best?.time?'<span class="sent-mark">Sent</span>':''}</span><b>${esc(c.name)}</b><span class="muted">${[c.grade,c.best?.time&&clock(c.best.time)].filter(Boolean).map(esc).join(', ')||'Not sent'}</span></button><button type="button" class="edit" data-edit="${esc(c.id)}" aria-label="Edit ${esc(c.name)}">${PEN}</button></li>`).join('')}</ul>`:'';
 }
@@ -113,8 +115,9 @@ async function play(id){
     const style=getComputedStyle(document.documentElement);
     const image=id==='practice'?await PracticeWall.picture(style.getPropertyValue('--paint').trim()):await loadImage(climb.photo);
     const you=await GameDraw.person(me,inApp()?gear().wear:{}); await document.fonts?.load?.('20px Knewave').catch(()=>{});
+    let other=climb.rival&&!Share.beaten(climb.rival,climb.best)?await Share.ghost(climb.rival):null;   // a friend to beat comes before your own best
     if(away) return;
-    playing=GamePlay.play({climb,image,ghost:ghost&&{name:'Your best',run:ghost},you,stats:stats(),paint:style.getPropertyValue('--paint').trim(),onEnd:r=>{
+    playing=GamePlay.play({climb,image,ghost:other||ghost&&{name:'Your best',run:ghost},you,stats:stats(),paint:style.getPropertyValue('--paint').trim(),onEnd:r=>{
       const best=(id==='practice'?store.get('practiceBest',null):climb.best)||{tries:0}, first=!best.tries&&r.topped;
       const record=r.topped&&!!best.time&&r.time<best.time, old={time:best.time,height:best.height};
       best.tries++; best.height=Math.max(best.height||0,r.height); if(r.topped) best.time=Math.min(best.time||Infinity,r.time);
@@ -123,7 +126,8 @@ async function play(id){
       const better=r.topped?!ghost?.time||r.time<ghost.time:!ghost?.time&&r.height>(ghost?.height||0);
       if(better) ghost={d:r.run.d,height:r.height,...(r.topped&&{time:r.time})};
       if(id==='practice'){store.set('practiceBest',best); save({id,ghost}).catch(()=>{});} else{climb.best=best; get(id).then(now=>now&&save({...now,best,ghost})).catch(()=>{});}
-      return {...old,first,record,ghost:ghost&&{name:'Your best',run:ghost}};
+      const note=climb.rival&&(other||!old.time)?Share.verdict(climb.rival,r):''; if(climb.rival&&Share.beaten(climb.rival,best)) other=null;
+      return {...old,first,record,note,ghost:other||ghost&&{name:'Your best',run:ghost}};
     }});
     await playing.left;
   }catch(err){console.error(err); toast("That climb couldn't be opened.");}
@@ -215,9 +219,17 @@ $('mark-delete').onclick=async()=>{
 $('mark-retire').onclick=async()=>{const c=await get(draft.id); if(c) await save({...c,retired:c.retired?undefined:dayKey(new Date()),kept:c.retired&&inApp()&&lastReset()||undefined}); closeMarker();};
 $('mark-go').onclick=async()=>{
   draft.name=$('mark-name').value.trim()||'My climb'; draft.grade=$('mark-grade').value.trim(); draft.size=draft.size||autoSize();
-  const old=await get(draft.id).catch(()=>null); if(old&&JSON.stringify([old.holds,old.size])!==JSON.stringify([draft.holds,draft.size])) draft.best=draft.ghost=undefined;   // a changed route starts over
+  const old=await get(draft.id).catch(()=>null); if(old&&JSON.stringify([old.holds,old.size])!==JSON.stringify([draft.holds,draft.size])) draft.best=draft.ghost=draft.rival=undefined;   // a changed route starts over
   try{await save(draft);}catch{toast('This phone has no room left for another climb.');return;}
   const id=draft.id; closeMarker(); play(id);
+};
+
+// ---------- climbs from friends
+$('climb-friend').onchange=async e=>{
+  const f=e.target.files[0]; e.target.value=''; if(!f) return;
+  const wall=f.size<3e7?Share.read(await f.text()):null; if(!wall){toast("That file isn't a climb.");return;}
+  try{await save({id:crypto.randomUUID?.()||String(Date.now()),...wall,made:new Date().toISOString()});}catch{toast('This phone has no room left for another climb.');return;}
+  await showList(); toast(`Added. ${Share.goal(wall.rival)}`);
 };
 
 // ---------- a new photo
@@ -237,7 +249,8 @@ async function fromProject(p){
   const known=(await walls()).find(c=>c.name===p.name); location.hash='#/climb'; if(known) play(known.id); else begin(p.photo,p.name,p.grade);
 }
 document.addEventListener('click',async e=>{
-  const b=e.target.closest('[data-play],[data-edit]'); if(!b) return;
+  const b=e.target.closest('[data-play],[data-edit],[data-share]'); if(!b) return;
+  if(b.dataset.share){const c=await get(b.dataset.share); if(c) Share.ask(c,await Me.get()); return;}
   if(b.dataset.play) play(b.dataset.play); else{const c=await get(b.dataset.edit); if(c) edit(c);}
 });
 document.addEventListener('click',e=>{if(e.target.closest?.('.t-player [data-act=rate]')) setTimeout(()=>{tellStats('train'); settleChallenge();},300);},true);   // a workout that ends on the page it started from

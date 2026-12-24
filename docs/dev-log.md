@@ -261,3 +261,9 @@ queue and message file; they were removed when the repo was tidied.
 - `static/game/challenge.js` picks one training goal and one game goal each Monday, the same all week, and the next piece of gear as the prize. Training progress is counted from the log every time, never stored. Game progress and the week are in localStorage `challenge`, what you own and wear in `gear`.
 - Fingers are never asked for on more than two days a week, and not at all from someone new to climbing. A day needs 10 minutes of the right kind. A test holds both in place.
 - Gear is drawn in code in `draw.js`: colours, and patterns clipped to the shirt or shoe in its own frame. Nothing depends on missing a week: the prize waits until you earn it.
+
+## Claude, 2026-12-24: sending a climb to a friend
+- `static/game/share.js` makes one web page file with the game, the photo, the holds and your best run. The share sheet sends it (a computer downloads it), so there is no account, server or upload. About 1 MB.
+- The friend races your ghost and is told who was faster. In your own list a climb from a friend carries `rival`; their ghost comes first until you beat it. "Open a climb from a friend" on the Climb tab reads the same file.
+- Your face and skin colour go along only when you tick "Show my face", which is off every time. Without it the ghost has a plain head. Ids, dates and tries stay home. Files from others are data only: `clean` keeps what has the right shape and refuses the rest.
+- iPhones show such a file as a preview without running it, so it says to open it on a computer or an Android phone, with the photo and the time to beat above it.

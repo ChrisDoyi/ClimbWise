@@ -22,4 +22,4 @@ jobs:
       - name: Run tests
         run: python -m pytest -q
       - name: Run training and game tests
-        run: node --test tests/training.test.mjs tests/game.test.mjs tests/stats.test.mjs tests/challenge.test.mjs
+        run: node --test tests/training.test.mjs tests/game.test.mjs tests/stats.test.mjs tests/challenge.test.mjs tests/share.test.mjs
